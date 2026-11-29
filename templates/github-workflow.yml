@@ -1,0 +1,91 @@
+# DiffBoard : rapport d'impact interactif pour chaque pull request.
+# Copié par « diffboard init --github ». Documentation : https://github.com/steve-magne/DiffBoard/blob/main/docs/github-action.md
+#
+# Le rapport est résumé dans un commentaire de la PR et hébergé selon « deploy » :
+# - auto (défaut) : dépôt public → branche gh-pages (dossier diffboard/pr-<numéro>/) ;
+#   dépôt privé → artefact de l'exécution (le rapport contient le diff : rien n'est publié hors de GitHub).
+# - Après la première publication gh-pages, activez GitHub Pages : Settings → Pages →
+#   « Deploy from a branch » → gh-pages / (root).
+# - Dépôt privé avec Pages privées (GitHub Enterprise Cloud) : forcez « deploy: gh-pages ».
+
+name: DiffBoard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: write # publication du rapport sur la branche gh-pages
+  pull-requests: write # commentaire de synthèse sur la PR
+
+concurrency:
+  group: diffboard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: Rapport d'impact
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # historique complet : base, merge-base et head de la PR
+
+      - uses: steve-magne/DiffBoard@v1
+        id: diffboard
+        with:
+          deploy: auto # auto | gh-pages | artifact | none
+          # fail-on: critical # fait échouer le job au-delà d'un niveau de risque
+
+  # ── Optionnel : captures d'écran avant / après (onglet Interface) ─────────────────────────
+  # Remplace le job « report » ci-dessus (supprimez-le ou commentez-le). Le job démarre l'application
+  # du head puis celle de la base (git worktree), capture les pages impactées par la PR avec
+  # Playwright, puis génère le rapport avec la comparaison pixel à pixel.
+  # Adaptez les commandes d'installation, de build et de démarrage à votre projet : l'application
+  # doit écouter sur le port donné par la variable PORT.
+  # Sécurité : ce job exécute le code de la PR, ne le lancez jamais sur pull_request_target.
+  #
+  # report-with-captures:
+  #   name: Rapport d'impact (avec captures)
+  #   runs-on: ubuntu-latest
+  #   env:
+  #     BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  #     HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #       with:
+  #         fetch-depth: 0
+  #         ref: ${{ github.event.pull_request.head.sha }}
+  #
+  #     - uses: actions/setup-node@v4
+  #       with:
+  #         node-version: 22
+  #
+  #     - name: Installer DiffBoard et Chromium
+  #       run: |
+  #         npm install --global github:steve-magne/DiffBoard#v1 playwright
+  #         playwright install --with-deps chromium
+  #
+  #     - name: Lister les pages impactées
+  #       run: diffboard report --out "$RUNNER_TEMP/pre" --json "$RUNNER_TEMP/routes.json" --quiet
+  #
+  #     - name: Captures du head
+  #       run: |
+  #         npm ci && npm run build
+  #         PORT=3000 npm run start > "$RUNNER_TEMP/head.log" 2>&1 &
+  #         for i in $(seq 60); do curl -s -o /dev/null http://localhost:3000 && break; sleep 2; done
+  #         diffboard capture --url http://localhost:3000 --from "$RUNNER_TEMP/routes.json" --out "$RUNNER_TEMP/shots/head"
+  #
+  #     - name: Captures de la base
+  #       run: |
+  #         git worktree add --detach "$RUNNER_TEMP/base" "$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+  #         (cd "$RUNNER_TEMP/base" && npm ci && npm run build)
+  #         (cd "$RUNNER_TEMP/base" && PORT=3001 npm run start > "$RUNNER_TEMP/base.log" 2>&1 &)
+  #         for i in $(seq 60); do curl -s -o /dev/null http://localhost:3001 && break; sleep 2; done
+  #         diffboard capture --url http://localhost:3001 --from "$RUNNER_TEMP/routes.json" --out "$RUNNER_TEMP/shots/base"
+  #
+  #     - uses: steve-magne/DiffBoard@v1
+  #       with:
+  #         deploy: auto
+  #         shots-base: ${{ runner.temp }}/shots/base
+  #         shots-head: ${{ runner.temp }}/shots/head

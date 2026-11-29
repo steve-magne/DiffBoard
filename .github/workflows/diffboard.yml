@@ -1,0 +1,38 @@
+# DiffBoard sur ses propres pull requests (dogfooding) : l'action est exécutée depuis le dépôt (uses: ./).
+# Le site GitHub Pages de ce dépôt sert la démo (pages.yml) : le rapport est donc joint en artefact
+# plutôt que publié sur une branche gh-pages.
+
+name: DiffBoard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: diffboard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: Rapport d'impact
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: ./
+        id: diffboard
+        with:
+          deploy: artifact
+
+      - name: Résultat
+        env:
+          LEVEL: ${{ steps.diffboard.outputs.risk-level }}
+          SCORE: ${{ steps.diffboard.outputs.risk-score }}
+          URL: ${{ steps.diffboard.outputs.report-url }}
+        run: echo "Risque $LEVEL ($SCORE/100) · $URL"
