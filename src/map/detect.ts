@@ -201,7 +201,7 @@ export function detectStack(paths: string[], read: (p: string) => string | undef
 
   const frameworks = [
     ['next', 'Next.js'], ['nuxt', 'Nuxt'], ['@sveltejs/kit', 'SvelteKit'], ['@remix-run/react', 'Remix'], ['astro', 'Astro'],
-    ['@angular/core', 'Angular'], ['vue', 'Vue'], ['react', 'React'], ['svelte', 'Svelte'], ['solid-js', 'Solid'],
+    ['@angular/core', 'Angular'], ['vue', 'Vue'], ['react', 'React'], ['preact', 'Preact'], ['svelte', 'Svelte'], ['solid-js', 'Solid'],
     ['express', 'Express'], ['fastify', 'Fastify'], ['@nestjs/core', 'NestJS'], ['hono', 'Hono'], ['koa', 'Koa'],
   ].filter(([d]) => pkgDeps.has(d)).map(([, n]) => n);
   if (/\bdjango\b/.test(pyDeps)) frameworks.push('Django');

@@ -1,0 +1,68 @@
+/* Onglet « Dépendances » — classes préfixées `dep-`.
+   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base renforce le sélecteur. */
+
+.dep-plus { color: var(--c-added); }
+.dep-minus { color: var(--c-deleted); }
+.dep-mod { color: var(--c-modified); }
+.dep-warn { color: var(--c-warning); font-weight: 600; }
+.dep-pad { padding: 12px 16px; }
+
+/* ── Bandeau de chiffres ── */
+.dep-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dep-strip-item { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; min-width: 0; }
+.dep-strip-item + .dep-strip-item { border-left: 1px solid var(--border); }
+.dep-strip-item .k { color: var(--muted); font-size: 12px; font-weight: 500; }
+.dep-strip-item .v { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
+.dep-strip-item .h { color: var(--muted); font-size: 12px; }
+
+/* ── Sections ── */
+.dep-section { display: flex; flex-direction: column; gap: 12px; }
+.dep-section-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 620; }
+.dep-section-title svg { color: var(--muted); }
+
+/* ── Manifestes ── */
+.dep-manifest-title { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.dep-manifest-title .filelink { font-size: 13px; color: var(--text); }
+.dep-manifest-meta { flex-wrap: wrap; justify-content: flex-end; }
+.table.dep-changes td { vertical-align: middle; }
+.table.dep-changes th:first-child, .table.dep-changes td:first-child { width: 34%; }
+
+.dep-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dep-pkg { font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+a.dep-pkg:hover { color: var(--accent); }
+.dep-flag { display: inline-flex; flex: none; }
+.dep-flag.critical { color: var(--c-critical); }
+.dep-flag.warning { color: var(--c-warning); }
+
+.dep-versions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dep-from, .dep-to { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 12px; overflow-wrap: anywhere; }
+.dep-from { background: var(--diff-del-bg); color: var(--text-2); }
+.dep-from.gone { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--c-deleted) 70%, transparent); }
+.dep-to { background: var(--diff-add-bg); color: var(--text); }
+.dep-arrow { color: var(--muted); }
+
+.dep-scope.prod { color: var(--text); border-color: var(--border-strong); }
+.dep-scope.dev { color: var(--muted); background: transparent; }
+
+/* Lignes qui portent un constat : liseré à gauche, fond légèrement teinté. */
+.table tr.dep-row-critical td { background: color-mix(in srgb, var(--c-critical) 5%, transparent); }
+.table tr.dep-row-critical td:first-child { box-shadow: inset 3px 0 0 var(--c-critical); }
+.table tr.dep-row-critical:hover td { background: color-mix(in srgb, var(--c-critical) 8%, transparent); }
+.table tr.dep-row-warning td { background: color-mix(in srgb, var(--c-warning) 5%, transparent); }
+.table tr.dep-row-warning td:first-child { box-shadow: inset 3px 0 0 var(--c-warning); }
+.table tr.dep-row-warning:hover td { background: color-mix(in srgb, var(--c-warning) 9%, transparent); }
+
+/* ── Lockfiles ── */
+.dep-skim { gap: 5px; }
+.dep-lock-detail { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; font-variant-numeric: tabular-nums; }
+.dep-lock-note { border-top: 1px solid var(--border); }
+.table.dep-locks td { vertical-align: middle; }
+
+@media (max-width: 760px) {
+  .dep-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dep-strip-item + .dep-strip-item { border-left: 0; }
+  .dep-strip-item:nth-child(even) { border-left: 1px solid var(--border); }
+  .dep-strip-item:nth-child(n + 3) { border-top: 1px solid var(--border); }
+  .dep .card-head { flex-wrap: wrap; }
+  .table.dep-changes th:first-child, .table.dep-changes td:first-child { width: auto; }
+}

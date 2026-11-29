@@ -1,0 +1,103 @@
+/* Onglet « Fichiers » — classes préfixées `fl-`.
+   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base double le sélecteur. */
+
+.page.fl { max-width: 1640px; }
+.fl-layout { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px; align-items: start; }
+
+/* ── Panneau gauche ── */
+.card.fl-side {
+  position: sticky; top: 73px; max-height: calc(100vh - 89px); display: flex; flex-direction: column; overflow: hidden;
+}
+.fl-tools { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
+.fl-search { position: relative; display: block; }
+.fl-search svg { position: absolute; left: 9px; top: 8px; color: var(--muted); pointer-events: none; }
+.fl-search .input { width: 100%; min-width: 0; padding-left: 30px; }
+.fl-selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.fl-selects .input { min-width: 0; width: 100%; padding: 0 6px; font-size: 12.5px; }
+.fl-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fl-toggles .btn { height: 26px; padding: 0 8px; font-size: 12px; }
+.fl-toggles .seg button { padding: 3px 8px; font-size: 12px; }
+.fl-chip {
+  display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 9px; border-radius: 7px; font-size: 12.5px;
+  background: var(--accent-soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.fl-chip strong { font-weight: 600; }
+.fl-chip-x { margin-left: auto; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 5px; color: inherit; font-size: 16px; line-height: 1; flex: none; }
+.fl-chip-x:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); text-decoration: none; }
+.fl-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fl-reset { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-size: 12.5px; font-weight: 550; }
+.fl-reset:hover { text-decoration: underline; }
+
+.fl-list { overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; padding-bottom: 6px; }
+/* Pas de content-visibility ici : ses hauteurs estimées faussent le positionnement de la ligne sélectionnée,
+   et la mise en page complète reste rapide (mesuré sur 1 200 fichiers). */
+.fl-group ul { list-style: none; margin: 0; padding: 0; }
+.fl-group-head {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0; padding: 6px 12px; font: 600 11.5px/1.4 var(--mono); color: var(--muted);
+  background: var(--surface-2); border-bottom: 1px solid var(--border); border-top: 1px solid var(--border);
+}
+.fl-group:first-child .fl-group-head { border-top: 0; }
+.fl-row { display: flex; align-items: center; gap: 2px; padding-right: 8px; position: relative; }
+.fl-row:hover { background: var(--surface-2); }
+.fl-row.selected { background: var(--accent-soft); }
+.fl-row.selected::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.fl-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; color: var(--text-2); }
+.fl-row-main:hover { text-decoration: none; color: var(--text); }
+.fl-row.selected .fl-row-main { color: var(--accent); }
+.fl-st { width: 14px; flex: none; font: 700 11px/1 var(--mono); text-align: center; }
+.fl-st.added { color: var(--c-added); }
+.fl-st.modified { color: var(--c-modified); }
+.fl-st.deleted { color: var(--c-deleted); }
+.fl-st.renamed { color: var(--c-renamed); }
+.fl-name { font-family: var(--mono); font-size: 12.5px; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-dir { font-family: var(--mono); font-size: 11px; color: var(--muted); min-width: 0; flex: 0 1000 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-row .deltabar, .fl-row .count { flex: none; }
+.fl-row.skim .fl-name { color: var(--muted); }
+.fl-row.done .fl-name { opacity: 0.6; }
+.fl-check {
+  flex: none; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; cursor: pointer;
+  border-radius: 5px; border: 1px solid var(--border); background: var(--surface); color: transparent;
+}
+.fl-check:hover { color: var(--muted); border-color: var(--border-strong); }
+.fl-check[aria-pressed='true'] { color: var(--c-ok); border-color: color-mix(in srgb, var(--c-ok) 45%, transparent); background: color-mix(in srgb, var(--c-ok) 12%, var(--surface)); }
+
+.fl-keys { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 7px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11.5px; }
+.fl-keys kbd {
+  display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 4px;
+  font: 600 10.5px/1 var(--mono); color: var(--text-2); background: var(--surface-2);
+  border: 1px solid var(--border-strong); box-shadow: inset 0 -1px 0 var(--border-strong);
+}
+
+/* ── Détail du fichier ── */
+.fl-content { min-width: 0; }
+.fl-detail { display: flex; flex-direction: column; gap: 14px; }
+.fl-head { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.fl-head-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fl-path { font: 600 15px/1.4 var(--mono); overflow-wrap: anywhere; min-width: 0; letter-spacing: 0; }
+.fl-head-actions { flex: none; }
+.fl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; }
+.fl-old code { overflow-wrap: anywhere; }
+.fl-syms { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.fl-label { color: var(--muted); font-size: 12px; font-weight: 500; margin-right: 4px; }
+.fl-sym {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 5px; font: 12px/1.6 var(--mono);
+  color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border);
+}
+a.fl-sym:hover { text-decoration: none; border-color: var(--border-strong); color: var(--text); }
+.fl-sym b { font-weight: 700; }
+.fl-sym i { font-style: normal; color: var(--muted); font-size: 11px; }
+.fl-sym.added { border-color: color-mix(in srgb, var(--c-added) 35%, transparent); background: color-mix(in srgb, var(--c-added) 8%, var(--surface)); }
+.fl-sym.added b { color: var(--c-added); }
+.fl-sym.removed { border-color: color-mix(in srgb, var(--c-deleted) 35%, transparent); background: color-mix(in srgb, var(--c-deleted) 8%, var(--surface)); }
+.fl-sym.removed b { color: var(--c-deleted); }
+.fl-sym.modified { border-color: color-mix(in srgb, var(--c-modified) 35%, transparent); background: color-mix(in srgb, var(--c-modified) 8%, var(--surface)); }
+.fl-sym.modified b { color: var(--c-modified); }
+.card.fl-diff-card { overflow: hidden; }
+.fl-foot { justify-content: flex-end; }
+.fl-detail .btn[disabled] { opacity: 0.55; cursor: default; }
+
+@media (max-width: 1000px) {
+  .fl-layout { grid-template-columns: minmax(0, 1fr); }
+  .card.fl-side { position: static; max-height: 55vh; }
+}

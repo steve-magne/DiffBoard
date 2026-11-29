@@ -135,3 +135,30 @@ describe('contexte git', () => {
     expect(one.summary.files).toBe(2);
   });
 });
+
+describe('faux positifs dans les littéraux', () => {
+  it('insideLiteral repère chaînes et regex', async () => {
+    const { insideLiteral } = await import('../src/analyzers/util.js');
+    const line = `const re = /\\beval\\s*\\(/; const s = 'it.only(x)'; eval(code);`;
+    expect(insideLiteral(line, line.indexOf('eval'))).toBe(true);
+    expect(insideLiteral(line, line.indexOf('it.only'))).toBe(true);
+    expect(insideLiteral(line, line.lastIndexOf('eval'))).toBe(false);
+    expect(insideLiteral('const a = b / c; eval(x)', 18)).toBe(false);
+  });
+
+  it('ne signale pas du code dangereux ni un .only écrits dans des chaînes', async () => {
+    const { analyzeSecurity } = await import('../src/analyzers/security.js');
+    const { analyzeTests } = await import('../src/analyzers/tests.js');
+    const ctx = makeContext(
+      { 'src/a.ts': 'export const a = 1;\n', 'test/a.test.ts': "import { it } from 'vitest';\n" },
+      {
+        'src/a.ts': "export const a = 1;\nconst RULE = /\\beval\\s*\\(/;\nconst fixture = '<div dangerouslySetInnerHTML={{ __html: x }} />';\nexport const run = (code: string) => eval(code);\n",
+        'test/a.test.ts': "import { it } from 'vitest';\nconst src = \"it.only('x', () => {})\";\nit('ok', () => {});\n",
+      },
+    );
+    const sec = await analyzeSecurity(ctx);
+    expect(sec.findings.map((f) => f.id)).toEqual(['security.eval:src/a.ts']);
+    expect(sec.findings[0].line).toBe(4);
+    expect((await analyzeTests(ctx)).disabled).toEqual([]);
+  });
+});

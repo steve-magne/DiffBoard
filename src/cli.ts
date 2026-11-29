@@ -64,7 +64,7 @@ function fail(message: string, code = 1): never {
 }
 
 /** Contexte de PR fourni par GitHub Actions (événements pull_request*). */
-function githubEvent(): { pr?: PullRequestInfo; base?: string; head?: string } {
+function githubEvent(): { pr?: PullRequestInfo; base?: string; head?: string; baseRef?: string; headRef?: string } {
   const eventPath = process.env.GITHUB_EVENT_PATH;
   if (!eventPath || !existsSync(eventPath)) return {};
   try {
@@ -74,6 +74,8 @@ function githubEvent(): { pr?: PullRequestInfo; base?: string; head?: string } {
       pr: { number: pr.number, title: pr.title, url: pr.html_url, author: pr.user?.login, body: pr.body ?? undefined },
       base: pr.base?.sha,
       head: pr.head?.sha,
+      baseRef: pr.base?.ref,
+      headRef: pr.head?.ref,
     };
   } catch {
     return {};
@@ -146,6 +148,8 @@ async function cmdReport(argv: string[]) {
     head,
     mergeBase: !values['no-merge-base'],
     pr,
+    baseRef: values.base ? undefined : gh.baseRef,
+    headRef: values.head ? undefined : gh.headRef,
     shotsBase: values['shots-base'] && path.resolve(cwd, values['shots-base']),
     shotsHead: values['shots-head'] && path.resolve(cwd, values['shots-head']),
     outDir,
@@ -210,7 +214,8 @@ Prochaines étapes
 function cmdMap(argv: string[]) {
   const { values } = parseArgs({ args: argv, options: { update: { type: 'boolean' } } });
   const root = repoRoot(cwd);
-  const files = workingFiles(root);
+  // Les fichiers de DiffBoard lui-même ne font pas partie de la cartographie.
+  const files = workingFiles(root).filter((f) => !f.startsWith('.diffboard/'));
   const read = readWorking(root);
   const mapFile = path.join(root, MAP_FILE);
   if (!existsSync(mapFile)) fail(`${MAP_FILE} introuvable : lancez « diffboard init ».`);

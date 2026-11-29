@@ -52,7 +52,11 @@ function headline(s: Spectrum, r: Results): { touched: boolean; headline: string
     }
     case 'database': {
       const tables = r.database.tables.filter((t) => t.status !== 'unchanged').length;
-      const destructive = r.database.migrations.flatMap((m) => m.operations).filter((o) => o.destructive).length;
+      // Même logique que l'onglet : une suppression présente dans la migration ET le schéma ORM compte une fois.
+      const norm = (x = '') => x.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '');
+      const destructive = new Set(
+        [...r.database.migrations, ...r.database.schemas].flatMap((m) => m.operations).filter((o) => o.destructive).map((o) => `${o.kind}:${norm(o.table)}:${norm(o.column)}`),
+      ).size;
       const parts: string[] = [];
       if (r.database.migrations.length) parts.push(plural(r.database.migrations.length, 'migration'));
       if (tables) parts.push(plural(tables, 'table touchée', 'tables touchées'));
@@ -81,7 +85,8 @@ function headline(s: Spectrum, r: Results): { touched: boolean; headline: string
     case 'infra': {
       const parts: string[] = [];
       if (r.infra.items.length) parts.push(plural(r.infra.items.length, 'fichier'));
-      if (r.infra.envVars.length) parts.push(plural(r.infra.envVars.length, "variable d'environnement", "variables d'environnement"));
+      const vars = new Set(r.infra.envVars.map((v) => v.name)).size;
+      if (vars) parts.push(plural(vars, "variable d'environnement", "variables d'environnement"));
       return { touched: parts.length > 0, headline: parts.join(', ') || 'Aucun changement d\'infra' };
     }
     case 'security': {
@@ -184,8 +189,14 @@ export function buildGuide(ctx: AnalysisContext, results: Results): GuideItem[] 
   const findings = allFindings(results);
   const specFiles = new Set(results.api.specs.map((s) => s.file));
   const manifestFiles = new Set(results.dependencies.manifests.map((m) => m.file));
-  const publicApi = new Map<string, number>();
-  for (const p of results.api.publicApi) if (p.change !== 'added' && p.dependents > 0) publicApi.set(p.file, (publicApi.get(p.file) ?? 0) + 1);
+  // Export retiré encore importé : c'est un contrat rompu. Signature modifiée : simple raison de relire.
+  const removedApi = new Map<string, number>();
+  const modifiedApi = new Map<string, number>();
+  for (const p of results.api.publicApi) {
+    if (p.dependents === 0 || p.change === 'added') continue;
+    const map = p.change === 'removed' ? removedApi : modifiedApi;
+    map.set(p.file, (map.get(p.file) ?? 0) + 1);
+  }
   const criticalModules = new Set(ctx.map.modules.filter((m) => m.critical).map((m) => m.id));
 
   const items = ctx.files.map((f) => {
@@ -194,7 +205,7 @@ export function buildGuide(ctx: AnalysisContext, results: Results): GuideItem[] 
     const layer = layerOf(ctx, f.module);
     let group: GuideGroup;
     if (f.skippable || f.kind === 'asset' || f.binary) group = 'skim';
-    else if (f.kind === 'migration' || f.kind === 'schema' || specFiles.has(f.path) || manifestFiles.has(f.path) || publicApi.has(f.path)) group = 'contracts';
+    else if (f.kind === 'migration' || f.kind === 'schema' || specFiles.has(f.path) || manifestFiles.has(f.path) || removedApi.has(f.path)) group = 'contracts';
     else if (f.kind === 'test') group = 'tests';
     else if (f.kind === 'docs') group = 'docs';
     else if (f.kind === 'config' || f.kind === 'ci' || f.kind === 'infra') group = 'config';
@@ -204,7 +215,8 @@ export function buildGuide(ctx: AnalysisContext, results: Results): GuideItem[] 
     const reasons: string[] = [];
     if (f.skippable) reasons.push(f.skippable);
     for (const x of [...own].sort((a, b) => RANK[b.severity] - RANK[a.severity]).slice(0, 2)) reasons.push(x.title);
-    if (publicApi.has(f.path)) reasons.push(`${plural(publicApi.get(f.path)!, 'symbole exporté modifié', 'symboles exportés modifiés')} ou retiré(s)`);
+    if (removedApi.has(f.path)) reasons.push(plural(removedApi.get(f.path)!, 'export retiré encore importé', 'exports retirés encore importés'));
+    if (modifiedApi.has(f.path)) reasons.push(plural(modifiedApi.get(f.path)!, 'signature exportée modifiée', 'signatures exportées modifiées'));
     if (dependents >= 3 && group !== 'skim') reasons.push(`Importé par ${plural(dependents, 'fichier')}`);
     if (criticalModules.has(f.module)) reasons.push('Zone critique');
     if (f.status === 'added' && !f.skippable) reasons.push('Nouveau fichier');

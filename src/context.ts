@@ -2,7 +2,7 @@ import picomatch from 'picomatch';
 import { createClassifier, isCode, languageOf, parseGitattributes, SKIP_REASONS } from './classify.js';
 import { parsePatch, truncateHunks } from './diff.js';
 import {
-  commitsBetween, diffNameStatus, diffNumstatIgnoringWhitespace, diffPatch, listTree, mergeBase, readBlob, readBlobs, resolveCommit,
+  branchName, commitsBetween, diffNameStatus, diffNumstatIgnoringWhitespace, diffPatch, listTree, mergeBase, readBlob, readBlobs, resolveCommit,
 } from './git.js';
 import { createResolverEnv, fileDeps, isGraphFile, withReverse, type ImportGraph, type ResolverEnv } from './graph/imports.js';
 import { diffSymbols } from './graph/symbols.js';
@@ -16,6 +16,9 @@ export interface BuildOptions {
   /** Comparer à la merge-base (sémantique « trois points » des PR GitHub). Défaut : true. */
   mergeBase?: boolean;
   pr?: PullRequestInfo;
+  /** Noms affichés des branches (ex. fournis par l'événement de PR quand base/head sont des SHA). */
+  baseRef?: string;
+  headRef?: string;
   /** Dossiers de captures d'écran (produits par `diffboard capture`). */
   shotsBase?: string;
   shotsHead?: string;
@@ -75,9 +78,9 @@ const STATUS: Record<string, ChangeStatus> = { A: 'added', M: 'modified', D: 'de
 
 export function buildContext(options: BuildOptions): AnalysisContext {
   const { root } = options;
-  const head = resolveCommit(root, options.head);
+  const head = { ...resolveCommit(root, options.head), ref: options.headRef ?? branchName(root, options.head) };
   const baseSha = options.mergeBase === false ? resolveCommit(root, options.base).sha : mergeBase(root, options.base, head.sha);
-  const base = { ...resolveCommit(root, baseSha), ref: options.base };
+  const base = { ...resolveCommit(root, baseSha), ref: options.baseRef ?? options.base };
 
   const headTree = listTree(root, head.sha);
   const baseTree = listTree(root, base.sha);

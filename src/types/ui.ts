@@ -4,14 +4,18 @@ export interface UiRoute {
   route: string; // ex. /products/[id]
   file: string;
   status: 'added' | 'modified' | 'deleted' | 'impacted';
-  /** Fichiers modifiés qui impactent la route via le graphe d'imports. */
+  /** Fichiers modifiés qui impactent la route via le graphe d'imports (les 5 plus proches). */
   via: string[];
+  /** Nombre total de fichiers modifiés à l'origine de l'impact (`via` est limité à 5). */
+  viaTotal?: number;
 }
 
 export interface UiComponent {
   file: string;
   name: string;
   status: 'added' | 'modified' | 'deleted';
+  /** Ancien chemin si le fichier a été renommé. */
+  oldFile?: string;
   /** Routes qui utilisent (transitivement) ce composant. */
   usedBy: string[];
   /** Props ajoutées/supprimées détectées statiquement (React/Vue/Svelte). */
@@ -19,12 +23,23 @@ export interface UiComponent {
   propsRemoved: string[];
 }
 
+export interface UiToken {
+  /** `--color-primary`, `$spacing`, `@radius`… */
+  name: string;
+  /** Sélecteur où la variable est déclarée (`:root`, `[data-theme=dark]`…), vide au niveau racine (SCSS/LESS). */
+  scope?: string;
+  before?: string;
+  after?: string;
+}
+
 export interface UiStyleChange {
   file: string;
   status: 'added' | 'modified' | 'deleted';
   /** Sélecteurs / variables CSS touchés. */
   selectors: string[];
-  tokens: { name: string; before?: string; after?: string }[];
+  tokens: UiToken[];
+  /** Routes qui chargent (transitivement) cette feuille de style. */
+  usedBy?: string[];
 }
 
 export interface Region {
@@ -48,6 +63,8 @@ export interface Screenshot {
   mismatch: number;
   regions: Region[];
   status: 'changed' | 'unchanged' | 'added' | 'removed';
+  /** Erreur de capture (HTTP 500, délai dépassé…) côté base ou head. */
+  error?: string;
 }
 
 export interface UiResult {

@@ -44,12 +44,15 @@ function NavItem({ tab, active, report }: { tab: TabDef; active: boolean; report
   );
 }
 
+/** Nom de branche lisible, ou SHA court quand la ref est un SHA ou HEAD. */
+const refLabel = (c: Report['head']) => (c.ref && c.ref !== 'HEAD' && !/^[0-9a-f]{40}$/i.test(c.ref) ? c.ref : c.shortSha);
+
 export function App({ report }: { report: Report }) {
   const route = useRoute();
   const tab = ALL_TABS.find((t) => t.id === route.tab) ?? ALL_TABS[0];
   const Tab = tab.component;
   const { pr, base, head, summary } = report;
-  const title = pr?.title ?? head.subject ?? `${base.ref ?? base.shortSha} → ${head.ref ?? head.shortSha}`;
+  const title = pr?.title ?? head.subject ?? `${refLabel(base)} → ${refLabel(head)}`;
 
   useEffect(() => {
     document.title = `${pr?.number ? `#${pr.number} ` : ''}${title} · DiffBoard`;
@@ -78,7 +81,7 @@ export function App({ report }: { report: Report }) {
             <span>{report.repo.name}</span>
             <span class="row" style={{ gap: 4 }}>
               <Icon name="branch" size={13} />
-              <code>{base.ref ?? base.shortSha}</code> ← <code>{head.ref ?? head.shortSha}</code>
+              <code>{refLabel(base)}</code> ← <code>{refLabel(head)}</code>
             </span>
             <span class="row" style={{ gap: 4 }}>
               <Icon name="commit" size={13} />

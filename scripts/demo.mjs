@@ -3,11 +3,12 @@
 //   npm run demo            → .diffboard-out/demo-report/index.html + viewer/public/dev-report.json
 //   npm run demo -- --no-shots   (sans captures)
 //   npm run demo -- --out docs/demo
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { base, demoSite, head } from './demo-fixture.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -73,7 +74,14 @@ steps.forEach(([msg, pick], i) => {
 
 // ── 2. Captures (base/head) d'un mini-site statique ──
 const tsx = path.join(ROOT, 'node_modules/.bin/tsx');
-const cli = (...a) => execFileSync(tsx, [path.join(ROOT, 'src/cli.ts'), ...a], { cwd: REPO, stdio: 'inherit', env: { ...process.env, GITHUB_EVENT_PATH: '' } });
+const cliEnv = { ...process.env, GITHUB_EVENT_PATH: '' };
+const cli = (...a) => execFileSync(tsx, [path.join(ROOT, 'src/cli.ts'), ...a], { cwd: REPO, stdio: 'inherit', env: cliEnv });
+// Asynchrone : le serveur HTTP de la démo vit dans ce processus et doit pouvoir répondre pendant la capture.
+const cliAsync = async (...a) => {
+  const { stdout, stderr } = await promisify(execFile)(tsx, [path.join(ROOT, 'src/cli.ts'), ...a], { cwd: REPO, env: cliEnv });
+  process.stdout.write(stdout);
+  process.stderr.write(stderr);
+};
 
 function serve(files) {
   return new Promise((resolve) => {
@@ -98,7 +106,7 @@ if (withShots) {
       const server = await serve(demoSite(version));
       const url = `http://127.0.0.1:${server.address().port}`;
       try {
-        cli('capture', '--url', url, '--out', shots[version], '--from', routesJson);
+        await cliAsync('capture', '--url', url, '--out', shots[version], '--from', routesJson);
       } finally {
         server.close();
       }

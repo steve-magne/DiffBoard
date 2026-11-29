@@ -10,6 +10,12 @@ export interface DependencyChange {
   bump?: 'major' | 'minor' | 'patch' | 'prerelease' | 'unknown';
   /** Dépendance de développement / test. */
   dev: boolean;
+  /** Section du manifeste, ex. `devDependencies`, `tool.poetry.group.test`, `test` (scope Maven). */
+  section?: string;
+  /** Précision lisible, ex. « devDependencies → dependencies ». */
+  note?: string;
+  /** Ligne de la déclaration dans le manifeste (head, ou base si retirée). */
+  line?: number;
 }
 
 export interface Manifest {
@@ -19,8 +25,19 @@ export interface Manifest {
   changes: DependencyChange[];
 }
 
+export interface Lockfile {
+  file: string;
+  additions: number;
+  deletions: number;
+  /** Paquets dont la présence ou la version change (estimation lexicale). */
+  packagesChanged?: number;
+  packagesAdded?: number;
+  packagesRemoved?: number;
+  packagesUpdated?: number;
+}
+
 export interface DependenciesResult {
   manifests: Manifest[];
-  lockfiles: { file: string; additions: number; deletions: number; packagesChanged?: number }[];
+  lockfiles: Lockfile[];
   findings: Finding[];
 }

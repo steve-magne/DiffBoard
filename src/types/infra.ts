@@ -14,6 +14,11 @@ export interface EnvVarChange {
   name: string;
   status: 'added' | 'removed';
   file: string;
+  /** `env` : déclarée dans un fichier .env* ; `code` : nouvellement lue par le code (process.env.X…). */
+  source: 'env' | 'code';
+  line?: number;
+  /** Pour `source: code` : la variable figure dans un modèle .env.example du dépôt. */
+  documented?: boolean;
 }
 
 export interface InfraResult {

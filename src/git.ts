@@ -43,6 +43,17 @@ export function resolveCommit(root: string, ref: string): CommitInfo {
   return { sha, shortSha, ref, date, author, subject };
 }
 
+/** Nom lisible d'une ref : `HEAD` → branche courante (sauf HEAD détaché). */
+export function branchName(root: string, ref: string): string {
+  if (ref !== 'HEAD') return ref;
+  try {
+    const name = git(root, ['rev-parse', '--abbrev-ref', 'HEAD']).trim();
+    return name && name !== 'HEAD' ? name : ref;
+  } catch {
+    return ref;
+  }
+}
+
 export function mergeBase(root: string, a: string, b: string): string {
   return git(root, ['merge-base', a, b]).trim();
 }

@@ -1,0 +1,11 @@
+/* Liste de constats multi-spectres (Vue d'ensemble, Fichiers). Chargé avant styles.css : sélecteurs doublés pour surcharger. */
+.sf-detail { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.finding .sf-loc { gap: 6px 10px; margin-top: 6px; }
+.sf-spectrum {
+  display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 5px;
+  font-size: 11.5px; font-weight: 550; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border);
+}
+.sf-spectrum:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); text-decoration: none; }
+.sf-line { color: var(--muted); font-size: 12px; }
+.sf-line:hover { color: var(--accent); }
+.finding .sf-spectrum svg { margin-top: 0; }

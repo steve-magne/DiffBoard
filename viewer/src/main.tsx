@@ -1,7 +1,7 @@
+import './styles.css'; // en premier : les CSS des onglets surchargent les styles de base
 import { render } from 'preact';
 import type { Report } from '../../src/types/index.js';
 import { App } from './app';
-import './styles.css';
 
 async function loadReport(): Promise<Report> {
   const text = document.getElementById('diffboard-data')?.textContent?.trim() ?? '';
@@ -14,6 +14,12 @@ async function loadReport(): Promise<Report> {
 
 loadReport()
   .then((report) => render(<App report={report} />, document.getElementById('app')!))
-  .catch((err) => {
-    document.getElementById('app')!.innerHTML = `<div class="empty" style="padding:80px"><strong>Rapport illisible</strong><div>${String(err.message ?? err)}</div></div>`;
-  });
+  .catch((err) =>
+    render(
+      <div class="empty" style={{ padding: 80 }}>
+        <strong>Rapport illisible</strong>
+        <div>{String(err?.message ?? err)}</div>
+      </div>,
+      document.getElementById('app')!,
+    ),
+  );
