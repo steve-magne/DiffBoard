@@ -36,6 +36,7 @@ export async function buildReport(options: BuildOptions): Promise<{ report: Repo
     generatedAt: ctx.head.date,
     repo: repoName(ctx.root),
     project: ctx.map.project,
+    map: { source: ctx.mapSource, modules: ctx.map.modules.length, layers: ctx.map.layers.length },
     pr: options.pr,
     base: ctx.base,
     head: ctx.head,

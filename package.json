@@ -38,7 +38,8 @@
     "dev": "vite",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p viewer/tsconfig.json --noEmit",
-    "demo": "node scripts/demo.mjs"
+    "demo": "node scripts/demo.mjs",
+    "prepare": "npm run build"
   },
   "dependencies": {
     "picomatch": "^4.0.3",

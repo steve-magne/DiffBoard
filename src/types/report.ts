@@ -17,6 +17,8 @@ export interface Report {
   generatedAt: string;
   repo: { name: string; url?: string };
   project: { name: string; description?: string };
+  /** Origine de la cartographie : versionnée (`.diffboard/map.yml`) ou détectée à la volée. */
+  map: { source: 'file' | 'auto'; modules: number; layers: number };
   pr?: PullRequestInfo;
   base: CommitInfo;
   head: CommitInfo;
