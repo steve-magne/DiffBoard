@@ -1,0 +1,75 @@
+{
+  "name": "diffboard",
+  "version": "0.1.0",
+  "description": "Comprendre l'impact d'une pull request en un coup d'œil : architecture, UI, base de données, API, dépendances, infra, sécurité et tests — généré de façon 100 % déterministe, sans LLM.",
+  "keywords": [
+    "pull-request",
+    "code-review",
+    "diff",
+    "architecture",
+    "visualization",
+    "github-action",
+    "impact-analysis"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/steve-magne/DiffBoard.git"
+  },
+  "homepage": "https://github.com/steve-magne/DiffBoard#readme",
+  "bin": {
+    "diffboard": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "templates",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "build": "npm run build:viewer && npm run build:cli",
+    "build:cli": "tsc -p tsconfig.json",
+    "build:viewer": "vite build",
+    "dev": "vite",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p viewer/tsconfig.json --noEmit",
+    "demo": "node scripts/demo.mjs"
+  },
+  "dependencies": {
+    "picomatch": "^4.0.3",
+    "pixelmatch": "^7.1.0",
+    "pngjs": "^7.0.0",
+    "semver": "^7.7.2",
+    "yaml": "^2.8.1"
+  },
+  "peerDependencies": {
+    "playwright": ">=1.40.0"
+  },
+  "peerDependenciesMeta": {
+    "playwright": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.2",
+    "@types/cytoscape-dagre": "^2.3.3",
+    "@types/node": "^22.15.0",
+    "@types/picomatch": "^4.0.0",
+    "@types/pngjs": "^6.0.5",
+    "@types/semver": "^7.7.0",
+    "cytoscape": "^3.33.1",
+    "cytoscape-dagre": "^2.5.0",
+    "playwright": "^1.55.0",
+    "preact": "^10.27.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.0",
+    "vite-plugin-singlefile": "^2.3.0",
+    "vitest": "^3.2.4"
+  }
+}
