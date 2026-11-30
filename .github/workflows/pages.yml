@@ -1,4 +1,5 @@
-# Site GitHub Pages du projet : page d'accueil + rapport de démonstration (avec captures avant / après).
+# Site GitHub Pages du projet : page d'accueil, rapport de démonstration (avec captures avant / après)
+# et rapports des pull requests (/diffboard/pr-<numéro>/, lus sur la branche gh-pages).
 # Prérequis : Settings → Pages → Source « GitHub Actions ».
 
 name: Pages
@@ -7,6 +8,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Un rapport de PR vient d'être poussé sur gh-pages (un push avec GITHUB_TOKEN ne déclenche rien).
+  workflow_run:
+    workflows: [DiffBoard]
+    types: [completed]
 
 permissions:
   contents: read
@@ -20,6 +25,7 @@ concurrency:
 jobs:
   build:
     name: Construire le site
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -98,6 +104,12 @@ jobs:
           </body>
           </html>
           HTML
+
+      - name: Rapports des pull requests
+        run: |
+          if git fetch --depth=1 origin gh-pages; then
+            git archive FETCH_HEAD diffboard | tar -x -C site
+          fi
 
       - uses: actions/upload-pages-artifact@v3
         with:

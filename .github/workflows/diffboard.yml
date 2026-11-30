@@ -1,6 +1,6 @@
 # DiffBoard sur ses propres pull requests (dogfooding) : l'action est exécutée depuis le dépôt (uses: ./).
-# Le site GitHub Pages de ce dépôt sert la démo (pages.yml) : le rapport est donc joint en artefact
-# plutôt que publié sur une branche gh-pages.
+# Le rapport est publié sur la branche gh-pages, que pages.yml intègre au site GitHub Pages du projet
+# (à côté de la démo). PR de forks : jeton en lecture seule, le rapport est joint en artefact.
 
 name: DiffBoard
 
@@ -9,7 +9,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
-  contents: read
+  contents: write # publication du rapport sur la branche gh-pages
   pull-requests: write
 
 concurrency:
@@ -27,8 +27,6 @@ jobs:
 
       - uses: ./
         id: diffboard
-        with:
-          deploy: artifact
 
       - name: Résultat
         env:
