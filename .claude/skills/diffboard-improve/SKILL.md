@@ -18,7 +18,7 @@ de cette boucle n'est acceptable que si elle fait bouger une mesure ou en ajoute
 npm ci && npm run build && npm run bench
 gh issue list --label faux-positif --state open
 gh issue list --label juge --state open
-grep -n "it.fails\|écart connu" viewer/src/viewer.e2e.test.ts
+grep -n "it.fails\|écart connu" test/viewer.e2e.test.ts
 ```
 
 Écarts disponibles, par priorité :
@@ -35,7 +35,7 @@ Choisis **un seul** écart. Annonce-le en une phrase avant de coder.
 
 ## 2. La vérification d'abord
 
-- Véracité : ajoute `bench/cases/<id-kebab>.mjs` (format des cas existants : `base`, `head`, `expected` avec
+- Véracité : ajoute `bench/fixtures/<id-kebab>.mjs` (format des cas existants : `base`, `head`, `expected` avec
   `tags`, `must`, `mustNot`, `maxFindings`, `level` optionnel). Le plus petit dépôt qui reproduit le cas. Une issue
   → un cas, cite son numéro en commentaire d'en-tête.
 - UX : ajoute l'assertion dans le bloc « budgets UX », ou passe un `it.fails` en `it`, ou retire l'onglet de la

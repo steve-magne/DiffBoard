@@ -10,14 +10,14 @@ description: >-
 # Panel de personas DiffBoard
 
 Tu es un **juge consultatif**. Les juges qui décident sont déterministes (`npm run bench`, budgets UX de
-`viewer/src/viewer.e2e.test.ts`). Ton rôle est de trouver ce qu'ils ne mesurent pas encore et de le transformer en
+`test/viewer.e2e.test.ts`). Ton rôle est de trouver ce qu'ils ne mesurent pas encore et de le transformer en
 mesure. Un avis sans preuve ni vérification proposée ne vaut rien : ne le rapporte pas.
 
 ## Préparer
 
 1. `npm run build && npm run demo -- --no-shots` puis `npm run bench` (produit `.diffboard-out/bench.md`).
 2. Ouvre `.diffboard-out/demo-report/index.html` dans le navigateur intégré, à 1280×800 puis à 390×844.
-3. Pour les cas du corpus, lis `bench/cases/<id>.mjs` ; les constats produits par cas sont dans le champ `found` de
+3. Pour les cas du corpus, lis `bench/fixtures/<id>.mjs` ; les constats produits par cas sont dans le champ `found` de
    `.diffboard-out/bench.json`.
 
 ## Le panel
@@ -39,8 +39,8 @@ Toutes les personas répondent aussi à : **un texte du rapport est-il vague, g�
 ## Règles anti-slop (à donner à chaque sous-agent)
 
 - Rapporte un problème **seulement** s'il a : (1) une preuve (id de constat, onglet + sélecteur CSS, texte exact
-  ou capture) et (2) la vérification déterministe qui l'attraperait : un cas `bench/cases/*.mjs` (avec `must` /
-  `mustNot`) ou une assertion dans le bloc « budgets UX » de `viewer/src/viewer.e2e.test.ts`.
+  ou capture) et (2) la vérification déterministe qui l'attraperait : un cas `bench/fixtures/*.mjs` (avec `must` /
+  `mustNot`) ou une assertion dans le bloc « budgets UX » de `test/viewer.e2e.test.ts`.
 - Pas de note globale, pas d'adjectifs (« moderne », « épuré »), pas de suggestion de refonte.
 - Pas de doublon avec un écart déjà connu (`it.fails`, liste `overflow` du test 390 px, baseline du bench).
 - Une seule phrase par problème, en français, au présent.

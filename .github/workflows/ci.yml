@@ -35,7 +35,7 @@ jobs:
       - name: Typage
         run: npm run typecheck
 
-      # Les budgets UX (viewer/src/viewer.e2e.test.ts) ont besoin d'un navigateur : une seule version de Node suffit.
+      # Les budgets UX (test/viewer.e2e.test.ts) ont besoin d'un navigateur : une seule version de Node suffit.
       - name: Chromium pour les budgets UX
         if: matrix.node == 22
         run: npx playwright install --with-deps chromium

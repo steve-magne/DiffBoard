@@ -130,8 +130,8 @@ déterministes ont le dernier mot.
 
 | Juge | Où | Ce qu'il mesure | Rôle |
 |---|---|---|---|
-| Bench de véracité | `test/bench.test.ts`, `bench/cases/*.mjs` | rappel (`must`), faux positifs (`mustNot`), bruit (`maxFindings`), calibration du risque (`level`), par persona et par technologie | barrière de merge, cliquet sur `bench/baseline.json` |
-| Budgets UX | bloc « budgets UX » de `viewer/src/viewer.e2e.test.ts` | constat critique visible sans défiler et atteignable en un clic, aucun débordement à 390 px, noms accessibles, poids du viewer | barrière de merge ; écarts connus en `it.fails` |
+| Bench de véracité | `test/bench.test.ts`, `bench/fixtures/*.mjs` | rappel (`must`), faux positifs (`mustNot`), bruit (`maxFindings`), calibration du risque (`level`), par persona et par technologie | barrière de merge, cliquet sur `bench/baseline.json` |
+| Budgets UX | bloc « budgets UX » de `test/viewer.e2e.test.ts` | constat critique visible sans défiler et atteignable en un clic, aucun débordement à 390 px, noms accessibles, poids du viewer | barrière de merge ; écarts connus en `it.fails` |
 | Panel de personas | skill `.claude/skills/diffboard-judge` | ce que les juges ne mesurent pas encore | consultatif : chaque problème doit venir avec sa vérification déterministe |
 | Humain | revue de PR, issues `faux-positif`, CODEOWNERS de `bench/` | la vérité terrain | merge |
 

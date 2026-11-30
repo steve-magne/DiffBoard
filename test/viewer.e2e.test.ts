@@ -9,10 +9,10 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { PNG } from 'pngjs';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { makeReport } from '../../test/helpers.js';
-import { SPECTRA, type DiffLine, type FileChange, type Finding, type Report, type Screenshot, type Spectrum, type SpectrumStatus } from '../../src/types/index.js';
+import { makeReport } from './helpers.js';
+import { SPECTRA, type DiffLine, type FileChange, type Finding, type Report, type Screenshot, type Spectrum, type SpectrumStatus } from '../src/types/index.js';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const HOST = 'http://diffboard.test';
 
 /** Chromium de Playwright, sinon Google Chrome installé (comme `diffboard capture`) ; aucun navigateur : tests ignorés. */

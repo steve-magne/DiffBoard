@@ -1,4 +1,4 @@
-// Juge de véracité : chaque cas de bench/cases/ décrit une PR (base, head) et les constats attendus ou interdits.
+// Juge de véracité : chaque cas de bench/fixtures/ décrit une PR (base, head) et les constats attendus ou interdits.
 // Le test mesure rappel, faux positifs, bruit et calibration du risque, puis applique un cliquet : aucun cas ne doit
 // régresser par rapport à bench/baseline.json. `BENCH_UPDATE=1 npm run bench` réécrit la baseline (relue en PR).
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -28,7 +28,7 @@ export interface CaseScore {
   levelGap: number;
 }
 
-const CASES = fileURLToPath(new URL('../bench/cases/', import.meta.url));
+const CASES = fileURLToPath(new URL('../bench/fixtures/', import.meta.url));
 const BASELINE = fileURLToPath(new URL('../bench/baseline.json', import.meta.url));
 const OUT = fileURLToPath(new URL('../.diffboard-out/', import.meta.url));
 const LEVELS: RiskLevel[] = ['low', 'medium', 'high', 'critical'];
