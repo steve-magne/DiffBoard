@@ -25,7 +25,7 @@ function ThemeToggle() {
   );
 }
 
-function NavItem({ tab, active, report }: { tab: TabDef; active: boolean; report: Report }) {
+function NavItem({ tab, active, report, collapsed }: { tab: TabDef; active: boolean; report: Report; collapsed: boolean }) {
   const status = tab.spectrum ? report.summary.spectra[tab.spectrum] : undefined;
   let badge = null;
   if (tab.id === 'files') badge = <Count n={report.summary.files} />;
@@ -36,7 +36,7 @@ function NavItem({ tab, active, report }: { tab: TabDef; active: boolean; report
       class={`nav-item ${active ? 'active' : ''} ${status && !status.touched ? 'dim' : ''}`}
       href={href(tab.id)}
       aria-current={active ? 'page' : undefined}
-      title={status?.headline}
+      title={collapsed ? [tab.label, status?.headline].filter(Boolean).join(' — ') : status?.headline}
     >
       <Icon name={tab.icon} />
       <span class="label">{tab.label}</span>
@@ -50,6 +50,21 @@ const refLabel = (c: Report['head']) => (c.ref && c.ref !== 'HEAD' && !/^[0-9a-f
 
 export function App({ report }: { report: Report }) {
   const route = useRoute();
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('diffboard:sidebar') === 'collapsed';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('diffboard:sidebar', collapsed ? 'collapsed' : 'open');
+    } catch {
+      /* ignore */
+    }
+  }, [collapsed]);
+  const toggleLabel = collapsed ? tr('Déplier la barre latérale', 'Expand sidebar') : tr('Réduire la barre latérale', 'Collapse sidebar');
   const tab = ALL_TABS.find((t) => t.id === route.tab) ?? ALL_TABS[0];
   const Tab = tab.component;
   const { pr, base, head, summary } = report;
@@ -64,7 +79,7 @@ export function App({ report }: { report: Report }) {
   useLayoutEffect(() => window.scrollTo(0, 0), [route.tab]);
 
   return (
-    <div class="app">
+    <div class={`app ${collapsed ? 'collapsed' : ''}`}>
       <header class="topbar">
         <a class="brand" href={href('overview')} style={{ color: 'var(--text)', textDecoration: 'none' }}>
           <span class="brand-mark">
@@ -102,11 +117,14 @@ export function App({ report }: { report: Report }) {
         </div>
       </header>
       <nav class="sidebar" aria-label={tr('Sections du rapport', 'Report sections')}>
-        {MAIN_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === tab.id} report={report} />)}
+        <button class="btn icon sidebar-toggle" onClick={() => setCollapsed(!collapsed)} title={toggleLabel} aria-label={toggleLabel} aria-expanded={!collapsed}>
+          <Icon name="panel" />
+        </button>
+        {MAIN_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === tab.id} report={report} collapsed={collapsed} />)}
         <div class="nav-section">{tr('Spectres', 'Spectra')}</div>
-        {SPECTRUM_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === tab.id} report={report} />)}
+        {SPECTRUM_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === tab.id} report={report} collapsed={collapsed} />)}
         <div class="nav-section">Code</div>
-        <NavItem tab={FILES_TAB} active={tab.id === 'files'} report={report} />
+        <NavItem tab={FILES_TAB} active={tab.id === 'files'} report={report} collapsed={collapsed} />
       </nav>
       <main class="main">
         <PrFiles.Provider value={prFiles}>
