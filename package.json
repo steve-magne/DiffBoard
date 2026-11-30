@@ -37,6 +37,7 @@
     "build:viewer": "vite build",
     "dev": "vite",
     "test": "vitest run",
+    "bench": "vitest run test/bench.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p viewer/tsconfig.json --noEmit",
     "demo": "node scripts/demo.mjs",
     "prepare": "npm run build"

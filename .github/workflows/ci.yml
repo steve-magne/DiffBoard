@@ -35,8 +35,16 @@ jobs:
       - name: Typage
         run: npm run typecheck
 
+      # Les budgets UX (test/viewer.e2e.test.ts) ont besoin d'un navigateur : une seule version de Node suffit.
+      - name: Chromium pour les budgets UX
+        if: matrix.node == 22
+        run: npx playwright install --with-deps chromium
+
+      # Inclut le bench de véracité (test/bench.test.ts) : cliquet sur bench/baseline.json.
       - name: Tests
-        run: npm test
+        run: |
+          npm test
+          cat .diffboard-out/bench.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build (CLI et viewer autonome)
         run: npm run build

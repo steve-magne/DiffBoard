@@ -122,6 +122,31 @@ taille.
 hors ligne, depuis un artefact, GitHub Pages ou n'importe quel hébergement statique. Les captures, quand il y en a,
 sont copiées à côté dans `shots/`.
 
+## Juges et boucle d'amélioration
+
+DiffBoard s'améliore par une boucle agentique **hors du produit** : le rapport reste 100 % déterministe, le LLM
+n'intervient que pour faire évoluer le code. Règle : l'humain possède la vérité, l'agent possède le code, les juges
+déterministes ont le dernier mot.
+
+| Juge | Où | Ce qu'il mesure | Rôle |
+|---|---|---|---|
+| Bench de véracité | `test/bench.test.ts`, `bench/fixtures/*.mjs` | rappel (`must`), faux positifs (`mustNot`), bruit (`maxFindings`), calibration du risque (`level`), par persona et par technologie | barrière de merge, cliquet sur `bench/baseline.json` |
+| Budgets UX | bloc « budgets UX » de `test/viewer.e2e.test.ts` | constat critique visible sans défiler et atteignable en un clic, aucun débordement à 390 px, noms accessibles, poids du viewer | barrière de merge ; écarts connus en `it.fails` |
+| Panel de personas | skill `.claude/skills/diffboard-judge` | ce que les juges ne mesurent pas encore | consultatif : chaque problème doit venir avec sa vérification déterministe |
+| Humain | revue de PR, issues `faux-positif`, CODEOWNERS de `bench/` | la vérité terrain | merge |
+
+Un cas de bench est un petit dépôt (`base`, `head`) et ses attentes. Les motifs `must` / `mustNot` portent sur
+`<sévérité>:<id>` avec `*` comme joker (`critical:database.drop-column:*`, `api.*`). Le cliquet compare chaque cas à
+la baseline : un cas nouveau doit être parfait, un cas connu ne doit pas régresser. `BENCH_UPDATE=1 npm run bench`
+réécrit la baseline, relue en PR.
+
+La boucle (skill `.claude/skills/diffboard-improve`) traite **un** écart par PR : elle écrit d'abord la vérification
+qui échoue, applique le correctif minimal, prouve l'absence de régression et publie le delta des métriques. Elle n'a
+pas le droit d'affaiblir une attente existante du corpus.
+
+Les **lentilles** du viewer (`viewer/src/lens.ts`) appliquent la même grille au produit : une persona ou un langage
+restreint les points d'attention et le guide de revue à ce qui la concerne.
+
 ## Ajouter un analyseur
 
 1. Décrivez le résultat dans `src/types/<spectre>.ts` (avec `findings: Finding[]`) et ajoutez-le à `Report`.

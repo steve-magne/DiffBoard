@@ -9,9 +9,10 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { PNG } from 'pngjs';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SPECTRA, type DiffLine, type FileChange, type Finding, type Report, type Screenshot, type Spectrum, type SpectrumStatus } from '../../src/types/index.js';
+import { makeReport } from './helpers.js';
+import { SPECTRA, type DiffLine, type FileChange, type Finding, type Report, type Screenshot, type Spectrum, type SpectrumStatus } from '../src/types/index.js';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const HOST = 'http://diffboard.test';
 
 /** Chromium de Playwright, sinon Google Chrome installé (comme `diffboard capture`) ; aucun navigateur : tests ignorés. */
@@ -275,5 +276,82 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
     expect(await page.locator('.ui-routes .filelink.plain').allInnerTexts()).toEqual(['apps/admin/app/page.tsx', 'apps/shop/app/page.tsx']);
     expect(await page.locator('.ui-routes .ui-app').allInnerTexts()).toEqual(['apps/admin', 'apps/shop']);
     await page.close();
+  });
+
+  // ── Budgets UX : juges déterministes de l'ergonomie, sur le rapport de démonstration (voir docs/architecture.md). ──
+  describe('budgets UX', () => {
+    let demo: Report;
+    beforeAll(async () => {
+      const fixture = await import(path.join(ROOT, 'scripts/demo-fixture.mjs'));
+      demo = (await makeReport(fixture.base, fixture.head)).report;
+    });
+
+    it('le viewer autonome reste sous 900 Ko', () => {
+      expect(Buffer.byteLength(template)).toBeLessThan(900 * 1024);
+    });
+
+    // Écart connu : `it.fails` passe tant que le budget est dépassé et échoue dès qu'il est tenu, ce qui oblige à le
+    // repasser en `it` (cliquet). Les écarts connus sont le premier backlog de la boucle d'amélioration.
+    it.fails('écart connu — le premier constat critique est visible sans défiler (1280×800)', async () => {
+      const { page } = await open(demo, '#/overview');
+      const box = (await page.locator('.ov-attention .finding').first().boundingBox())!;
+      await page.close();
+      expect(box.y + box.height).toBeLessThanOrEqual(800);
+    });
+
+    it('le premier point d’attention est critique et mène à son fichier (et sa ligne) en un clic', async () => {
+      const { page } = await open(demo, '#/overview');
+      const first = page.locator('.ov-attention .finding').first();
+      const title = await first.locator('.ttl').innerText();
+      const finding = SPECTRA.flatMap((s) => demo[s].findings).find((f) => f.severity === 'critical' && f.title === title);
+      expect(finding, 'le premier point d’attention est critique').toBeDefined();
+      await first.locator('a.filelink').first().click();
+      await page.waitForFunction((f) => new URLSearchParams(location.hash.split('?')[1]).get('f') === f, finding!.file);
+      if (finding!.line) await markInView(page);
+      await page.close();
+    });
+
+    it('lentille DBA : les points d’attention commencent par la base de données, le guide par les migrations', async () => {
+      const { page } = await open(demo, '#/overview');
+      await page.selectOption('.lens-select', 'dba');
+      expect(await page.locator('.ov-attention .finding .sf-spectrum').allInnerTexts()).toSatisfy((labels: string[]) =>
+        labels.length > 0 && labels.every((l) => ['Base de données', 'API & contrats'].includes(l.trim())),
+      );
+      await page.evaluate(() => (location.hash = '#/guide'));
+      const paths = await page.locator('.gd-item .gd-path').allInnerTexts();
+      expect(paths.length).toBeGreaterThan(0);
+      expect(paths.some((p) => /migrations|prisma/.test(p))).toBe(true);
+      expect(paths.some((p) => /\.css$/.test(p))).toBe(false);
+      await page.close();
+    });
+
+    it('aucun onglet ne déborde horizontalement à 390 px', async () => {
+      const { page } = await open(demo, '#/overview');
+      await page.setViewportSize({ width: 390, height: 844 });
+      const overflow: string[] = [];
+      for (const tab of ['overview', 'guide', 'architecture', 'ui', 'database', 'api', 'dependencies', 'infra', 'security', 'tests', 'files']) {
+        await page.evaluate((t) => (location.hash = `#/${t}`), tab);
+        await page.waitForTimeout(150);
+        if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) overflow.push(tab);
+      }
+      expect(overflow).toEqual(['ui']); // écart connu : onglet Interface ; retirez-le de la liste une fois corrigé
+      await page.close();
+    });
+
+    it('chaque bouton et chaque lien a un nom accessible', async () => {
+      const { page } = await open(demo, '#/overview');
+      const unnamed: string[] = [];
+      for (const tab of ['overview', 'guide', 'architecture', 'database', 'api', 'security', 'files']) {
+        await page.evaluate((t) => (location.hash = `#/${t}`), tab);
+        await page.waitForTimeout(150);
+        // ponytail: nom accessible approché (texte, aria-label, title, alt) ; axe-core si les règles a11y se multiplient.
+        const found = await page.$$eval('button, a[href]', (els) =>
+          els.filter((e) => !(e.textContent?.trim() || e.getAttribute('aria-label') || e.getAttribute('title') || e.querySelector('img[alt]'))).map((e) => e.outerHTML.slice(0, 80)),
+        );
+        unnamed.push(...found.map((h) => `${tab}: ${h}`));
+      }
+      expect(unnamed).toEqual([]);
+      await page.close();
+    });
   });
 });
