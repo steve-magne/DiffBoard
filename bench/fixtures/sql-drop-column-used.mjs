@@ -14,4 +14,5 @@ export const expected = {
   must: ['critical:database.drop-column:user.phone', 'critical:database.not-null-no-default:user.age'],
   mustNot: ['architecture.*', 'api.*'],
   maxFindings: 5,
+  level: 'medium', // calibration : 2 critiques (20 pts) franchissent le seuil medium (20)
 };
