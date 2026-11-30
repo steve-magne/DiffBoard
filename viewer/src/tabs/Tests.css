@@ -1,0 +1,91 @@
+/* Onglet « Tests » — classes préfixées `tst-`.
+   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base renforce le sélecteur. */
+
+.tst-plus { color: var(--c-added); }
+.tst-minus { color: var(--c-deleted); }
+.tst-warn { color: var(--c-warning); }
+.tst-crit { color: var(--c-critical); }
+
+/* ── En-tête : jauge + chiffres ── */
+.tst-top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr); gap: 16px; align-items: stretch; }
+.tst-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.tst-stats .stat { justify-content: center; }
+
+.tst-gauge .card-body { display: flex; flex-direction: column; gap: 8px; }
+.tst-gauge-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tst-gauge-v { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.tst-gauge-v.low { color: var(--c-warning); }
+.tst-gauge-v.mid { color: var(--c-info); }
+.tst-gauge-v.good { color: var(--c-ok); }
+.tst-gauge-v.none { color: var(--muted); }
+.tst-gauge-u { color: var(--muted); font-size: 13px; }
+.tst-bar { position: relative; height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.tst-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--c-unchanged); min-width: 2px; }
+.tst-bar > i.low { background: var(--c-warning); }
+.tst-bar > i.mid { background: var(--c-info); }
+.tst-bar > i.good { background: var(--c-ok); }
+.tst-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--surface); opacity: 0.9; }
+.tst-scale { position: relative; height: 16px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.tst-scale span { position: absolute; top: 0; transform: translateX(-50%); }
+.tst-scale span:first-child { left: 0; transform: none; }
+.tst-scale span:last-child { right: 0; transform: none; }
+.tst-verdict { font-weight: 600; font-size: 13px; }
+.tst-verdict.low { color: var(--c-warning); }
+.tst-verdict.mid { color: var(--c-info); }
+.tst-verdict.good { color: var(--c-ok); }
+.tst-verdict.none { color: var(--muted); }
+
+/* ── Tests modifiés ── */
+.tst-section { display: flex; flex-direction: column; gap: 10px; }
+.tst-h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.tst-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; align-items: start; }
+.card.tst-card { display: flex; flex-direction: column; min-width: 0; }
+.card.tst-card.deleted { border-color: color-mix(in srgb, var(--c-deleted) 35%, var(--border)); }
+.tst-card-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); min-width: 0; }
+.tst-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tst-path .filelink { font-size: 13px; color: var(--text); }
+.tst-card-body { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+.tst-cases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.tst-cases li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px; padding: 2px 8px; border-radius: 5px; }
+.tst-cases li.add { background: var(--diff-add-bg); }
+.tst-cases li.del { background: var(--diff-del-bg); color: var(--text-2); }
+.tst-cases li.del span:last-child { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--c-deleted) 55%, transparent); }
+.tst-sign { font: 700 12.5px/1.5 var(--mono); text-align: center; }
+.tst-cases li.add .tst-sign { color: var(--c-added); }
+.tst-cases li.del .tst-sign { color: var(--c-deleted); }
+
+.tst-covers { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 2px 0 0; font-size: 12.5px; }
+.tst-covers dt { color: var(--muted); font-weight: 500; padding-top: 1px; }
+.tst-covers dd { margin: 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tst-cover { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.tst-cover .filelink { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tst-cover:not(.changed):not(.mocked) .filelink { color: var(--muted); }
+.tst-cover .tag { font-size: 10.5px; padding: 0 5px; }
+
+/* ── Code sans test ── */
+.tst-untested td { vertical-align: middle; }
+.tst-untested tr.critical td:first-child { box-shadow: inset 3px 0 0 var(--c-critical); }
+.tst-file { gap: 8px; }
+.table th.tst-num, .table td.tst-num { text-align: right; white-space: nowrap; width: 1%; }
+.tst-lines { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.tst-minibar { width: 72px; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; display: inline-flex; justify-content: flex-end; }
+.tst-minibar i { display: block; height: 100%; background: color-mix(in srgb, var(--c-added) 70%, transparent); border-radius: 3px; }
+
+/* ── Tests désactivés ── */
+.tst-disabled { list-style: none; margin: 0; padding: 0; }
+.tst-disabled li { display: grid; grid-template-columns: 88px max-content minmax(0, 1fr); align-items: center; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--border); }
+.tst-disabled li:last-child { border-bottom: 0; }
+.tst-disabled .badge { justify-self: start; }
+.tst-code { font-size: 12px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tst-note { display: flex; gap: 8px; align-items: flex-start; max-width: 860px; }
+.tst-note svg { flex: none; margin-top: 2px; }
+
+@media (max-width: 1100px) {
+  .tst-top { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .tst-stats { grid-template-columns: 1fr; }
+  .tst-disabled li { grid-template-columns: 1fr; gap: 4px; }
+  .tst-minibar { display: none; }
+}

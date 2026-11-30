@@ -1,0 +1,157 @@
+/* Onglet « Architecture » — classes préfixées `arch-`.
+   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base renforce le sélecteur. */
+
+.arch-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.arch-plus { color: var(--c-added); }
+.arch-minus { color: var(--c-deleted); }
+.arch-crit-text { color: var(--c-critical); }
+.arch-warn-text { color: var(--c-warning); font-weight: 550; }
+.arch .seg button:disabled, .arch .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ── Chiffres clés ── */
+.arch-stat-of { font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.arch-stat-deps { display: inline-flex; gap: 10px; }
+.arch-stat-file { display: block; max-width: 100%; }
+
+/* ── Carte du graphe ── */
+.arch-graph-anchor { scroll-margin-top: 72px; }
+.arch-graph-card .card-head { flex-wrap: wrap; }
+.arch-graph-card .card-head > .row { flex-wrap: wrap; gap: 8px; }
+.arch-zoom { gap: 4px; }
+
+.arch-alerts { list-style: none; margin: 0; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border); }
+.arch-alert {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 10px; border-radius: 999px; cursor: pointer;
+  font-size: 12.5px; font-weight: 550; text-align: left; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2);
+}
+.arch-alert.critical { color: var(--c-critical); background: color-mix(in srgb, var(--c-critical) 9%, var(--surface)); border-color: color-mix(in srgb, var(--c-critical) 32%, transparent); }
+.arch-alert.warning { color: var(--c-warning); background: color-mix(in srgb, var(--c-warning) 10%, var(--surface)); border-color: color-mix(in srgb, var(--c-warning) 34%, transparent); }
+.arch-alert.info { color: var(--c-info); background: color-mix(in srgb, var(--c-info) 8%, var(--surface)); border-color: color-mix(in srgb, var(--c-info) 28%, transparent); }
+.arch-alert:hover { border-color: currentColor; }
+
+.arch-stage { --arch-h: 560px; display: grid; grid-template-columns: minmax(0, 1fr) 350px; grid-template-rows: var(--arch-h); }
+.arch-stage.wide { grid-template-columns: minmax(0, 1fr); }
+.arch-stage.wide .arch-canvas-wrap { border-right: 0; }
+.arch-canvas-wrap {
+  position: relative; min-width: 0; height: 100%; border-right: 1px solid var(--border);
+  background-color: var(--bg); background-image: radial-gradient(var(--border) 1px, transparent 1px); background-size: 18px 18px;
+}
+.arch-canvas { position: absolute; inset: 0; }
+.arch-canvas:focus-visible { outline-offset: -3px; }
+.arch-canvas-note {
+  position: absolute; left: 12px; bottom: 10px; pointer-events: none; color: var(--muted);
+  background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px;
+}
+.arch-canvas-note:empty { display: none; }
+.arch-canvas-wrap > .empty { height: 100%; justify-content: center; }
+
+.arch-panel { min-width: 0; height: 100%; overflow-y: auto; background: var(--surface); }
+
+.arch-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 10px 16px; border-top: 1px solid var(--border); }
+.arch-legend .legend { gap: 6px 12px; }
+.arch-legend .legend strong { color: var(--text-2); font-weight: 600; }
+.arch-legend-help { margin-left: auto; font-size: 11.5px; }
+.arch-sw { display: inline-block; flex: none; }
+.arch-sw.node { width: 16px; height: 11px; border-radius: 3px; border: 1.5px solid var(--border-strong); background: var(--surface); }
+.arch-sw.node.modified { border-color: var(--c-modified); background: color-mix(in srgb, var(--c-modified) 14%, var(--surface)); }
+.arch-sw.node.added { border-color: var(--c-added); background: color-mix(in srgb, var(--c-added) 14%, var(--surface)); }
+.arch-sw.node.renamed { border-color: var(--c-renamed); background: color-mix(in srgb, var(--c-renamed) 14%, var(--surface)); }
+.arch-sw.node.deleted { border-color: var(--c-deleted); border-style: dashed; background: color-mix(in srgb, var(--c-deleted) 10%, var(--surface)); }
+.arch-sw.node.impacted { border-color: var(--c-impacted); border-style: dashed; }
+.arch-sw.edge { width: 22px; height: 0; border-top: 2px solid var(--c-unchanged); }
+.arch-sw.edge.added { border-top-color: var(--c-added); }
+.arch-sw.edge.removed { border-top: 2px dashed var(--c-deleted); }
+.arch-sw.edge.violation { border-top: 4px solid var(--c-critical); }
+.arch-sw.edge.cycle { border-top-color: var(--c-warning); }
+.arch-sw.crit {
+  width: 14px; height: 14px; border-radius: 50%; background: var(--c-critical); color: #fff; font-style: normal;
+  font-size: 9.5px; font-weight: 800; line-height: 14px; text-align: center;
+}
+
+/* ── Panneau de détail ── */
+.arch-insp { padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.arch-insp-head { position: relative; display: flex; flex-direction: column; gap: 4px; padding-right: 38px; }
+.arch-insp-head h3 { font-size: 16px; font-weight: 650; overflow-wrap: anywhere; }
+.arch-insp-kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.arch-insp-badges { margin-top: 4px; gap: 6px; }
+.btn.arch-insp-close { position: absolute; top: -4px; right: 0; }
+.arch-x { transform: rotate(45deg); }
+.arch-insp-desc { color: var(--text-2); font-size: 13px; }
+.arch-insp-hint { margin-bottom: 6px; }
+.kv.arch-insp-kv { font-size: 12.5px; gap: 6px 12px; }
+.kv.arch-insp-kv dd { min-width: 0; overflow-wrap: anywhere; }
+.arch-insp-kv .row { gap: 4px 6px; }
+.arch-insp-sec h4 { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.arch-insp .callout { font-size: 12.5px; }
+.arch-edge-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.arch-file-title { font-size: 13px; font-weight: 500; }
+
+.arch-deps, .arch-files, .arch-mods, .arch-imports, .arch-blast-list { list-style: none; margin: 0; padding: 0; }
+
+.arch-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 24px; padding: 0 9px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: 12.5px; font-weight: 550; white-space: nowrap;
+}
+.arch-chip:hover { border-color: var(--border-strong); background: var(--surface-2); color: var(--text); }
+
+.arch-dep, .arch-mod {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px;
+  background: none; cursor: pointer; text-align: left; font-size: 13px; color: var(--text-2);
+}
+.arch-dep:hover, .arch-mod:hover { background: var(--surface-2); color: var(--text); }
+.arch-dep-arrow { color: var(--muted); font-family: var(--mono); }
+.arch-dep-name { flex: 1; }
+.arch-dep.removed .arch-dep-name { color: var(--muted); text-decoration: line-through; }
+.arch-dep-flag { display: inline-flex; color: var(--c-warning); }
+.arch-dep-flag.new { color: var(--c-critical); }
+.arch-dep-w { min-width: 18px; text-align: right; }
+.arch-mod-name { font-weight: 550; color: var(--text); }
+.arch-mod-crit { display: inline-flex; color: var(--c-critical); }
+.arch-mod-via { max-width: 55%; }
+
+.arch-files li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--border); }
+.arch-files li:last-child { border-bottom: 0; }
+.arch-files .filelink { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arch-files-meta { flex: none; gap: 6px; }
+
+.arch-imports li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-bottom: 4px; padding: 6px 9px; border-radius: 6px;
+  background: var(--surface-2); overflow-wrap: anywhere;
+}
+.arch-imports li.new { background: color-mix(in srgb, var(--c-added) 8%, var(--surface)); box-shadow: inset 2px 0 0 var(--c-added); }
+.arch-imports li.gone { box-shadow: inset 2px 0 0 var(--c-deleted); }
+.arch-imports-to { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.arch-imports .badge { margin-left: auto; }
+
+.arch-insp-findings { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.arch-insp-findings .findings .finding { padding: 9px 12px; }
+.arch-insp-findings .findings .finding .dtl { font-size: 12.5px; }
+
+/* ── Rayon d'impact ── */
+.table.arch-blast td { vertical-align: middle; }
+.arch-blast-file { max-width: 420px; overflow-wrap: anywhere; }
+.arch-blast-n { min-width: 170px; }
+.arch-blast-n .row { gap: 10px; }
+.arch-blast-bar { flex: 1; min-width: 60px; max-width: 160px; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.arch-blast-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--c-impacted); }
+.arch-blast-mods { gap: 6px; }
+.arch-blast-toggle { width: 1%; text-align: right; }
+.arch-blast-toggle svg { transition: transform 0.15s; }
+.arch-rot { transform: rotate(180deg); }
+.table.arch-blast tr.arch-blast-open td { border-bottom-color: transparent; }
+.table.arch-blast tr.arch-blast-detail td { background: var(--surface-2); padding-top: 10px; padding-bottom: 12px; }
+.arch-blast-list { columns: 3 240px; column-gap: 28px; }
+.arch-blast-list li { padding: 2px 0; break-inside: avoid; overflow-wrap: anywhere; }
+.arch-blast-detail p { margin-top: 6px; }
+
+/* ── Responsive ── */
+@media (max-width: 1080px) {
+  .arch-stage { grid-template-columns: 1fr; grid-template-rows: auto; }
+  .arch-canvas-wrap { height: min(var(--arch-h), 480px); border-right: 0; border-bottom: 1px solid var(--border); }
+  .arch-panel { height: auto; max-height: none; }
+}
+@media (max-width: 760px) {
+  .arch-canvas-wrap { height: 380px; }
+  .arch-legend-help { display: none; }
+  .arch-blast-n { min-width: 120px; }
+}

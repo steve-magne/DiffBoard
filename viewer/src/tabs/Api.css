@@ -1,0 +1,89 @@
+/* Onglet « API & contrats » — classes préfixées `api-`.
+   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base renforce le sélecteur. */
+
+.api-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.api-plus { color: var(--c-added); }
+.api-minus { color: var(--c-deleted); }
+.api-mod { color: var(--c-modified); }
+.api-crit { color: var(--c-critical); font-weight: 600; }
+.api-warn { color: var(--c-warning); font-weight: 600; }
+.api-ok { color: var(--c-ok); }
+.api-pad { padding: 14px 16px; }
+
+/* ── Bandeau de chiffres ── */
+.api-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.api-strip-item { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; min-width: 0; }
+.api-strip-item + .api-strip-item { border-left: 1px solid var(--border); }
+.api-strip-item .k { color: var(--muted); font-size: 12px; font-weight: 500; }
+.api-strip-item .v { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
+.api-strip-item .h { color: var(--muted); font-size: 12px; }
+
+/* ── Sections ── */
+.api-section { display: flex; flex-direction: column; gap: 12px; }
+.api-section-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 620; }
+.api-section-title svg { color: var(--muted); }
+
+/* ── Contrats ── */
+.api-spec-title { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.api-spec-title .filelink { font-size: 13px; color: var(--text); }
+.api-spec-meta { flex-wrap: wrap; justify-content: flex-end; }
+.table.api-changes td { vertical-align: middle; }
+.api-target { color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; overflow-wrap: anywhere; }
+.api-detail { color: var(--text-2); min-width: 220px; }
+.api-flag { text-align: right; width: 1%; }
+.api-more { padding: 10px 16px; border-top: 1px solid var(--border); }
+
+/* Lignes cassantes : liseré rouge à gauche, fond légèrement teinté. */
+.table tr.api-row-breaking td { background: color-mix(in srgb, var(--c-critical) 5%, transparent); }
+.table tr.api-row-breaking td:first-child { box-shadow: inset 3px 0 0 var(--c-critical); }
+.table tr.api-row-breaking:hover td { background: color-mix(in srgb, var(--c-critical) 8%, transparent); }
+.table tr.api-row-warning td { background: color-mix(in srgb, var(--c-warning) 5%, transparent); }
+.table tr.api-row-warning td:first-child { box-shadow: inset 3px 0 0 var(--c-warning); }
+.table tr.api-row-warning:hover td { background: color-mix(in srgb, var(--c-warning) 9%, transparent); }
+
+/* ── Endpoints ── */
+.api-method {
+  display: inline-grid; place-items: center; min-width: 58px; height: 21px; padding: 0 7px; border-radius: 5px;
+  font: 700 11px/1 var(--mono); letter-spacing: 0.02em;
+  color: var(--muted); background: var(--surface-2); border: 1px solid var(--border);
+}
+.api-method.get { color: var(--c-info); background: color-mix(in srgb, var(--c-info) 11%, transparent); border-color: color-mix(in srgb, var(--c-info) 30%, transparent); }
+.api-method.post { color: var(--c-added); background: color-mix(in srgb, var(--c-added) 11%, transparent); border-color: color-mix(in srgb, var(--c-added) 30%, transparent); }
+.api-method.put { color: var(--c-warning); background: color-mix(in srgb, var(--c-warning) 12%, transparent); border-color: color-mix(in srgb, var(--c-warning) 32%, transparent); }
+.api-method.delete { color: var(--c-deleted); background: color-mix(in srgb, var(--c-deleted) 10%, transparent); border-color: color-mix(in srgb, var(--c-deleted) 30%, transparent); }
+.api-method.other { color: var(--c-impacted); background: color-mix(in srgb, var(--c-impacted) 10%, transparent); border-color: color-mix(in srgb, var(--c-impacted) 28%, transparent); }
+.api-path { color: var(--text); font-weight: 550; }
+/* Chemins de fichiers longs : sécables plutôt que de faire déborder le tableau. */
+.api .table .filelink { overflow-wrap: anywhere; }
+.api-path.gone, .api-sig-one.gone { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--c-deleted) 70%, transparent); color: var(--text-2); }
+.api-moved { margin-top: 3px; }
+.api-doc { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; }
+.api-doc.ok { color: var(--c-ok); }
+.table.api-endpoints td { vertical-align: middle; }
+
+/* ── API publique ── */
+.api-symbol { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.api-symbol code { font-weight: 600; color: var(--text); }
+.api-sig-cell { min-width: 240px; width: 42%; }
+.api-sig { display: flex; flex-direction: column; gap: 2px; }
+.api-sig code, .api-sig-one { display: block; font-size: 12px; padding: 2px 8px; border-radius: 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.api-sig-before { background: var(--diff-del-bg); color: var(--text-2); }
+.api-sig-before::before { content: '− '; color: var(--c-deleted); }
+.api-sig-after { background: var(--diff-add-bg); color: var(--text); }
+.api-sig-after::before { content: '+ '; color: var(--c-added); }
+.api-sig-one { background: var(--surface-2); color: var(--text-2); }
+.api-impact { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.api-note { display: block; color: var(--text-2); max-width: 280px; line-height: 1.4; }
+.api-users { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.api-users .filelink { font-size: 12px; }
+
+@media (max-width: 760px) {
+  .api-strip { grid-template-columns: 1fr; }
+  .api-strip-item + .api-strip-item { border-left: 0; border-top: 1px solid var(--border); }
+  .api .card-head { flex-wrap: wrap; }
+  .api-detail { min-width: 180px; }
+  /* Sous cette largeur, les tableaux denses défilent horizontalement (dans `.scroll`) plutôt que de s'écraser. */
+  .table.api-endpoints { min-width: 680px; }
+  .table.api-public { min-width: 780px; }
+  .api-sig-cell { min-width: 240px; }
+}

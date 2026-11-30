@@ -1,0 +1,36 @@
+# DiffBoard — configuration (voir docs/configuration.md)
+
+# Branche de base par défaut quand elle n'est pas fournie par la CI.
+# base: origin/main
+
+# Fichiers exclus du rapport (globs).
+ignore: []
+
+# Fichiers à traiter comme générés : affichés « à survoler » (en plus de .gitattributes linguist-generated).
+generated: []
+
+# Chemins sensibles supplémentaires pour le spectre Sécurité.
+sensitive: []
+
+# Captures d'écran (onglet Interface) — nécessite Playwright et une application démarrée.
+ui:
+  # baseUrl: http://localhost:3000
+  # Routes à capturer. Par défaut : les routes impactées par la PR.
+  # routes: ["/", "/pricing"]
+  # Valeurs d'exemple pour les segments dynamiques ([id], :slug…).
+  # params: { id: "1", slug: "demo" }
+  viewports:
+    - { name: desktop, width: 1280, height: 800 }
+    - { name: mobile, width: 390, height: 844 }
+  # Sélecteurs masqués avant capture (contenu dynamique).
+  mask: []
+  threshold: 0.1
+  maxRoutes: 20
+
+# Seuils du score de risque (0-100).
+risk:
+  thresholds: { medium: 20, high: 45, critical: 70 }
+
+# Vitesse de relecture utilisée pour estimer le temps de revue.
+review:
+  linesPerMinute: 25

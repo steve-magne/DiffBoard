@@ -1,0 +1,68 @@
+/* Onglet « Base de données » — classes préfixées `db-` / `erd-`. */
+
+.db-pad { padding: 12px 16px; }
+.db-danger { color: var(--c-critical); }
+
+.db-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.db-strip-item { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; min-width: 0; }
+.db-strip-item + .db-strip-item { border-left: 1px solid var(--border); }
+.db-strip-item .k { color: var(--muted); font-size: 12px; font-weight: 500; }
+.db-strip-item .v { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.db-strip-item .h { color: var(--muted); font-size: 12px; }
+
+.db-legend { padding: 10px 16px; border-bottom: 1px solid var(--border); }
+.db-erd-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 260px; }
+.db-erd-layout > .db-detail { border-left: 1px solid var(--border); }
+
+.erd { position: relative; min-width: 0; background: var(--bg); }
+.erd-scroll { overflow: auto; max-height: 640px; }
+.erd-scroll svg { display: block; }
+.erd-tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; z-index: 1; }
+.erd-tools .btn.icon { width: auto; min-width: 30px; padding: 0 6px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.erd-table { cursor: pointer; transition: opacity 0.15s; }
+.erd-table.dim text { opacity: 0.75; }
+.erd-title { font: 650 13px var(--font); fill: var(--text); }
+.erd-model { font: 500 11px var(--mono); fill: var(--muted); }
+.erd-key { font: 700 9.5px var(--mono); fill: var(--c-warning); }
+.erd-col { font: 500 12px var(--mono); fill: var(--text-2); }
+.erd-col.added { fill: var(--c-added); }
+.erd-col.removed { fill: var(--c-deleted); }
+.erd-col.modified { fill: var(--c-modified); }
+.erd-type { font: 400 11px var(--mono); fill: var(--muted); }
+
+.db-detail { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; font-size: 13px; }
+.db-detail .table td, .db-detail .table th { padding: 6px 8px; }
+.db-cols tr.db-col-added td { background: var(--diff-add-bg); }
+.db-cols tr.db-col-removed td { background: var(--diff-del-bg); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--c-deleted) 60%, transparent); }
+.db-cols tr.db-col-modified td { background: color-mix(in srgb, var(--c-modified) 9%, transparent); }
+.db-pk { font-size: 9.5px; font-weight: 700; color: var(--c-warning); margin-right: 6px; }
+.db-keys { display: flex; flex-direction: column; gap: 6px; }
+.db-keys code { font-size: 12px; }
+
+.db-sources { display: flex; flex-direction: column; gap: 12px; }
+.db-sources h2 { margin-top: 4px; }
+.db-ops { list-style: none; margin: 0; padding: 0; }
+.db-op { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--border); }
+.db-op:last-child { border-bottom: 0; }
+.db-op.destructive { background: color-mix(in srgb, var(--c-deleted) 5%, transparent); }
+.db-op-icon { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); }
+.db-op-icon.added { color: var(--c-added); background: color-mix(in srgb, var(--c-added) 12%, transparent); }
+.db-op-icon.deleted { color: var(--c-deleted); background: color-mix(in srgb, var(--c-deleted) 12%, transparent); }
+.db-op-icon.modified { color: var(--c-modified); background: color-mix(in srgb, var(--c-modified) 12%, transparent); }
+.db-op-icon.renamed { color: var(--c-renamed); background: color-mix(in srgb, var(--c-renamed) 12%, transparent); }
+.db-op-icon.warning { color: var(--c-warning); background: color-mix(in srgb, var(--c-warning) 14%, transparent); }
+.db-op-detail { font-family: var(--mono); font-size: 12.5px; color: var(--text); overflow-wrap: anywhere; }
+.db-op-badges { justify-content: flex-end; }
+.db-diff { border-top: 1px solid var(--border); }
+.db-usages { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+
+@media (max-width: 1100px) {
+  .db-erd-layout { grid-template-columns: minmax(0, 1fr); }
+  .db-erd-layout > .db-detail { border-left: 0; border-top: 1px solid var(--border); }
+}
+@media (max-width: 760px) {
+  .db-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .db-strip-item:nth-child(3) { border-left: 0; }
+  .db-op { grid-template-columns: 22px minmax(0, 1fr); }
+  .db-op-badges { grid-column: 2; justify-content: flex-start; }
+}

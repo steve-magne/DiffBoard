@@ -1,0 +1,115 @@
+# Site GitHub Pages du projet : page d'accueil + rapport de démonstration (avec captures avant / après).
+# Prérequis : Settings → Pages → Source « GitHub Actions ».
+
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Construire le site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer et compiler DiffBoard
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+
+      - name: Installer Chromium (captures de la démo)
+        run: npx playwright install --with-deps chromium
+
+      - name: Rapport de démonstration
+        run: npm run demo -- --out site/demo
+
+      - name: Page d'accueil
+        run: |
+          cat > site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="fr">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>DiffBoard</title>
+            <meta name="description" content="Comprendre l'impact d'une pull request en un coup d'œil, sans LLM.">
+            <style>
+              :root { --bg: #f7f7f8; --surface: #fff; --border: #e4e4e7; --text: #18181b; --muted: #52525b; --accent: #4f46e5; --accent-text: #fff; }
+              @media (prefers-color-scheme: dark) {
+                :root { --bg: #0b0b0f; --surface: #15151b; --border: #27272f; --text: #f4f4f5; --muted: #a1a1aa; --accent: #818cf8; --accent-text: #0b0b0f; }
+              }
+              * { box-sizing: border-box; }
+              body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+              main { max-width: 880px; margin: 0 auto; padding: 72px 16px 48px; }
+              h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; margin: 0 0 16px; letter-spacing: -0.02em; }
+              .lead { font-size: 1.15rem; color: var(--muted); max-width: 640px; margin: 0 0 32px; }
+              .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 56px; }
+              a.btn { display: inline-block; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+              a.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+              .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; padding: 0; margin: 0 0 40px; list-style: none; }
+              .grid li { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+              .grid strong { display: block; }
+              .grid span { color: var(--muted); font-size: 0.9rem; }
+              footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--border); padding-top: 20px; }
+              code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+            </style>
+          </head>
+          <body>
+            <main>
+              <h1>Relisez l'impact d'une PR,<br>pas seulement son diff.</h1>
+              <p class="lead">DiffBoard génère pour chaque pull request une page interactive qui montre ce qui change vraiment
+                (architecture, interface, base de données, API, dépendances, infra, sécurité, tests) et ce que l'on peut survoler.
+                Analyse 100 % déterministe, sans LLM, dans votre CI.</p>
+              <div class="actions">
+                <a class="btn primary" href="./demo/">Voir la démo</a>
+                <a class="btn" href="https://github.com/steve-magne/DiffBoard#démarrage-rapide">Installer en 2 minutes</a>
+                <a class="btn" href="https://github.com/steve-magne/DiffBoard">Code source</a>
+              </div>
+              <ul class="grid">
+                <li><strong>Architecture</strong><span>Modules modifiés et impactés, règles de couches, cycles</span></li>
+                <li><strong>Interface</strong><span>Pages impactées, captures avant / après, zones changées</span></li>
+                <li><strong>Base de données</strong><span>Migrations, schéma, opérations destructives</span></li>
+                <li><strong>API &amp; contrats</strong><span>OpenAPI, GraphQL, Protobuf, changements cassants</span></li>
+                <li><strong>Dépendances</strong><span>Montées majeures, retraits encore importés</span></li>
+                <li><strong>Infra &amp; config</strong><span>Docker, CI, Kubernetes, Terraform, variables</span></li>
+                <li><strong>Sécurité</strong><span>Secrets, code dangereux, CI risquée</span></li>
+                <li><strong>Tests</strong><span>Code modifié sans test, tests désactivés</span></li>
+              </ul>
+              <footer>La démo analyse une PR fictive « Remises et paiement en plusieurs fois » sur une boutique Next.js + Prisma.
+                Licence MIT.</footer>
+            </main>
+          </body>
+          </html>
+          HTML
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: Publier
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

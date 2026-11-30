@@ -1,0 +1,117 @@
+import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import type { Report } from '../../src/types/index.js';
+import { Icon } from './components/icons';
+import { Count, Delta, PrFiles } from './components/ui';
+import { fmt, RISK_LABEL } from './format';
+import { href, useRoute } from './router';
+import { ALL_TABS, FILES_TAB, MAIN_TABS, SPECTRUM_TABS, type TabDef } from './tabs';
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('diffboard:theme', theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
+  const next = theme === 'dark' ? 'light' : 'dark';
+  return (
+    <button class="btn icon" onClick={() => setTheme(next)} title={next === 'dark' ? 'Thème sombre' : 'Thème clair'} aria-label="Changer de thème">
+      <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+    </button>
+  );
+}
+
+function NavItem({ tab, active, report }: { tab: TabDef; active: boolean; report: Report }) {
+  const status = tab.spectrum ? report.summary.spectra[tab.spectrum] : undefined;
+  let badge = null;
+  if (tab.id === 'files') badge = <Count n={report.summary.files} />;
+  else if (tab.id === 'guide') badge = <Count n={report.guide.filter((g) => g.group !== 'skim').length} />;
+  else if (status && status.count) badge = <Count n={status.count} severity={status.severity} />;
+  return (
+    <a
+      class={`nav-item ${active ? 'active' : ''} ${status && !status.touched ? 'dim' : ''}`}
+      href={href(tab.id)}
+      aria-current={active ? 'page' : undefined}
+      title={status?.headline}
+    >
+      <Icon name={tab.icon} />
+      <span class="label">{tab.label}</span>
+      {badge}
+    </a>
+  );
+}
+
+/** Nom de branche lisible, ou SHA court quand la ref est un SHA ou HEAD. */
+const refLabel = (c: Report['head']) => (c.ref && c.ref !== 'HEAD' && !/^[0-9a-f]{40}$/i.test(c.ref) ? c.ref : c.shortSha);
+
+export function App({ report }: { report: Report }) {
+  const route = useRoute();
+  const tab = ALL_TABS.find((t) => t.id === route.tab) ?? ALL_TABS[0];
+  const Tab = tab.component;
+  const { pr, base, head, summary } = report;
+  const title = pr?.title ?? head.subject ?? `${refLabel(base)} → ${refLabel(head)}`;
+  const prFiles = useMemo(() => new Set(report.files.map((f) => f.path)), [report]);
+
+  useEffect(() => {
+    document.title = `${pr?.number ? `#${pr.number} ` : ''}${title} · DiffBoard`;
+  }, [title]);
+  // Effet de mise en page : il passe avant les `useEffect` des onglets (enfants), donc avant le défilement
+  // de DiffView vers la ligne d'un lien `#/files?f=…&l=N` venu d'un autre onglet ou ouvert directement.
+  useLayoutEffect(() => window.scrollTo(0, 0), [route.tab]);
+
+  return (
+    <div class="app">
+      <header class="topbar">
+        <a class="brand" href={href('overview')} style={{ color: 'var(--text)', textDecoration: 'none' }}>
+          <span class="brand-mark">
+            <Icon name="layers" size={14} />
+          </span>
+          DiffBoard
+        </a>
+        <div class="topbar-title">
+          <span class="title">
+            {pr?.number && (
+              <a href={pr.url} target="_blank" rel="noreferrer" class="muted">
+                #{pr.number}{' '}
+              </a>
+            )}
+            {title}
+          </span>
+          <span class="sub">
+            <span>{report.repo.name}</span>
+            <span class="row" style={{ gap: 4 }}>
+              <Icon name="branch" size={13} />
+              <code>{refLabel(base)}</code> ← <code>{refLabel(head)}</code>
+            </span>
+            <span class="row" style={{ gap: 4 }}>
+              <Icon name="commit" size={13} />
+              {fmt(report.commits.length)} commit{report.commits.length > 1 ? 's' : ''} · <code>{head.shortSha}</code>
+            </span>
+          </span>
+        </div>
+        <div class="topbar-actions">
+          <Delta additions={summary.additions} deletions={summary.deletions} />
+          <a class={`badge ${{ low: 'ok', medium: 'info', high: 'warning', critical: 'critical' }[summary.risk.level]}`} href={href('overview')} title="Score de risque">
+            Risque {RISK_LABEL[summary.risk.level]} · {summary.risk.score}
+          </a>
+          <ThemeToggle />
+        </div>
+      </header>
+      <nav class="sidebar" aria-label="Sections du rapport">
+        {MAIN_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === tab.id} report={report} />)}
+        <div class="nav-section">Spectres</div>
+        {SPECTRUM_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === tab.id} report={report} />)}
+        <div class="nav-section">Code</div>
+        <NavItem tab={FILES_TAB} active={tab.id === 'files'} report={report} />
+      </nav>
+      <main class="main">
+        <PrFiles.Provider value={prFiles}>
+          <Tab report={report} route={route} />
+        </PrFiles.Provider>
+      </main>
+    </div>
+  );
+}

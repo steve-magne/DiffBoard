@@ -1,0 +1,306 @@
+name: DiffBoard — impact de PR
+description: >-
+  Rapport interactif de l'impact d'une pull request (architecture, interface, base de données, API,
+  dépendances, infra, sécurité, tests), publié en une page et résumé en commentaire.
+  Analyse 100 % déterministe, sans LLM ni appel réseau.
+author: steve-magne
+branding:
+  icon: layers
+  color: purple
+
+inputs:
+  base:
+    description: Branche ou commit de base. Défaut, la base de la PR (événement GitHub), puis `base` de .diffboard/config.yml, puis origin/HEAD.
+    required: false
+    default: ''
+  head:
+    description: Commit analysé. Défaut, le head de la PR, sinon HEAD.
+    required: false
+    default: ''
+  working-directory:
+    description: Dossier du dépôt analysé (récupéré avec actions/checkout et fetch-depth 0).
+    required: false
+    default: '.'
+  out:
+    description: Dossier de sortie du rapport (index.html et captures), relatif à working-directory.
+    required: false
+    default: diffboard-report
+  deploy:
+    description: >-
+      Hébergement du rapport : `auto` (gh-pages pour un dépôt public, artifact pour un dépôt privé — le rapport
+      contient le diff, et des Pages peuvent être publiques), `gh-pages` (branche GitHub Pages), `artifact`
+      (artefact de l'exécution) ou `none`.
+    required: false
+    default: auto
+  pages-branch:
+    description: Branche de publication pour deploy gh-pages.
+    required: false
+    default: gh-pages
+  pages-path:
+    description: Sous-dossier de la branche de publication. Chaque PR est publiée dans <pages-path>/pr-<numéro>/.
+    required: false
+    default: diffboard
+  pages-url:
+    description: >-
+      URL publique de la racine de la branche de publication (domaine personnalisé, Pages privées…).
+      Défaut, https://<owner>.github.io/<repo>. Avec deploy none, URL complète du rapport hébergé ailleurs.
+    required: false
+    default: ''
+  comment:
+    description: Publier (ou mettre à jour) le commentaire de synthèse sur la PR.
+    required: false
+    default: 'true'
+  fail-on:
+    description: Fait échouer l'étape si le risque atteint ce niveau (low, medium, high ou critical). Le rapport et le commentaire sont publiés avant.
+    required: false
+    default: ''
+  shots-base:
+    description: Dossier des captures de la base (produit par `diffboard capture`), relatif à working-directory.
+    required: false
+    default: ''
+  shots-head:
+    description: Dossier des captures du head (produit par `diffboard capture`), relatif à working-directory.
+    required: false
+    default: ''
+  github-token:
+    description: Jeton utilisé pour la publication gh-pages et le commentaire.
+    required: false
+    default: ${{ github.token }}
+  node-version:
+    description: Version de Node.js utilisée pour exécuter DiffBoard (20.12 minimum).
+    required: false
+    default: '22'
+
+outputs:
+  risk-score:
+    description: Score de risque de la PR (0 à 100).
+    value: ${{ steps.report.outputs.risk-score }}
+  risk-level:
+    description: Niveau de risque (low, medium, high ou critical).
+    value: ${{ steps.report.outputs.risk-level }}
+  report-url:
+    description: URL du rapport (page GitHub Pages, ou page de l'exécution pour un artefact). Vide si inconnue.
+    value: ${{ steps.plan.outputs.url }}
+  report-path:
+    description: Chemin absolu du dossier du rapport sur le runner.
+    value: ${{ steps.report.outputs.report-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Node.js pour DiffBoard
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    # Le dossier de l'action est hors de l'espace de travail : hashFiles() et le cache de setup-node
+    # ne le voient pas, d'où l'empreinte calculée ici.
+    - name: Empreinte des dépendances de DiffBoard
+      id: lock
+      shell: bash
+      run: |
+        set -euo pipefail
+        node -e 'const c = require("crypto"), fs = require("fs"); console.log("hash=" + c.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"))' \
+          "$GITHUB_ACTION_PATH/package-lock.json" >> "$GITHUB_OUTPUT"
+
+    - name: Cache npm de DiffBoard
+      uses: actions/cache@v4
+      with:
+        path: ~/.npm
+        key: diffboard-npm-${{ runner.os }}-${{ inputs.node-version }}-${{ steps.lock.outputs.hash }}
+        restore-keys: diffboard-npm-${{ runner.os }}-${{ inputs.node-version }}-
+
+    # `npm ci` lancerait aussi le script `prepare` (= build) : on l'ignore pour ne compiler qu'une fois.
+    - name: Installer et compiler DiffBoard
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_ACTION_PATH"
+        npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
+        npm run build --silent
+
+    - name: Préparer la publication
+      id: plan
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        DEPLOY: ${{ inputs.deploy }}
+        PAGES_PATH: ${{ inputs.pages-path }}
+        PAGES_URL: ${{ inputs.pages-url }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        EVENT_NAME: ${{ github.event_name }}
+        REPO_PRIVATE: ${{ github.event.repository.private }}
+      run: |
+        set -euo pipefail
+        case "$DEPLOY" in
+          auto|gh-pages|artifact|none) ;;
+          *) echo "::error::deploy « $DEPLOY » inconnu : auto, gh-pages, artifact ou none."; exit 1 ;;
+        esac
+        # Le rapport embarque le diff : sur un dépôt privé, ne jamais le publier par défaut sur des Pages potentiellement publiques.
+        if [ "$DEPLOY" = "auto" ]; then
+          if [ "$REPO_PRIVATE" = "false" ]; then DEPLOY=gh-pages
+          else
+            DEPLOY=artifact
+            echo "::notice::Dépôt privé : rapport joint en artefact. Si vos GitHub Pages sont privées (Enterprise), utilisez « deploy: gh-pages »."
+          fi
+        fi
+
+        if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+          echo "::warning::Historique git incomplet : ajoutez « fetch-depth: 0 » à actions/checkout. Récupération de l'historique…"
+          git fetch --quiet --unshallow || { echo "::error::Impossible de récupérer l'historique git (fetch-depth: 0 requis)."; exit 1; }
+        fi
+
+        # PR venant d'un fork (événement pull_request) : le jeton est en lecture seule.
+        readonly_token=false
+        if [ "$EVENT_NAME" = "pull_request" ] && [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then readonly_token=true; fi
+
+        mode="$DEPLOY"
+        if [ "$readonly_token" = "true" ] && [ "$mode" = "gh-pages" ]; then
+          echo "::warning::PR issue d'un fork : jeton en lecture seule, publication gh-pages impossible. Le rapport est joint en artefact de l'exécution."
+          mode=artifact
+        fi
+
+        if [ -n "$PR_NUMBER" ]; then slug="pr-$PR_NUMBER"; else slug="ref-$(printf '%s' "${GITHUB_REF_NAME:-local}" | tr -c 'A-Za-z0-9._-' '-')"; fi
+
+        url=""
+        case "$mode" in
+          gh-pages)
+            if [ -n "$PAGES_URL" ]; then root="${PAGES_URL%/}"
+            else
+              owner="$(printf '%s' "${GITHUB_REPOSITORY%%/*}" | tr '[:upper:]' '[:lower:]')"
+              repo="${GITHUB_REPOSITORY#*/}"
+              repo_lower="$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')"
+              if [ "$repo_lower" = "$owner.github.io" ]; then root="https://$owner.github.io"; else root="https://$owner.github.io/$repo"; fi
+            fi
+            url="$root/${PAGES_PATH#/}"; url="${url%/}/$slug/" ;;
+          artifact) url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" ;;
+          none) url="$PAGES_URL" ;;
+        esac
+
+        tmp="$RUNNER_TEMP/diffboard-$slug"
+        mkdir -p "$tmp"
+        {
+          echo "mode=$mode"
+          echo "slug=$slug"
+          echo "url=$url"
+          echo "readonly=$readonly_token"
+          echo "markdown=$tmp/comment.md"
+          echo "json=$tmp/report.json"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Générer le rapport
+      id: report
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BASE: ${{ inputs.base }}
+        HEAD: ${{ inputs.head }}
+        OUT: ${{ inputs.out }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        SHOTS_BASE: ${{ inputs.shots-base }}
+        SHOTS_HEAD: ${{ inputs.shots-head }}
+        REPORT_URL: ${{ steps.plan.outputs.url }}
+        MARKDOWN: ${{ steps.plan.outputs.markdown }}
+        JSON: ${{ steps.plan.outputs.json }}
+        MODE: ${{ steps.plan.outputs.mode }}
+        SLUG: ${{ steps.plan.outputs.slug }}
+      run: |
+        set -euo pipefail
+        args=(report --out "$OUT" --json "$JSON" --markdown "$MARKDOWN")
+        if [ -n "$BASE" ]; then args+=(--base "$BASE"); fi
+        if [ -n "$HEAD" ]; then args+=(--head "$HEAD"); fi
+        if [ -n "$REPORT_URL" ]; then args+=(--url "$REPORT_URL"); fi
+        if [ -n "$FAIL_ON" ]; then args+=(--fail-on "$FAIL_ON"); fi
+        if [ -n "$SHOTS_BASE" ]; then args+=(--shots-base "$SHOTS_BASE"); fi
+        if [ -n "$SHOTS_HEAD" ]; then args+=(--shots-head "$SHOTS_HEAD"); fi
+
+        # Code 2 = seuil --fail-on atteint : on publie d'abord, l'échec est appliqué à la fin.
+        status=0
+        node "$GITHUB_ACTION_PATH/dist/cli.js" "${args[@]}" || status=$?
+        if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi
+
+        node -e '
+          const fs = require("fs");
+          const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `risk-score=${r.summary.risk.score}\nrisk-level=${r.summary.risk.level}\n`);
+        ' "$JSON"
+        {
+          echo "exit-code=$status"
+          echo "report-path=$(cd "$OUT" && pwd)"
+        } >> "$GITHUB_OUTPUT"
+
+        cat "$MARKDOWN" >> "$GITHUB_STEP_SUMMARY"
+        if [ "$MODE" = "artifact" ]; then
+          printf '\n> Rapport interactif : artefact « diffboard-%s » de cette exécution (ouvrir index.html).\n' "$SLUG" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Publier sur ${{ inputs.pages-branch }}
+      id: pages
+      if: steps.plan.outputs.mode == 'gh-pages'
+      continue-on-error: true
+      uses: peaceiris/actions-gh-pages@v4
+      with:
+        github_token: ${{ inputs.github-token }}
+        publish_branch: ${{ inputs.pages-branch }}
+        publish_dir: ${{ steps.report.outputs.report-path }}
+        destination_dir: ${{ inputs.pages-path }}/${{ steps.plan.outputs.slug }}
+        keep_files: true
+        commit_message: 'DiffBoard : rapport ${{ steps.plan.outputs.slug }}'
+
+    # Deux PR qui publient en même temps se disputent la branche : une seconde tentative suffit en général.
+    - name: Attendre avant une nouvelle tentative
+      if: steps.pages.outcome == 'failure'
+      shell: bash
+      env:
+        PAGES_BRANCH: ${{ inputs.pages-branch }}
+      run: |
+        echo "::warning::Échec de la publication sur $PAGES_BRANCH (publication concurrente, ou permission « contents: write » manquante). Nouvelle tentative…"
+        sleep $(( RANDOM % 15 + 5 ))
+
+    - name: Publier sur ${{ inputs.pages-branch }} (nouvelle tentative)
+      if: steps.pages.outcome == 'failure'
+      uses: peaceiris/actions-gh-pages@v4
+      with:
+        github_token: ${{ inputs.github-token }}
+        publish_branch: ${{ inputs.pages-branch }}
+        publish_dir: ${{ steps.report.outputs.report-path }}
+        destination_dir: ${{ inputs.pages-path }}/${{ steps.plan.outputs.slug }}
+        keep_files: true
+        commit_message: 'DiffBoard : rapport ${{ steps.plan.outputs.slug }}'
+
+    - name: Joindre le rapport en artefact
+      if: steps.plan.outputs.mode == 'artifact'
+      uses: actions/upload-artifact@v4
+      with:
+        name: diffboard-${{ steps.plan.outputs.slug }}
+        path: ${{ steps.report.outputs.report-path }}
+        if-no-files-found: error
+
+    - name: Commenter la PR
+      if: inputs.comment == 'true' && github.event.pull_request.number
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        MARKDOWN: ${{ steps.plan.outputs.markdown }}
+        READONLY: ${{ steps.plan.outputs.readonly }}
+      run: |
+        set -euo pipefail
+        if [ "$READONLY" = "true" ]; then
+          echo "::warning::PR issue d'un fork : jeton en lecture seule, commentaire non publié (synthèse disponible dans le résumé de l'exécution)."
+          exit 0
+        fi
+        node "$GITHUB_ACTION_PATH/dist/cli.js" comment --body "$MARKDOWN" \
+          || echo "::warning::Commentaire non publié : vérifiez la permission « pull-requests: write » du workflow."
+
+    - name: Appliquer le seuil de risque
+      if: steps.report.outputs.exit-code == '2'
+      shell: bash
+      env:
+        LEVEL: ${{ steps.report.outputs.risk-level }}
+        SCORE: ${{ steps.report.outputs.risk-score }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        echo "::error::Risque « $LEVEL » ($SCORE/100) ≥ seuil « $FAIL_ON » (fail-on)."
+        exit 1

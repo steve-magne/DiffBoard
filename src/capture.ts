@@ -1,0 +1,148 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { cmp } from './analyzers/util.js';
+import type { UiCaptureConfig } from './map/project.js';
+
+export interface CaptureOptions {
+  /** URL de l'application démarrée, ex. http://localhost:3000 */
+  baseUrl: string;
+  /** Routes à capturer (segments dynamiques déjà substitués). */
+  routes: string[];
+  outDir: string;
+  config: UiCaptureConfig;
+}
+
+export interface CaptureManifestEntry {
+  route: string;
+  viewport: string;
+  file: string; // relatif à outDir
+  width: number;
+  height: number;
+  error?: string;
+}
+
+export interface CaptureManifest {
+  baseUrl: string;
+  entries: CaptureManifestEntry[];
+}
+
+export const MANIFEST_FILE = 'manifest.json';
+/** Hauteur maximale d'une capture pleine page (px). */
+const MAX_HEIGHT = 10_000;
+
+/** Nom de fichier stable pour une route : `/products/1` → `products-1`, `/` → `index`. */
+export function routeSlug(route: string): string {
+  return (
+    route
+      .replace(/^\/+|\/+$/g, '')
+      .replace(/[^\w.-]+/g, '-')
+      .replace(/-{2,}/g, '-')
+      .replace(/^[-.]+|[-.]+$/g, '') || 'index'
+  );
+}
+
+/** Feuille injectée avant capture : rendu figé (animations terminées, pas de transition ni de curseur clignotant). */
+export function freezeCss(mask: string[]): string {
+  const rules = [
+    '*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;' +
+      ' transition: none !important; caret-color: transparent !important; scroll-behavior: auto !important; }',
+  ];
+  // Une règle par sélecteur : un sélecteur invalide n'annule pas les autres.
+  for (const sel of mask) if (sel.trim()) rules.push(`${sel} { visibility: hidden !important; }`);
+  return rules.join('\n');
+}
+
+const firstLine = (err: unknown) => String((err as Error)?.message ?? err).split('\n')[0].trim();
+
+type Playwright = typeof import('playwright');
+
+async function loadPlaywright(): Promise<Playwright> {
+  try {
+    return await import('playwright');
+  } catch {
+    throw new Error('Playwright est requis pour les captures : npm install -D playwright (puis npx playwright install chromium, ou Google Chrome installé).');
+  }
+}
+
+async function launch(pw: Playwright) {
+  try {
+    return await pw.chromium.launch();
+  } catch (first) {
+    // Navigateur Playwright non téléchargé : on se rabat sur Google Chrome installé sur la machine.
+    try {
+      return await pw.chromium.launch({ channel: 'chrome' });
+    } catch {
+      throw new Error(`Aucun navigateur disponible (${firstLine(first)}). Lancez « npx playwright install chromium » ou installez Google Chrome.`);
+    }
+  }
+}
+
+/** Largeur et hauteur lues dans l'en-tête IHDR d'un PNG. */
+function pngSize(buf: Buffer): { width: number; height: number } {
+  return buf.length >= 24 ? { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) } : { width: 0, height: 0 };
+}
+
+function joinUrl(baseUrl: string, route: string): string {
+  return baseUrl.replace(/\/+$/, '') + (route.startsWith('/') ? route : `/${route}`);
+}
+
+/**
+ * Capture chaque route pour chaque viewport (Playwright, Chromium) et écrit `outDir/manifest.json`.
+ * Une erreur sur une route (HTTP ≥ 400, délai dépassé…) est consignée dans son entrée sans interrompre les autres.
+ */
+export async function capture(opts: CaptureOptions): Promise<CaptureManifest> {
+  const { baseUrl, outDir, config } = opts;
+  const routes = [...new Set(opts.routes.map((r) => r.trim()).filter(Boolean))];
+  const pw = await loadPlaywright();
+  mkdirSync(outDir, { recursive: true });
+  const browser = await launch(pw);
+  const entries: CaptureManifestEntry[] = [];
+  const used = new Set<string>();
+  const css = freezeCss(config.mask ?? []);
+  try {
+    for (const vp of config.viewports) {
+      const context = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        deviceScaleFactor: 1,
+        reducedMotion: 'reduce',
+        colorScheme: 'light',
+        locale: 'fr-FR',
+        timezoneId: 'UTC',
+      });
+      try {
+        const page = await context.newPage();
+        for (const route of routes) {
+          let file = `${routeSlug(route)}@${routeSlug(vp.name)}.png`;
+          for (let n = 2; used.has(file); n++) file = `${routeSlug(route)}-${n}@${routeSlug(vp.name)}.png`;
+          used.add(file);
+          const entry: CaptureManifestEntry = { route, viewport: vp.name, file, width: 0, height: 0 };
+          try {
+            const res = await page.goto(joinUrl(baseUrl, route), { waitUntil: config.waitUntil, timeout: 30_000 });
+            if (res && res.status() >= 400) throw new Error(`HTTP ${res.status()}`);
+            await page.addStyleTag({ content: css });
+            // Expression évaluée dans la page (le typage Node n'inclut pas le DOM).
+            await page.evaluate('document.fonts ? document.fonts.ready.then(() => true) : true');
+            if (config.delay > 0) await page.waitForTimeout(config.delay);
+            // Pleine page plafonnée : une page infinie produirait une image que pixelmatch ne pourrait pas comparer en mémoire.
+            const fullHeight = config.fullPage ? Number(await page.evaluate('document.documentElement.scrollHeight')) || vp.height : vp.height;
+            const clip = fullHeight > MAX_HEIGHT ? { x: 0, y: 0, width: vp.width, height: MAX_HEIGHT } : undefined;
+            const buf = await page.screenshot({ fullPage: config.fullPage, clip, animations: 'disabled', caret: 'hide' });
+            writeFileSync(path.join(outDir, file), buf);
+            Object.assign(entry, pngSize(buf));
+          } catch (err) {
+            entry.error = firstLine(err);
+          }
+          entries.push(entry);
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  entries.sort((a, b) => cmp(a.route, b.route) || cmp(a.viewport, b.viewport));
+  const manifest: CaptureManifest = { baseUrl, entries };
+  writeFileSync(path.join(outDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2) + '\n');
+  return manifest;
+}

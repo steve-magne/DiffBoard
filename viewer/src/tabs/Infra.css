@@ -1,0 +1,67 @@
+/* Onglet « Infra & config » — classes préfixées `inf-`.
+   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base renforce le sélecteur. */
+
+.inf-plus { color: var(--c-added); }
+.inf-minus { color: var(--c-deleted); }
+.inf-warn { color: var(--c-warning); font-weight: 600; }
+
+/* ── Bandeau de chiffres ── */
+.inf-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.inf-strip-item { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; min-width: 0; }
+.inf-strip-item + .inf-strip-item { border-left: 1px solid var(--border); }
+.inf-strip-item .k { color: var(--muted); font-size: 12px; font-weight: 500; }
+.inf-strip-item .v { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
+.inf-strip-item .h { color: var(--muted); font-size: 12px; }
+
+/* ── Catégories ── */
+.inf-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 16px; align-items: start; }
+.inf-group-title { display: inline-flex; align-items: center; gap: 8px; }
+.inf-group-title svg { color: var(--muted); }
+
+.inf-items { list-style: none; margin: 0; padding: 0; }
+.inf-item { padding: 11px 16px 12px; border-bottom: 1px solid var(--border); }
+.inf-item:last-child { border-bottom: 0; }
+.inf-item-head { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 6px; }
+.inf-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inf-path .filelink { font-size: 13px; color: var(--text); }
+.inf-item-flags { flex: none; gap: 5px; }
+.inf-nofacts { margin: 0; }
+
+/* ── Faits (avant → après) ── */
+.inf-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.inf-fact { display: grid; grid-template-columns: 14px minmax(0, max-content) minmax(0, 1fr); align-items: baseline; gap: 0 8px; line-height: 1.5; }
+.inf-sign { font: 600 12px/1.5 var(--mono); text-align: center; color: var(--muted); }
+.inf-fact.add .inf-sign { color: var(--c-added); }
+.inf-fact.del .inf-sign { color: var(--c-deleted); }
+.inf-fact.mod .inf-sign { color: var(--c-modified); }
+.inf-label { color: var(--text-2); }
+.inf-fact.neutral .inf-label { color: var(--muted); }
+.inf-fact > .inf-label:last-child { grid-column: 2 / -1; }
+.inf-value, .inf-before, .inf-after {
+  font-family: var(--mono); font-size: 12px; padding: 0 5px; border-radius: 4px; overflow-wrap: anywhere;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+}
+.inf-value { justify-self: start; }
+.inf-fact.add .inf-value { background: var(--diff-add-bg); border-color: transparent; }
+.inf-fact.del .inf-value { background: var(--diff-del-bg); border-color: transparent; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--c-deleted) 60%, transparent); }
+.inf-change { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; min-width: 0; }
+.inf-before { background: var(--diff-del-bg); border-color: transparent; color: var(--text-2); }
+.inf-after { background: var(--diff-add-bg); border-color: transparent; }
+.inf-arrow { color: var(--muted); font-size: 12px; }
+
+/* ── Variables d'environnement ── */
+.inf-var { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.inf-cell-list { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.inf-env td { vertical-align: middle; }
+.inf-env td:nth-child(2) { white-space: nowrap; }
+.inf-decl { display: inline-flex; align-items: baseline; gap: 6px; }
+.inf-decl.added .inf-sign { color: var(--c-added); }
+.inf-decl.removed .inf-sign { color: var(--c-deleted); }
+.inf-decl.removed .filelink { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--c-deleted) 60%, transparent); }
+
+@media (max-width: 760px) {
+  .inf-strip { grid-template-columns: 1fr; }
+  .inf-strip-item + .inf-strip-item { border-left: 0; border-top: 1px solid var(--border); }
+  .inf-fact { grid-template-columns: 14px minmax(0, 1fr); }
+  .inf-fact .inf-value, .inf-fact .inf-change { grid-column: 2; }
+}
