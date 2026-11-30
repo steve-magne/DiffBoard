@@ -89,6 +89,73 @@ du dépôt.
       - run: aws s3 sync "${{ steps.diffboard.outputs.report-path }}" "s3://reviews/${{ github.repository }}/pr-${{ github.event.pull_request.number }}/"
 ```
 
+### Exemple : Cloudflare Pages protégé par Cloudflare Access (dépôts privés)
+
+Pour un dépôt privé, c'est l'alternative la plus confortable à l'artefact : le lien du commentaire ouvre directement le
+rapport, après une connexion Cloudflare Access (code envoyé par e-mail, GitHub, Google…). Le diff est alors stocké chez
+Cloudflare, hors de GitHub : réservez l'accès aux personnes qui ont déjà accès au code.
+
+**Une fois, dans Cloudflare :**
+
+1. Créez un projet Pages en direct upload, sans rien y déployer en production :
+
+   ```bash
+   npx wrangler pages project create diffboard-mon-repo --production-branch=main
+   ```
+
+   Notez le sous-domaine affiché : si `diffboard-mon-repo.pages.dev` est déjà pris, Cloudflare ajoute un suffixe.
+   Utilisez alors ce sous-domaine dans les domaines Access et dans `pages-url`.
+
+2. Protégez **tout** le projet **avant** le premier rapport : **Zero Trust → Access → Applications → Add an application
+   → Self-hosted**, avec deux domaines, `diffboard-mon-repo.pages.dev` et `*.diffboard-mon-repo.pages.dev`, et une
+   politique **Allow** limitée à vos e-mails ou à votre organisation GitHub (offre gratuite jusqu'à 50 utilisateurs).
+3. Créez un jeton d'API (**My Profile → API Tokens → Custom token**) avec la seule permission
+   **Account → Cloudflare Pages → Edit**, puis ajoutez au dépôt les secrets `CLOUDFLARE_API_TOKEN` et
+   `CLOUDFLARE_ACCOUNT_ID`.
+
+**Le workflow :** chaque PR est déployée sur la branche Pages `pr-<numéro>`, servie à l'alias
+`https://pr-<numéro>.<projet>.pages.dev/`. Cet alias est connu à l'avance, il peut donc être donné au commentaire.
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT: diffboard-mon-repo
+      BRANCH: pr-${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: steve-magne/DiffBoard@v1
+        id: diffboard
+        with:
+          deploy: none
+          pages-url: https://${{ env.BRANCH }}.${{ env.PROJECT }}.pages.dev/
+      # npx plutôt que cloudflare/wrangler-action : l'action installe wrangler avec le gestionnaire de paquets
+      # du dépôt (pnpm, yarn…), souvent absent du runner.
+      - name: Publier sur Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REPORT: ${{ steps.diffboard.outputs.report-path }}
+        run: npx --yes wrangler@4 pages deploy "$REPORT" --project-name="$PROJECT" --branch="$BRANCH" --commit-dirty=true
+```
+
+Points d'attention :
+
+- Ne déployez **jamais** sur la branche de production (`main` ici) : seuls les alias `pr-<n>` doivent exister.
+- Vérifiez la protection après le premier rapport : `curl -sI https://pr-1.diffboard-mon-repo.pages.dev/` doit
+  répondre par une redirection vers `<équipe>.cloudflareaccess.com`, jamais par `200`.
+- Le commentaire est publié juste avant le déploiement : pendant quelques secondes, le lien peut répondre 404.
+- Les secrets ne sont pas transmis aux PR venant de forks : le déploiement échoue, et le rapport reste dans le résumé
+  de l'exécution. Pour un dépôt privé, cela ne pose en général aucun problème.
+- Les déploiements Pages ne sont pas supprimés à la fermeture de la PR. Ils restent protégés par Access ; supprimez-les
+  au besoin dans le tableau de bord (**Workers & Pages → projet → Deployments**).
+
 ### Nettoyer les rapports des PR fermées
 
 ```yaml

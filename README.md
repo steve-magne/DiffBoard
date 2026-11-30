@@ -238,6 +238,9 @@ Référence : [docs/configuration.md](docs/configuration.md).
 | `artifact` | Artefact de l'exécution GitHub Actions (zip à ouvrir localement) | Dépôts privés, PR de forks |
 | `none` | Dossier local `report-path` (sortie de l'action) | Hébergement maison : S3, Netlify, serveur interne… |
 
+Dépôt privé et lien direct depuis le commentaire : publiez avec `deploy: none` sur **Cloudflare Pages protégé par
+Cloudflare Access** ([recette](docs/github-action.md#exemple--cloudflare-pages-protégé-par-cloudflare-access-dépôts-privés)).
+
 Le rapport est un dossier statique (`index.html` et, avec des captures, `shots/`) : il se publie n'importe où.
 Détails, PR de forks, nettoyage des PR fermées et exemple GitLab CI : [docs/github-action.md](docs/github-action.md).
 
