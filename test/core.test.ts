@@ -12,7 +12,7 @@ import { diffSymbols } from '../src/graph/symbols.js';
 import { detectMap, escapeGlob } from '../src/map/detect.js';
 import { createModuleResolver } from '../src/map/project.js';
 import { renderHtml } from '../src/render/html.js';
-import { COMMENT_MARKER } from '../src/render/markdown.js';
+import { COMMENT_MARKER, renderMarkdown } from '../src/render/markdown.js';
 import type { FileChange, Report } from '../src/types/index.js';
 import { cleanup, gitIn, makeContext, makeRepo, makeReport } from './helpers.js';
 
@@ -414,6 +414,18 @@ describe('renderHtml (core#10)', () => {
     expect(html).toContain("<title>Fix __DIFFBOARD_DATA__ parsing $&amp; $' &lt;b&gt; · DiffBoard</title>");
     const data = html.match(/<script id="diffboard-data" type="application\/json">([\s\S]*?)<\/script>/)![1];
     expect(JSON.parse(data)).toEqual(report);
+  });
+});
+
+describe('renderMarkdown', () => {
+  it('rapport hébergé : liens profonds vers chaque spectre ; artefact : pas de liens profonds vers la page de l’exécution', async () => {
+    const { report } = await makeReport({ 'src/a.ts': 'export const a = 1;\n' }, { 'src/a.ts': 'export const a = 2;\n' });
+    const hosted = renderMarkdown(report, 'https://acme.github.io/app/diffboard/pr-1/');
+    expect(hosted).toContain('[**→ Ouvrir le rapport interactif**](https://acme.github.io/app/diffboard/pr-1/)');
+    expect(hosted).toContain('(https://acme.github.io/app/diffboard/pr-1/#/architecture)');
+    const run = renderMarkdown(report, 'https://github.com/acme/app/actions/runs/123');
+    expect(run).toContain('[**→ Rapport interactif**](https://github.com/acme/app/actions/runs/123) : artefact');
+    expect(run).not.toContain('#/');
   });
 });
 

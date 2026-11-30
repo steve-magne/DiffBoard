@@ -20,6 +20,8 @@ const SEV: Record<Severity | 'none', string> = { critical: '🔴', warning: '�
 const nf = new Intl.NumberFormat('fr-FR');
 const code = (s: string) => `\`${s.replace(/`/g, "'")}\``;
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+/** Page d'une exécution GitHub Actions (rapport joint en artefact). */
+const RUN_PAGE = /\/actions\/runs\/\d+\/?$/;
 
 /** Commentaire de PR compact : risque, spectres touchés, points d'attention, ordre de lecture, lien. */
 export function renderMarkdown(report: Report, reportUrl?: string): string {
@@ -32,14 +34,20 @@ export function renderMarkdown(report: Report, reportUrl?: string): string {
       (skipPct ? ` · ${skipPct} % du diff à survoler` : ''),
     '',
   );
-  if (reportUrl) lines.push(`[**→ Ouvrir le rapport interactif**](${reportUrl})`, '');
+  // Mode artefact : l'URL est la page de l'exécution GitHub, qui n'héberge pas le rapport (pas de liens profonds).
+  const runPage = !!reportUrl && RUN_PAGE.test(reportUrl);
+  if (reportUrl) {
+    lines.push(runPage
+      ? `[**→ Rapport interactif**](${reportUrl}) : artefact de l’exécution, à télécharger puis ouvrir (\`index.html\`)`
+      : `[**→ Ouvrir le rapport interactif**](${reportUrl})`, '');
+  }
 
   const touched = SPECTRA.filter((sp) => s.spectra[sp].touched);
   if (touched.length) {
     lines.push('| | Spectre | Synthèse |', '|:-:|---|---|');
     for (const sp of touched) {
       const st = s.spectra[sp];
-      const link = reportUrl ? `[${SPECTRUM_LABEL[sp]}](${reportUrl}#/${sp})` : SPECTRUM_LABEL[sp];
+      const link = reportUrl && !runPage ? `[${SPECTRUM_LABEL[sp]}](${reportUrl}#/${sp})` : SPECTRUM_LABEL[sp];
       lines.push(`| ${SEV[st.severity]} | ${link} | ${cell(st.headline)} |`);
     }
     lines.push('');
