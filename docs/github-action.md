@@ -135,11 +135,14 @@ jobs:
         with:
           deploy: none
           pages-url: https://${{ env.BRANCH }}.${{ env.PROJECT }}.pages.dev/
-      - uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy "${{ steps.diffboard.outputs.report-path }}" --project-name=${{ env.PROJECT }} --branch=${{ env.BRANCH }} --commit-dirty=true
+      # npx plutôt que cloudflare/wrangler-action : l'action installe wrangler avec le gestionnaire de paquets
+      # du dépôt (pnpm, yarn…), souvent absent du runner.
+      - name: Publier sur Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REPORT: ${{ steps.diffboard.outputs.report-path }}
+        run: npx --yes wrangler@4 pages deploy "$REPORT" --project-name="$PROJECT" --branch="$BRANCH" --commit-dirty=true
 ```
 
 Points d'attention :
