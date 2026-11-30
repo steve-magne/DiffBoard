@@ -4,6 +4,8 @@ Ce projet suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et [SemV
 
 ## [Non publié]
 
+## [1.0.0] — 2026-11-30
+
 ### Corrigé
 
 - **Moins de faux positifs** (mesurés sur des dépôts open source Next.js, FastAPI, Go et Spring) :
