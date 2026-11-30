@@ -1,0 +1,84 @@
+{
+  "cases": {
+    "acme-shop": {
+      "must": 10,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 22,
+      "overBudget": 0,
+      "levelGap": 0
+    },
+    "go-method-removed": {
+      "must": 1,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 1,
+      "overBudget": 0,
+      "levelGap": 0
+    },
+    "migration-history-rewritten": {
+      "must": 2,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 2,
+      "overBudget": 0,
+      "levelGap": 0
+    },
+    "rails-rename-column": {
+      "must": 1,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 1,
+      "overBudget": 0,
+      "levelGap": 0
+    },
+    "secret-generic": {
+      "must": 1,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 1,
+      "overBudget": 0,
+      "levelGap": 0
+    },
+    "sql-drop-column-used": {
+      "must": 2,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 3,
+      "overBudget": 0,
+      "levelGap": 0
+    },
+    "sql-drop-common-words": {
+      "must": 3,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 3,
+      "overBudget": 0,
+      "levelGap": 0
+    },
+    "terraform-moved": {
+      "must": 0,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 0,
+      "overBudget": 0,
+      "levelGap": 0
+    },
+    "ts-export-removed": {
+      "must": 2,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 2,
+      "overBudget": 0,
+      "levelGap": 0
+    },
+    "ts-reformat-only": {
+      "must": 0,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 0,
+      "overBudget": 0,
+      "levelGap": 0
+    }
+  }
+}

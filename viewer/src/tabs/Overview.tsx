@@ -3,6 +3,7 @@ import type { CommitInfo, FileChange, FileKind, Finding, GuideItem, KindStats, R
 import { Icon } from '../components/icons';
 import { Callout, Card, Delta, Empty, FileLink, PageHead, SeverityBadge, SeverityIcon } from '../components/ui';
 import { fmt, fmtDate, GROUP_LABEL, KIND_LABEL, pct, plural, RISK_LABEL } from '../format';
+import { findingInLens, useLens } from '../lens';
 import { href } from '../router';
 import { SpectrumFindingList } from './files/FindingList';
 import {
@@ -426,6 +427,8 @@ export function OverviewTab({ report }: TabProps) {
   const byFile = useMemo(() => findingsByFile(findings), [findings]);
   const moduleName = useMemo(() => moduleNamer(report.architecture?.modules), [report]);
   const fileByPath = useMemo(() => new Map(report.files.map((f) => [f.path, f])), [report]);
+  const lens = useLens();
+  const attention = useMemo(() => findings.filter((f) => findingInLens(lens, f, fileByPath)), [findings, lens, fileByPath]);
   return (
     <div class="page ov">
       <PageHead
@@ -458,7 +461,7 @@ export function OverviewTab({ report }: TabProps) {
       <SpectraGlance report={report} />
       <div class="ov-mid">
         <ModuleTreemap files={report.files} byFile={byFile} moduleName={moduleName} />
-        <Attention findings={findings} />
+        <Attention findings={attention} />
       </div>
       <div class="grid grid-2">
         <Composition summary={report.summary} />

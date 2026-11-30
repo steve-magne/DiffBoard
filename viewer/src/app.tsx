@@ -3,7 +3,8 @@ import type { Report } from '../../src/types/index.js';
 import { Icon } from './components/icons';
 import { Count, Delta, PrFiles } from './components/ui';
 import { fmt, RISK_LABEL } from './format';
-import { href, useRoute } from './router';
+import { languagesOf, LensContext, PERSONAS, type Lens } from './lens';
+import { href, usePersistentState, useRoute } from './router';
 import { ALL_TABS, FILES_TAB, MAIN_TABS, SPECTRUM_TABS, type TabDef } from './tabs';
 import { tr } from '../../src/i18n.js';
 
@@ -45,6 +46,32 @@ function NavItem({ tab, active, report, collapsed }: { tab: TabDef; active: bool
   );
 }
 
+/** Lentille de revue : persona ou langage ; restreint les points d'attention et le guide. */
+function LensSelect({ value, languages, onChange }: { value: Lens; languages: string[]; onChange: (v: Lens) => void }) {
+  const label = tr('Lentille de revue', 'Review lens');
+  return (
+    <select class="lens-select" value={value} onChange={(e) => onChange(e.currentTarget.value)} aria-label={label} title={label}>
+      <option value="">{tr('Toute la PR', 'Whole PR')}</option>
+      <optgroup label="Persona">
+        {Object.entries(PERSONAS).map(([id, p]) => (
+          <option key={id} value={id}>
+            {p.label}
+          </option>
+        ))}
+      </optgroup>
+      {languages.length > 0 && (
+        <optgroup label={tr('Technologie', 'Technology')}>
+          {languages.map((l) => (
+            <option key={l} value={`lang:${l}`}>
+              {l}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </select>
+  );
+}
+
 /** Nom de branche lisible, ou SHA court quand la ref est un SHA ou HEAD. */
 const refLabel = (c: Report['head']) => (c.ref && c.ref !== 'HEAD' && !/^[0-9a-f]{40}$/i.test(c.ref) ? c.ref : c.shortSha);
 
@@ -70,6 +97,10 @@ export function App({ report }: { report: Report }) {
   const { pr, base, head, summary } = report;
   const title = pr?.title ?? head.subject ?? `${refLabel(base)} → ${refLabel(head)}`;
   const prFiles = useMemo(() => new Set(report.files.map((f) => f.path)), [report]);
+  const languages = useMemo(() => languagesOf(report.files), [report]);
+  // ponytail: lentille mémorisée dans ce navigateur, pas dans l'URL ; l'ajouter au hash si on veut la partager.
+  const [savedLens, setLens] = usePersistentState<Lens>('diffboard:lens', '');
+  const lens = savedLens in PERSONAS || languages.includes(savedLens.replace(/^lang:/, '')) ? savedLens : '';
 
   useEffect(() => {
     document.title = `${pr?.number ? `#${pr.number} ` : ''}${title} · DiffBoard`;
@@ -109,6 +140,7 @@ export function App({ report }: { report: Report }) {
           </span>
         </div>
         <div class="topbar-actions">
+          <LensSelect value={lens} languages={languages} onChange={setLens} />
           <Delta additions={summary.additions} deletions={summary.deletions} />
           <a class={`badge ${{ low: 'ok', medium: 'info', high: 'warning', critical: 'critical' }[summary.risk.level]}`} href={href('overview')} title={tr('Score de risque', 'Risk score')}>
             {tr('Risque', 'Risk')} {RISK_LABEL[summary.risk.level]} · {summary.risk.score}
@@ -128,7 +160,9 @@ export function App({ report }: { report: Report }) {
       </nav>
       <main class="main">
         <PrFiles.Provider value={prFiles}>
-          <Tab report={report} route={route} />
+          <LensContext.Provider value={lens}>
+            <Tab report={report} route={route} />
+          </LensContext.Provider>
         </PrFiles.Provider>
       </main>
     </div>

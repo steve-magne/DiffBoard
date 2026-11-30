@@ -25,6 +25,12 @@ body:
       render: diff
     validations:
       required: true
+  - type: dropdown
+    id: persona
+    attributes:
+      label: Qui relisait ?
+      description: Sert à étiqueter le cas ajouté au corpus de véracité (bench/cases/).
+      options: [Tech lead, Sécurité, DBA, Front-end, QA, DevOps, Autre]
   - type: input
     id: stack
     attributes:

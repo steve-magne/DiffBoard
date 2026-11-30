@@ -20,7 +20,8 @@ utilisent Chromium de Playwright ou, à défaut, Google Chrome ; sans navigateur
 |---|---|
 | `npm run demo` | Génère le dépôt de démonstration, ses captures et le rapport → `.diffboard-out/demo-report/index.html` (`-- --no-shots` sans captures, `-- --work <dir>` pour isoler une exécution) |
 | `npm run dev` | Viewer en mode développement (http://localhost:5173) sur les données de la démo |
-| `npm test` | Tests vitest (sur de vrais dépôts git temporaires) |
+| `npm test` | Tests vitest (sur de vrais dépôts git temporaires), bench de véracité et budgets UX compris |
+| `npm run bench` | Bench de véracité seul : rappel, faux positifs, bruit et calibration sur `bench/cases/` → `.diffboard-out/bench.md` |
 | `npm run typecheck` | TypeScript strict, CLI et viewer |
 | `npm run build` | CLI (`dist/`) et viewer autonome (`dist/viewer/index.html`) |
 | `node scripts/screenshots.mjs` | Régénère les captures du README (`docs/assets/`) à partir de la démo |
@@ -49,6 +50,8 @@ ciblés utilisant `makeContext(baseFiles, headFiles)` de `test/helpers.ts`, et a
 
 1. Une branche par sujet, des commits explicites.
 2. `npm run typecheck && npm test && npm run build && npm run demo -- --no-shots` doivent passer.
+   Un faux positif ou un constat manqué corrigé vient avec son cas dans `bench/cases/` (voir
+   [docs/architecture.md](docs/architecture.md#juges-et-boucle-damélioration)).
 3. Décrivez le comportement attendu et, pour une modification visible, joignez une capture du rapport de démo.
 
 DiffBoard s'applique à ses propres PR : le commentaire de synthèse vous indiquera ce qui mérite l'attention des

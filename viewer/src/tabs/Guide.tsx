@@ -4,6 +4,7 @@ import { DiffView } from '../components/diff';
 import { Icon } from '../components/icons';
 import { Card, Count, Delta, Empty, FileLink, PageHead, SeverityIcon, StatusBadge } from '../components/ui';
 import { fmt, GROUP_LABEL, KIND_LABEL, plural } from '../format';
+import { fileInLens, useLens } from '../lens';
 import { usePersistentState } from '../router';
 import { changedLines, collectFindings, findingsByFile, guideSections, reviewProgress, stepThrough } from './files/model';
 import { useShortcuts } from './files/keys';
@@ -93,7 +94,9 @@ export function GuideTab({ report }: TabProps) {
   const [active, setActive] = useState<string>();
 
   const progress = reviewProgress(report.guide, fileByPath, reviewed, report.summary.reviewMinutes);
-  const isShown = (g: GuideItem) => (g.group !== 'skim' || skimOpen) && !(hideReviewed && reviewed.has(g.path));
+  const lens = useLens();
+  const inLens = (g: GuideItem) => fileInLens(lens, fileByPath.get(g.path), byFile.get(g.path) ?? [], fileByPath);
+  const isShown = (g: GuideItem) => (g.group !== 'skim' || skimOpen) && !(hideReviewed && reviewed.has(g.path)) && inLens(g);
   const visible = sections.flatMap((s) => s.items.filter(isShown).map((g) => g.path));
 
   const toggleOpen = (path: string) => {
@@ -203,7 +206,9 @@ export function GuideTab({ report }: TabProps) {
             </div>
           )}
 
-          {sections.map(({ group, items }) => {
+          {sections.map(({ group, items: all }) => {
+            const items = all.filter(inLens); // compteurs et lignes du groupe restreints à la lentille
+            if (!items.length) return null;
             const label = GROUP_LABEL[group];
             const lines = items.reduce((n, g) => n + changedLines(fileByPath.get(g.path)), 0);
             const done = items.filter((g) => reviewed.has(g.path)).length;
