@@ -5,6 +5,7 @@ import { Count, Delta, PrFiles } from './components/ui';
 import { fmt, RISK_LABEL } from './format';
 import { href, useRoute } from './router';
 import { ALL_TABS, FILES_TAB, MAIN_TABS, SPECTRUM_TABS, type TabDef } from './tabs';
+import { tr } from '../../src/i18n.js';
 
 function ThemeToggle() {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'light');
@@ -18,7 +19,7 @@ function ThemeToggle() {
   }, [theme]);
   const next = theme === 'dark' ? 'light' : 'dark';
   return (
-    <button class="btn icon" onClick={() => setTheme(next)} title={next === 'dark' ? 'Thème sombre' : 'Thème clair'} aria-label="Changer de thème">
+    <button class="btn icon" onClick={() => setTheme(next)} title={next === 'dark' ? tr('Thème sombre', 'Dark theme') : tr('Thème clair', 'Light theme')} aria-label={tr('Changer de thème', 'Toggle theme')}>
       <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
     </button>
   );
@@ -88,21 +89,21 @@ export function App({ report }: { report: Report }) {
             </span>
             <span class="row" style={{ gap: 4 }}>
               <Icon name="commit" size={13} />
-              {fmt(report.commits.length)} commit{report.commits.length > 1 ? 's' : ''} · <code>{head.shortSha}</code>
+              {fmt(report.commits.length)} commit{report.commits.length !== 1 ? 's' : ''} · <code>{head.shortSha}</code>
             </span>
           </span>
         </div>
         <div class="topbar-actions">
           <Delta additions={summary.additions} deletions={summary.deletions} />
-          <a class={`badge ${{ low: 'ok', medium: 'info', high: 'warning', critical: 'critical' }[summary.risk.level]}`} href={href('overview')} title="Score de risque">
-            Risque {RISK_LABEL[summary.risk.level]} · {summary.risk.score}
+          <a class={`badge ${{ low: 'ok', medium: 'info', high: 'warning', critical: 'critical' }[summary.risk.level]}`} href={href('overview')} title={tr('Score de risque', 'Risk score')}>
+            {tr('Risque', 'Risk')} {RISK_LABEL[summary.risk.level]} · {summary.risk.score}
           </a>
           <ThemeToggle />
         </div>
       </header>
-      <nav class="sidebar" aria-label="Sections du rapport">
+      <nav class="sidebar" aria-label={tr('Sections du rapport', 'Report sections')}>
         {MAIN_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === tab.id} report={report} />)}
-        <div class="nav-section">Spectres</div>
+        <div class="nav-section">{tr('Spectres', 'Spectra')}</div>
         {SPECTRUM_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === tab.id} report={report} />)}
         <div class="nav-section">Code</div>
         <NavItem tab={FILES_TAB} active={tab.id === 'files'} report={report} />

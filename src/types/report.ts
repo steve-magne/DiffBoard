@@ -13,6 +13,8 @@ export const REPORT_VERSION = 1;
 export interface Report {
   version: typeof REPORT_VERSION;
   tool: { name: 'diffboard'; version: string };
+  /** Langue des textes du rapport (constats, synthèses) et du viewer. Absente : français. */
+  lang?: 'fr' | 'en';
   /** Date du commit head : le rapport ne dépend pas de l'heure d'exécution. */
   generatedAt: string;
   repo: { name: string; url?: string };

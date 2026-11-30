@@ -5,6 +5,7 @@ import { diffGraphql } from '../src/analyzers/api/graphql.js';
 import { diffOpenApi, parseOpenApi } from '../src/analyzers/api/openapi.js';
 import { diffProto } from '../src/analyzers/api/protobuf.js';
 import { isCompatibleSignature, signatureNote } from '../src/analyzers/api/signature.js';
+import { extractExports } from '../src/graph/symbols.js';
 import { cleanup, makeContext } from './helpers.js';
 
 afterAll(cleanup);
@@ -514,6 +515,38 @@ describe('analyzeApi', () => {
     expect(api.publicApi.find((p) => p.symbol === 'charge')?.note).toBe('paramètres modifiés : vérifiez les arguments passés par les appelants');
     expect(api.publicApi.find((p) => p.symbol === 'quote')?.note).toBeUndefined();
     expect(api.findings[1].detail).toContain('charge — paramètres modifiés');
+  });
+
+  it('un reformatage (guillemets, espaces, virgule finale) ne modifie pas la signature', async () => {
+    const ctx = makeContext(
+      {
+        'src/logo.tsx': lines("export default function Logo(props: React.ComponentProps<'svg'>) {}", "export function pick(a: string, b = 'x',) {}"),
+        'src/nav.tsx': lines("import Logo, { pick } from './logo';", 'pick(Logo);'),
+      },
+      {
+        'src/logo.tsx': lines('export default function Logo(props: React.ComponentProps<"svg">) {}', 'export function pick(', '  a : string,', '  b = "x",', ') {}'),
+        'src/nav.tsx': lines("import Logo, { pick } from './logo';", 'pick(Logo);'),
+      },
+    );
+    const api = await analyzeApi(ctx);
+    expect(api.publicApi).toEqual([]);
+    expect(api.findings).toEqual([]);
+    // Un appel multiligne n'est pas une liste de paramètres : le corps n'entre pas dans la signature.
+    const wrapped = (body: string) => lines('export const handler = wrap((req) => {', `  ${body}`, '});');
+    expect(extractExports('src/h.ts', wrapped('return 1;'))[0].signature).toBe(extractExports('src/h.ts', wrapped('return 2;'))[0].signature);
+  });
+
+  it('méthode Go retirée : nom générique, avertissement et non critique', async () => {
+    const before = lines('package users', 'func (m *UserModel) Update(data interface{}) error {', '}', 'func FindOne(id int) {}');
+    expect(extractExports('users/models.go', before).map((s) => `${s.kind} ${s.name}`)).toEqual(['method Update', 'func FindOne']);
+    const caller = lines('package articles', 'import "example.com/app/users"', 'func Save() { users.FindOne(1); db.Model(x).Update(y) }');
+    const ctx = makeContext(
+      { 'go.mod': 'module example.com/app\n', 'users/models.go': before, 'articles/models.go': caller },
+      { 'go.mod': 'module example.com/app\n', 'users/models.go': lines('package users', 'func FindOne(id int) {}'), 'articles/models.go': caller },
+    );
+    const api = await analyzeApi(ctx);
+    expect(api.findings.map((f) => `${f.severity} ${f.id}`)).toEqual(['warning api.method-removed:users/models.go']);
+    expect(api.findings[0].title).toBe('Méthode retirée : Update (nom encore présent dans 1 fichier)');
   });
 
   it('GraphQL, Protobuf et contrat illisible', async () => {

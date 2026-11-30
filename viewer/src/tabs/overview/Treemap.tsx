@@ -4,14 +4,15 @@ import { Card, Empty } from '../../components/ui';
 import { fmt, pct, plural } from '../../format';
 import { href, usePersistentState } from '../../router';
 import { fitLabel, moduleTiles, squarify, type TileTone } from './layout';
+import { tr } from '../../../../src/i18n.js';
 
 const TONE_LABEL: Record<TileTone, string> = {
-  critical: 'Constat critique',
-  warning: 'Avertissement',
-  added: 'Ajouté',
-  modified: 'Modifié',
-  deleted: 'Supprimé',
-  skim: 'À survoler',
+  critical: tr('Constat critique', 'Critical finding'),
+  warning: tr('Avertissement', 'Warning'),
+  added: tr('Ajouté', 'Added'),
+  modified: tr('Modifié', 'Changed'),
+  deleted: tr('Supprimé', 'Deleted'),
+  skim: tr('À survoler', 'To skim'),
 };
 
 type Mode = 'review' | 'all';
@@ -46,32 +47,32 @@ export function ModuleTreemap(props: { files: FileChange[]; byFile: Map<string, 
 
   return (
     <Card
-      title="Changements par module"
+      title={tr('Changements par module', 'Changes by module')}
       icon="architecture"
       class="ov-tm-card"
       actions={
-        <div class="seg" role="group" aria-label="Lignes prises en compte">
-          <button type="button" aria-pressed={safeMode === 'review'} onClick={() => setMode('review')} title="Exclut lockfiles, fichiers générés, formatage et renommages purs">
-            À relire
+        <div class="seg" role="group" aria-label={tr('Lignes prises en compte', 'Lines counted')}>
+          <button type="button" aria-pressed={safeMode === 'review'} onClick={() => setMode('review')} title={tr('Exclut lockfiles, fichiers générés, formatage et renommages purs', 'Excludes lockfiles, generated files, formatting and pure renames')}>
+            {tr('À relire', 'To review')}
           </button>
           <button type="button" aria-pressed={safeMode === 'all'} onClick={() => setMode('all')}>
-            Tout le diff
+            {tr('Tout le diff', 'Whole diff')}
           </button>
         </div>
       }
     >
       <div ref={ref} class="ov-tm-wrap">
         {!tiles.length ? (
-          <Empty icon="architecture" title={safeMode === 'review' ? 'Aucune ligne à relire' : 'Aucun changement'}>
-            {safeMode === 'review' && props.files.length ? 'Tous les fichiers de la PR peuvent être survolés.' : null}
+          <Empty icon="architecture" title={safeMode === 'review' ? tr('Aucune ligne à relire', 'No line to review') : tr('Aucun changement', 'No change')}>
+            {safeMode === 'review' && props.files.length ? tr('Tous les fichiers de la PR peuvent être survolés.', 'Every file of the PR can be skimmed.') : null}
           </Empty>
         ) : width > 0 ? (
-          <svg class="ov-tm" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label="Carte des changements par module">
+          <svg class="ov-tm" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={tr('Carte des changements par module', 'Map of changes by module')}>
             {placed.map((p) => {
               const t = p.item;
               const label = p.w >= 44 && p.h >= 22 ? fitLabel(t.label, p.w - 16) : '';
-              const sub = label && p.h >= 42 ? fitLabel(`${fmt(t.lines)} lignes · ${plural(t.files, 'fichier')}`, p.w - 16, 6.4) : '';
-              const desc = `${t.label} : ${plural(t.lines, 'ligne')} (${pct(total ? t.lines / total : 0)}), ${plural(t.files, 'fichier')}${t.findings ? `, ${plural(t.findings, 'constat')}` : ''} — ${TONE_LABEL[t.tone]}`;
+              const sub = label && p.h >= 42 ? fitLabel(`${fmt(t.lines)} ${tr('lignes', 'lines')} · ${plural(t.files, 'fichier', 'file')}`, p.w - 16, 6.4) : '';
+              const desc = `${t.label}${tr(' : ', ': ')}${plural(t.lines, 'ligne', 'line')} (${pct(total ? t.lines / total : 0)}), ${plural(t.files, 'fichier', 'file')}${t.findings ? `, ${plural(t.findings, 'constat', 'finding')}` : ''} — ${TONE_LABEL[t.tone]}`;
               return (
                 <a key={t.id} href={href('files', { m: t.id })} class={`ov-tm-tile ${t.tone}`} aria-label={desc}>
                   <title>{desc}</title>
@@ -104,8 +105,13 @@ export function ModuleTreemap(props: { files: FileChange[]; byFile: Map<string, 
           ))}
         </div>
         <span class="muted small">
-          Surface proportionnelle aux lignes modifiées · cliquez un module pour filtrer ses fichiers
-          {hiddenModules > 0 ? ` · ${plural(hiddenModules, 'module masqué', 'modules masqués')} (à survoler uniquement)` : ''}
+          {tr('Surface proportionnelle aux lignes modifiées · cliquez un module pour filtrer ses fichiers', 'Area proportional to changed lines · click a module to filter its files')}
+          {hiddenModules > 0
+            ? tr(
+                ` · ${plural(hiddenModules, 'module masqué', 'hidden module', 'modules masqués')} (à survoler uniquement)`,
+                ` · ${plural(hiddenModules, 'module masqué', 'hidden module', 'modules masqués', 'hidden modules')} (to skim only)`,
+              )
+            : ''}
         </span>
       </div>
     </Card>

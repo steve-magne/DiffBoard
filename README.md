@@ -12,7 +12,8 @@
 [Démo en ligne](https://steve-magne.github.io/DiffBoard/demo/) ·
 [Démarrage rapide](#démarrage-rapide) ·
 [Documentation](docs/getting-started.md) ·
-[GitHub Action](docs/github-action.md)
+[GitHub Action](docs/github-action.md) ·
+[English](README.en.md)
 
 </div>
 
@@ -22,7 +23,7 @@ base de données, contrats d'API, dépendances, infra, sécurité et tests. Il i
 survoler** : lockfiles, fichiers générés, reformatage, renommages purs.
 
 Tout est calculé par des scripts **100 % déterministes**, dans votre CI : aucun appel à un LLM, aucun service externe,
-aucun coût par PR.
+aucun coût par PR. Rapport et commentaire existent en **français** et en **anglais** (`lang: en`).
 
 ## Le problème
 
@@ -119,7 +120,7 @@ flowchart LR
 1. À la racine de votre dépôt, initialisez la cartographie et le workflow :
 
    ```bash
-   npx --yes github:steve-magne/DiffBoard init --github
+   npx --yes diffboard init --github
    ```
 
    Cela crée `.diffboard/map.yml`, `.diffboard/config.yml` et `.github/workflows/diffboard.yml`.
@@ -156,10 +157,11 @@ flowchart LR
 Depuis n'importe quel dépôt git, pour comparer la branche courante à sa base (`origin/HEAD`, sinon `main`) :
 
 ```bash
-npx --yes github:steve-magne/DiffBoard report --open
+npx --yes diffboard report --open
 ```
 
-Ou depuis un clone :
+Ou installé dans le projet (version figée par le lockfile) : `npm install --save-dev diffboard`, puis
+`npx diffboard report --open`. Depuis un clone :
 
 ```bash
 git clone https://github.com/steve-magne/DiffBoard.git
@@ -218,6 +220,7 @@ Le flux complet, avec un workflow qui démarre l'application de la base et du he
 viewports, masques), les seuils du score de risque et la vitesse de relecture.
 
 ```yaml
+lang: fr                     # ou en : rapport, commentaire et viewer
 ignore: ["docs/archive/**"]
 generated: ["src/api/client/**"]
 ui:

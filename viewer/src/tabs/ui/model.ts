@@ -1,14 +1,15 @@
 import type { Region, Screenshot, UiRoute } from '../../../../src/types/index.js';
+import { tr } from '../../../../src/i18n.js';
 
 // Logique pure de l'onglet « Interface » (testable sans navigateur).
 
 export type RouteFilter = 'all' | 'changed' | 'impacted' | 'deleted';
 
 export const ROUTE_FILTERS: { id: RouteFilter; label: string; test: (r: UiRoute) => boolean }[] = [
-  { id: 'all', label: 'Toutes', test: () => true },
-  { id: 'changed', label: 'Modifiées', test: (r) => r.status === 'modified' || r.status === 'added' },
-  { id: 'impacted', label: 'Impactées', test: (r) => r.status === 'impacted' },
-  { id: 'deleted', label: 'Supprimées', test: (r) => r.status === 'deleted' },
+  { id: 'all', label: tr('Toutes', 'All'), test: () => true },
+  { id: 'changed', label: tr('Modifiées', 'Changed'), test: (r) => r.status === 'modified' || r.status === 'added' },
+  { id: 'impacted', label: tr('Impactées', 'Impacted'), test: (r) => r.status === 'impacted' },
+  { id: 'deleted', label: tr('Supprimées', 'Deleted'), test: (r) => r.status === 'deleted' },
 ];
 
 export interface TreeRow {
@@ -70,10 +71,11 @@ function appTree(routes: UiRoute[], app: string | undefined): TreeRow[] {
 
 /** Pourcentage de pixels différents, lisible même pour de très petites valeurs. */
 export function fmtMismatch(ratio: number): string {
-  if (ratio <= 0) return '0 %';
+  const unit = tr(' %', '%');
+  if (ratio <= 0) return `0${unit}`;
   const p = ratio * 100;
-  if (p < 0.01) return '< 0,01 %';
-  return `${p.toLocaleString('fr-FR', { maximumFractionDigits: p < 10 ? 2 : 1 })} %`;
+  if (p < 0.01) return `< ${tr('0,01', '0.01')}${unit}`;
+  return `${p.toLocaleString(tr('fr-FR', 'en-US'), { maximumFractionDigits: p < 10 ? 2 : 1 })}${unit}`;
 }
 
 const KEYWORDS = /^(?:inherit|initial|unset|revert(?:-layer)?|currentcolor|none|auto)$/i;

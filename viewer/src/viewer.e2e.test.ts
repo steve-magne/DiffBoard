@@ -111,7 +111,9 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
   async function open(report: Report, hash: string, assets: Record<string, Buffer> = {}): Promise<{ page: Page; external: string[] }> {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const external: string[] = [];
-    const html = template.replace('__DIFFBOARD_DATA__', () => JSON.stringify(report).replace(/</g, '\\u003c'));
+    const html = template
+      .replace('__DIFFBOARD_DATA__', () => JSON.stringify(report).replace(/</g, '\\u003c'))
+      .replace(/<html lang="[a-z]+">/, `<html lang="${report.lang ?? 'fr'}">`); // comme render/html.ts
     await page.route('**/*', (route) => {
       const url = route.request().url();
       if (!url.startsWith(`${HOST}/`)) {
@@ -145,6 +147,22 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
     report.security.findings = [finding];
     return report;
   };
+
+  it('rapport en anglais : aucun libellé du viewer ne reste en français, états vides compris', async () => {
+    const report = { ...baseReport(), lang: 'en' as const };
+    const french = /\b(fichiers?|lignes?|aucune?|modifiée?s?|ajoutée?s?|retirée?s?|supprimée?s?|survoler|constats?|réduire|afficher|masquer|dépendances?|cartographie|risque|composants?|sécurité|données|vue d’ensemble|relecture|relus?)\b/i;
+    const { page } = await open(report, '#/overview');
+    for (const tab of ['overview', 'guide', 'architecture', 'ui', 'database', 'api', 'dependencies', 'infra', 'security', 'tests', 'files']) {
+      await page.evaluate((t) => (location.hash = `#/${t}`), tab);
+      await page.waitForTimeout(150);
+      const text = await page.evaluate(() =>
+        [document.body.innerText, ...[...document.querySelectorAll('[title],[aria-label],[placeholder]')].flatMap((e) => ['title', 'aria-label', 'placeholder'].map((a) => e.getAttribute(a) ?? ''))].join('\n'),
+      );
+      expect(text.split('\n').filter((l) => french.test(l)), tab).toEqual([]);
+    }
+    expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
+    await page.close();
+  });
 
   it('viewer#2 : un lien vers une ligne venu d’un autre onglet fait défiler le diff jusqu’à elle', async () => {
     const { page } = await open(lineReport(), '#/security');

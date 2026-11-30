@@ -11,6 +11,7 @@ import {
 import { ModuleTreemap } from './overview/Treemap';
 import type { TabProps } from './types';
 import './Overview.css';
+import { tr } from '../../../src/i18n.js';
 
 const refName = (c: CommitInfo) => (c.ref && c.ref !== 'HEAD' ? c.ref : c.shortSha);
 
@@ -31,16 +32,16 @@ function PrHeader({ report }: { report: Report }) {
         {title}
       </h2>
       <div class="ov-pr-meta">
-        {author && <span>par <strong>{author}</strong></span>}
+        {author && <span>{tr('par', 'by')} <strong>{author}</strong></span>}
         <span class="row" style={{ gap: 5 }}>
           <Icon name="branch" size={13} />
           <code>{refName(base)}</code>
-          <span aria-label="reçoit">←</span>
+          <span aria-label={tr('reçoit', 'receives')}>←</span>
           <code>{refName(head)}</code>
         </span>
         <span class="row" style={{ gap: 5 }}>
           <Icon name="commit" size={13} />
-          {plural(commits.length, 'commit')}
+          {plural(commits.length, 'commit', 'commit')}
         </span>
         <span class="row" style={{ gap: 5 }}>
           <Icon name="clock" size={13} />
@@ -48,7 +49,7 @@ function PrHeader({ report }: { report: Report }) {
         </span>
         {prUrl && (
           <a class="row" style={{ gap: 5 }} href={prUrl} target="_blank" rel="noreferrer">
-            Ouvrir la PR <Icon name="external" size={13} />
+            {tr('Ouvrir la PR', 'Open the PR')} <Icon name="external" size={13} />
           </a>
         )}
       </div>
@@ -71,7 +72,7 @@ function PrHeader({ report }: { report: Report }) {
           )}
           {long && (
             <button type="button" class="ov-link-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {open ? 'Réduire la description' : 'Lire toute la description'}
+              {open ? tr('Réduire la description', 'Collapse the description') : tr('Lire toute la description', 'Read the full description')}
             </button>
           )}
         </div>
@@ -83,14 +84,14 @@ function PrHeader({ report }: { report: Report }) {
 function RiskCard({ risk }: { risk: Risk }) {
   const sum = risk.factors.reduce((n, f) => n + f.points, 0) || 1;
   return (
-    <Card title="Risque" icon="zap" class={`ov-risk risk-${risk.level}`}>
+    <Card title={tr('Risque', 'Risk')} icon="zap" class={`ov-risk risk-${risk.level}`}>
       <div class="ov-risk-head">
-        <div class={`risk-ring risk-${risk.level}`} style={{ '--p': risk.score }} role="img" aria-label={`Score de risque : ${risk.score} sur 100`}>
+        <div class={`risk-ring risk-${risk.level}`} style={{ '--p': risk.score }} role="img" aria-label={tr(`Score de risque : ${risk.score} sur 100`, `Risk score: ${risk.score} out of 100`)}>
           <div>{risk.score}</div>
         </div>
         <div>
-          <div class="ov-risk-level">Risque {RISK_LABEL[risk.level].toLowerCase()}</div>
-          <div class="muted small">Score sur 100 : somme des facteurs ci-dessous (plafonnée), calculée sans LLM.</div>
+          <div class="ov-risk-level">{tr(`Risque ${RISK_LABEL[risk.level].toLowerCase()}`, `${RISK_LABEL[risk.level]} risk`)}</div>
+          <div class="muted small">{tr('Score sur 100 : somme des facteurs ci-dessous (plafonnée), calculée sans LLM.', 'Score out of 100: sum of the factors below (capped), computed without an LLM.')}</div>
         </div>
       </div>
       {risk.factors.length ? (
@@ -109,7 +110,9 @@ function RiskCard({ risk }: { risk: Risk }) {
           ))}
         </ul>
       ) : (
-        <p class="muted small ov-risk-none">Aucun facteur de risque notable : petite PR, hors zones critiques, sans constat bloquant.</p>
+        <p class="muted small ov-risk-none">
+          {tr('Aucun facteur de risque notable : petite PR, hors zones critiques, sans constat bloquant.', 'No notable risk factor: small PR, outside critical areas, no blocking finding.')}
+        </p>
       )}
     </Card>
   );
@@ -123,49 +126,53 @@ function KeyFigures({ summary, files, findings }: { summary: Summary; files: Fil
   const critical = findings.filter((f) => f.severity === 'critical').length;
   const warnings = findings.filter((f) => f.severity === 'warning').length;
   return (
-    <Card title="Chiffres clés" icon="overview" class="ov-figures">
+    <Card title={tr('Chiffres clés', 'Key figures')} icon="overview" class="ov-figures">
       <dl class="ov-figs">
         <div>
-          <dt>Fichiers</dt>
+          <dt>{tr('Fichiers', 'Files')}</dt>
           <dd>{fmt(summary.files)}</dd>
         </div>
         <div>
-          <dt>Lignes</dt>
+          <dt>{tr('Lignes', 'Lines')}</dt>
           <dd>
             <span class="ov-plus">+{fmt(summary.additions)}</span> <span class="ov-minus">−{fmt(summary.deletions)}</span>
           </dd>
         </div>
         <div>
-          <dt>Modules touchés</dt>
+          <dt>{tr('Modules touchés', 'Modules touched')}</dt>
           <dd>{fmt(summary.modulesTouched)}</dd>
         </div>
         <div>
-          <dt>Revue estimée</dt>
+          <dt>{tr('Revue estimée', 'Estimated review')}</dt>
           <dd>{summary.reviewMinutes ? `~${fmt(summary.reviewMinutes)} min` : '—'}</dd>
         </div>
         <div>
-          <dt>À relire vraiment</dt>
+          <dt>{tr('À relire vraiment', 'Really to review')}</dt>
           <dd>
-            {fmt(reviewLines)} <small>{reviewLines > 1 ? 'lignes' : 'ligne'}</small>
+            {fmt(reviewLines)} <small>{reviewLines > 1 ? tr('lignes', 'lines') : tr('ligne', 'line')}</small>
           </dd>
-          <span class="ov-fig-hint">{plural(toReview.length, 'fichier')}</span>
+          <span class="ov-fig-hint">{plural(toReview.length, 'fichier', 'file')}</span>
         </div>
         <div>
-          <dt>Points d’attention</dt>
+          <dt>{tr('Points d’attention', 'Points of attention')}</dt>
           <dd class={critical ? 'ov-crit' : warnings ? 'ov-warn' : ''}>{fmt(critical + warnings)}</dd>
           <span class="ov-fig-hint">
-            {critical + warnings ? `${plural(critical, 'critique')} · ${plural(warnings, 'avertissement')}` : 'ni critique ni avertissement'}
+            {critical + warnings
+              ? `${plural(critical, 'critique', 'critical', 'critiques', 'critical')} · ${plural(warnings, 'avertissement', 'warning')}`
+              : tr('ni critique ni avertissement', 'no critical or warning')}
           </span>
         </div>
       </dl>
       {summary.skippableLines > 0 ? (
-        <a class="ov-skim" href={href('guide')} title="Voir le guide de revue">
+        <a class="ov-skim" href={href('guide')} title={tr('Voir le guide de revue', 'See the review guide')}>
           <span class="ov-skim-pct">{pct(skip)}</span>
           <span class="ov-skim-text">
-            <strong>du diff peut être survolé</strong>
+            <strong>{tr('du diff peut être survolé', 'of the diff can be skimmed')}</strong>
             <span class="muted small">
-              {plural(summary.skippableLines, 'ligne')} dans {plural(summary.skippableFiles, 'fichier')} : lockfiles, fichiers générés, formatage,
-              renommages purs.
+              {tr(
+                `${plural(summary.skippableLines, 'ligne', 'line')} dans ${plural(summary.skippableFiles, 'fichier', 'file')} : lockfiles, fichiers générés, formatage, renommages purs.`,
+                `${plural(summary.skippableLines, 'ligne', 'line')} in ${plural(summary.skippableFiles, 'fichier', 'file')}: lockfiles, generated files, formatting, pure renames.`,
+              )}
             </span>
           </span>
           <span class="ov-skim-bar" aria-hidden="true">
@@ -173,7 +180,7 @@ function KeyFigures({ summary, files, findings }: { summary: Summary; files: Fil
           </span>
         </a>
       ) : total > 0 ? (
-        <p class="ov-skim none muted small">Rien à survoler : chaque ligne du diff mérite une relecture.</p>
+        <p class="ov-skim none muted small">{tr('Rien à survoler : chaque ligne du diff mérite une relecture.', 'Nothing to skim: every line of the diff deserves a review.')}</p>
       ) : null}
     </Card>
   );
@@ -183,7 +190,11 @@ function SpectraGlance({ report }: { report: Report }) {
   const spectra = report.summary.spectra;
   const touched = SPECTRUM_ORDER.filter((s) => spectra[s]?.touched).length;
   return (
-    <Card title="En un coup d’œil" icon="layers" actions={<span class="muted small">{touched} / {SPECTRUM_ORDER.length} spectres concernés</span>}>
+    <Card
+      title={tr('En un coup d’œil', 'At a glance')}
+      icon="layers"
+      actions={<span class="muted small">{tr(`${touched} / ${SPECTRUM_ORDER.length} spectres concernés`, `${touched} / ${SPECTRUM_ORDER.length} spectra involved`)}</span>}
+    >
       <div class="grid grid-4 ov-spectra">
         {SPECTRUM_ORDER.map((s) => {
           const st = spectra[s] ?? { touched: false, severity: 'none' as const, count: 0, headline: '' };
@@ -197,8 +208,8 @@ function SpectraGlance({ report }: { report: Report }) {
                 <span class="ov-spec-label">{meta.label}</span>
                 {st.touched && (st.severity === 'none' ? <span class="badge ok">OK</span> : <SeverityBadge severity={st.severity} />)}
               </span>
-              <span class="ov-spec-headline">{st.headline || (st.touched ? 'Concerné' : 'Rien à relire ici')}</span>
-              <span class="ov-spec-foot">{!st.touched ? 'Non concerné' : st.count ? plural(st.count, 'constat') : 'Aucun constat'}</span>
+              <span class="ov-spec-headline">{st.headline || (st.touched ? tr('Concerné', 'Involved') : tr('Rien à relire ici', 'Nothing to review here'))}</span>
+              <span class="ov-spec-foot">{!st.touched ? tr('Non concerné', 'Not involved') : st.count ? plural(st.count, 'constat', 'finding') : tr('Aucun constat', 'No finding')}</span>
             </a>
           );
         })}
@@ -215,14 +226,14 @@ function StartHere({ guide, fileByPath }: { guide: GuideItem[]; fileByPath: Map<
   const items = toRead.slice(0, START_LIMIT);
   return (
     <Card
-      title="Par où commencer"
+      title={tr('Par où commencer', 'Where to start')}
       icon="guide"
       flush
       class="ov-start"
       actions={
         toRead.length ? (
           <a class="small row" style={{ gap: 4 }} href={href('guide')}>
-            Guide complet ({fmt(toRead.length)}) <Icon name="chevron" size={13} />
+            {tr('Guide complet', 'Full guide')} ({fmt(toRead.length)}) <Icon name="chevron" size={13} />
           </a>
         ) : undefined
       }
@@ -250,8 +261,8 @@ function StartHere({ guide, fileByPath }: { guide: GuideItem[]; fileByPath: Map<
           })}
         </ol>
       ) : (
-        <Empty icon="ok" title="Rien à relire ligne à ligne">
-          Tous les fichiers de la PR peuvent être survolés.
+        <Empty icon="ok" title={tr('Rien à relire ligne à ligne', 'Nothing to review line by line')}>
+          {tr('Tous les fichiers de la PR peuvent être survolés.', 'Every file of the PR can be skimmed.')}
         </Empty>
       )}
     </Card>
@@ -268,7 +279,7 @@ function Attention({ findings }: { findings: Finding[] }) {
   const shown = all ? important : important.slice(0, ATTENTION_LIMIT);
   return (
     <Card
-      title="Points d’attention"
+      title={tr('Points d’attention', 'Points of attention')}
       icon="warning"
       class="ov-attention"
       flush
@@ -278,13 +289,13 @@ function Attention({ findings }: { findings: Finding[] }) {
             {critical > 0 && (
               <span class="row" style={{ gap: 5 }}>
                 <i class="dot critical" />
-                {plural(critical, 'critique')}
+                {plural(critical, 'critique', 'critical', 'critiques', 'critical')}
               </span>
             )}
             {important.length - critical > 0 && (
               <span class="row" style={{ gap: 5 }}>
                 <i class="dot warning" />
-                {plural(important.length - critical, 'avertissement')}
+                {plural(important.length - critical, 'avertissement', 'warning')}
               </span>
             )}
           </span>
@@ -298,14 +309,20 @@ function Attention({ findings }: { findings: Finding[] }) {
             <div class="ov-more">
               <button type="button" class="btn" aria-expanded={all} onClick={() => setAll(!all)}>
                 <Icon name={all ? 'minus' : 'plus'} size={14} />
-                {all ? 'Réduire' : `Voir tout (${fmt(important.length)})`}
+                {all ? tr('Réduire', 'Collapse') : tr(`Voir tout (${fmt(important.length)})`, `See all (${fmt(important.length)})`)}
               </button>
             </div>
           )}
         </>
       ) : (
-        <Empty title="Aucun point d’attention">
-          Ni constat critique ni avertissement.{infos ? ` ${plural(infos, 'constat informatif', 'constats informatifs')} dans les onglets des spectres.` : ''}
+        <Empty title={tr('Aucun point d’attention', 'No points of attention')}>
+          {tr('Ni constat critique ni avertissement.', 'No critical finding or warning.')}
+          {infos
+            ? tr(
+                ` ${plural(infos, 'constat informatif', 'informational finding', 'constats informatifs')} dans les onglets des spectres.`,
+                ` ${plural(infos, 'constat informatif', 'informational finding', 'constats informatifs', 'informational findings')} in the spectrum tabs.`,
+              )
+            : ''}
         </Empty>
       )}
     </Card>
@@ -320,16 +337,16 @@ function Composition({ summary }: { summary: Summary }) {
   const byLines = kinds.some((k) => k.lines > 0);
   const total = kinds.reduce((n, k) => n + (byLines ? k.lines : k.files), 0) || 1;
   return (
-    <Card title="Composition du diff" icon="files" actions={<span class="muted small">par lignes modifiées</span>}>
+    <Card title={tr('Composition du diff', 'Diff composition')} icon="files" actions={<span class="muted small">{tr('par lignes modifiées', 'by changed lines')}</span>}>
       {kinds.length ? (
         <>
-          <div class="ov-stack" role="img" aria-label="Répartition des lignes modifiées par type de fichier">
+          <div class="ov-stack" role="img" aria-label={tr('Répartition des lignes modifiées par type de fichier', 'Changed lines by file type')}>
             {kinds.map((k) => (
               <i
                 key={k.kind}
                 class={`ov-k-${k.kind}`}
                 style={{ width: `${((byLines ? k.lines : k.files) / total) * 100}%` }}
-                title={`${KIND_LABEL[k.kind] ?? k.kind} : ${plural(k.lines, 'ligne')}`}
+                title={`${KIND_LABEL[k.kind] ?? k.kind}${tr(' : ', ': ')}${plural(k.lines, 'ligne', 'line')}`}
               />
             ))}
           </div>
@@ -338,7 +355,7 @@ function Composition({ summary }: { summary: Summary }) {
               <li key={k.kind}>
                 <i class={`ov-sw ov-k-${k.kind}`} />
                 <span class="ov-kind-name">{KIND_LABEL[k.kind] ?? k.kind}</span>
-                <span class="muted small">{plural(k.files, 'fichier')}</span>
+                <span class="muted small">{plural(k.files, 'fichier', 'file')}</span>
                 <Delta additions={k.additions} deletions={k.deletions} />
                 <span class="num muted small ov-kind-pct">{pct((byLines ? k.lines : k.files) / total)}</span>
               </li>
@@ -346,7 +363,7 @@ function Composition({ summary }: { summary: Summary }) {
           </ul>
         </>
       ) : (
-        <Empty icon="files" title="Aucun fichier modifié" />
+        <Empty icon="files" title={tr('Aucun fichier modifié', 'No file changed')} />
       )}
     </Card>
   );
@@ -356,7 +373,7 @@ function Commits({ report }: { report: Report }) {
   const repoUrl = safeUrl(report.repo.url)?.replace(/\/+$/, '');
   const { map } = report;
   return (
-    <Card title="Commits" icon="commit" flush actions={<span class="muted small">{plural(report.commits.length, 'commit')}</span>}>
+    <Card title="Commits" icon="commit" flush actions={<span class="muted small">{plural(report.commits.length, 'commit', 'commit')}</span>}>
       {report.commits.length ? (
         <ul class="ov-commits">
           {report.commits.map((c) => (
@@ -372,7 +389,7 @@ function Commits({ report }: { report: Report }) {
               )}
               <span class="ov-commit-main">
                 <span class="ov-commit-subject" title={c.subject}>
-                  {c.subject || '(sans message)'}
+                  {c.subject || tr('(sans message)', '(no message)')}
                 </span>
                 <span class="muted small">
                   {c.author ? `${c.author} · ` : ''}
@@ -383,18 +400,20 @@ function Commits({ report }: { report: Report }) {
           ))}
         </ul>
       ) : (
-        <Empty icon="commit" title="Aucun commit entre base et head" />
+        <Empty icon="commit" title={tr('Aucun commit entre base et head', 'No commit between base and head')} />
       )}
       <div class="ov-map">
         {map.source === 'auto' ? (
           <Callout>
-            <strong>Cartographie détectée automatiquement</strong> ({plural(map.modules, 'module')}, {plural(map.layers, 'couche')}) : lancez{' '}
-            <code>diffboard init</code> pour la versionner et l’enrichir (noms, couches, règles, zones critiques).
+            <strong>{tr('Cartographie détectée automatiquement', 'Map detected automatically')}</strong> ({plural(map.modules, 'module', 'module')},{' '}
+            {plural(map.layers, 'couche', 'layer')}){tr(' : lancez ', ': run ')}
+            <code>diffboard init</code> {tr('pour la versionner et l’enrichir (noms, couches, règles, zones critiques).', 'to commit and enrich it (names, layers, rules, critical areas).')}
           </Callout>
         ) : (
           <span class="muted small row" style={{ gap: 6 }}>
             <Icon name="layers" size={13} />
-            Cartographie versionnée (<code>.diffboard/map.yml</code>) : {plural(map.modules, 'module')}, {plural(map.layers, 'couche')}.
+            {tr('Cartographie versionnée', 'Committed map')} (<code>.diffboard/map.yml</code>){tr(' : ', ': ')}
+            {plural(map.modules, 'module', 'module')}, {plural(map.layers, 'couche', 'layer')}.
           </span>
         )}
       </div>
@@ -410,17 +429,20 @@ export function OverviewTab({ report }: TabProps) {
   return (
     <div class="page ov">
       <PageHead
-        title="Vue d’ensemble"
-        description="Ce que change la PR, où se concentre le risque et ce qui peut être survolé : de quoi décider par où commencer en moins d’une minute."
+        title={tr('Vue d’ensemble', 'Overview')}
+        description={tr(
+          'Ce que change la PR, où se concentre le risque et ce qui peut être survolé : de quoi décider par où commencer en moins d’une minute.',
+          'What the PR changes, where the risk concentrates and what can be skimmed: enough to decide where to start in under a minute.',
+        )}
         actions={
           <>
             <a class="btn" href={href('files')}>
               <Icon name="files" size={14} />
-              Fichiers
+              {tr('Fichiers', 'Files')}
             </a>
             <a class="btn ov-cta" href={href('guide')}>
               <Icon name="guide" size={14} />
-              Commencer la revue
+              {tr('Commencer la revue', 'Start the review')}
             </a>
           </>
         }

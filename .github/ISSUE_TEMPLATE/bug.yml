@@ -1,0 +1,29 @@
+name: Bug ou erreur d'installation
+description: L'action échoue, le rapport ne s'ouvre pas, une commande plante.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Ce qui se passe
+      description: Commande ou étape du workflow, message d'erreur, comportement attendu.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Journal
+      description: Relancez avec la variable DIFFBOARD_DEBUG=1 pour obtenir la pile d'appel.
+      render: text
+  - type: dropdown
+    id: where
+    attributes:
+      label: Où
+      options: [GitHub Action, CLI locale, Captures (Playwright), Viewer (rapport HTML)]
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environnement
+      placeholder: "DiffBoard 1.0.0, Node 22, dépôt privé, deploy: auto"

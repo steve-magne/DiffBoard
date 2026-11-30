@@ -1,4 +1,5 @@
 import type { ApiSpecChange } from '../../types/index.js';
+import { tr } from '../../i18n.js';
 
 // Diff de fichiers Protobuf : messages (par numéro de champ, ce qui compte sur le fil), enums et
 // services gRPC. ponytail: `extend`, options et imports entre fichiers ne sont pas interprétés.
@@ -106,11 +107,11 @@ export function diffProto(before: string | undefined, after: string | undefined)
     const ma = a.messages.get(name);
     const mb = b.messages.get(name);
     if (!mb) {
-      push('removed', `message ${name}`, 'Message retiré', true);
+      push('removed', `message ${name}`, tr('Message retiré', 'Message removed'), true);
       continue;
     }
     if (!ma) {
-      push('added', `message ${name}`, 'Nouveau message', false);
+      push('added', `message ${name}`, tr('Nouveau message', 'New message'), false);
       continue;
     }
     for (const num of union(ma.fields, mb.fields).sort((x, y) => x - y)) {
@@ -118,13 +119,13 @@ export function diffProto(before: string | undefined, after: string | undefined)
       const fb = mb.fields.get(num);
       if (!fb) {
         const reserved = mb.reserved.has(num);
-        push('removed', `${name}.${fa!.name}`, reserved ? `Champ n°${num} retiré (numéro réservé)` : `Champ n°${num} retiré sans réserver son numéro : il pourra être réutilisé par erreur`, !reserved);
+        push('removed', `${name}.${fa!.name}`, reserved ? tr(`Champ n°${num} retiré (numéro réservé)`, `Field #${num} removed (number reserved)`) : tr(`Champ n°${num} retiré sans réserver son numéro : il pourra être réutilisé par erreur`, `Field #${num} removed without reserving its number: it may be reused by mistake`), !reserved);
       } else if (!fa) {
-        push('added', `${name}.${fb.name}`, `Nouveau champ n°${num} (${describe(fb)})`, false);
+        push('added', `${name}.${fb.name}`, tr(`Nouveau champ n°${num} (${describe(fb)})`, `New field #${num} (${describe(fb)})`), false);
       } else if (fa.type !== fb.type || fa.label !== fb.label) {
-        push('modified', `${name}.${fb.name}`, `Numéro ${num} réutilisé avec une autre définition : ${describe(fa)} → ${describe(fb)}`, true);
+        push('modified', `${name}.${fb.name}`, tr(`Numéro ${num} réutilisé avec une autre définition : ${describe(fa)} → ${describe(fb)}`, `Number ${num} reused with another definition: ${describe(fa)} → ${describe(fb)}`), true);
       } else if (fa.name !== fb.name) {
-        push('modified', `${name}.${fb.name}`, `Champ n°${num} renommé (${fa.name} → ${fb.name}) : compatible en binaire, cassant en JSON`, false);
+        push('modified', `${name}.${fb.name}`, tr(`Champ n°${num} renommé (${fa.name} → ${fb.name}) : compatible en binaire, cassant en JSON`, `Field #${num} renamed (${fa.name} → ${fb.name}): binary compatible, breaking in JSON`), false);
       }
     }
   }
@@ -132,13 +133,13 @@ export function diffProto(before: string | undefined, after: string | undefined)
   for (const name of union(a.enums, b.enums).sort()) {
     const ea = a.enums.get(name);
     const eb = b.enums.get(name);
-    if (!eb) push('removed', `enum ${name}`, 'Enum retirée', true);
-    else if (!ea) push('added', `enum ${name}`, 'Nouvelle enum', false);
+    if (!eb) push('removed', `enum ${name}`, tr('Enum retirée', 'Enum removed'), true);
+    else if (!ea) push('added', `enum ${name}`, tr('Nouvelle enum', 'New enum'), false);
     else {
       for (const v of union(ea, eb).sort()) {
-        if (!eb.has(v)) push('removed', `${name}.${v}`, 'Valeur retirée', true);
-        else if (!ea.has(v)) push('added', `${name}.${v}`, `Nouvelle valeur (${eb.get(v)})`, false);
-        else if (ea.get(v) !== eb.get(v)) push('modified', `${name}.${v}`, `Numéro ${ea.get(v)} → ${eb.get(v)}`, true);
+        if (!eb.has(v)) push('removed', `${name}.${v}`, tr('Valeur retirée', 'Value removed'), true);
+        else if (!ea.has(v)) push('added', `${name}.${v}`, tr(`Nouvelle valeur (${eb.get(v)})`, `New value (${eb.get(v)})`), false);
+        else if (ea.get(v) !== eb.get(v)) push('modified', `${name}.${v}`, tr(`Numéro ${ea.get(v)} → ${eb.get(v)}`, `Number ${ea.get(v)} → ${eb.get(v)}`), true);
       }
     }
   }
@@ -146,12 +147,12 @@ export function diffProto(before: string | undefined, after: string | undefined)
   for (const name of union(a.services, b.services).sort()) {
     const sa = a.services.get(name);
     const sb = b.services.get(name);
-    if (!sb) push('removed', `service ${name}`, 'Service retiré', true);
-    else if (!sa) push('added', `service ${name}`, `Nouveau service (${sb.size} rpc)`, false);
+    if (!sb) push('removed', `service ${name}`, tr('Service retiré', 'Service removed'), true);
+    else if (!sa) push('added', `service ${name}`, tr(`Nouveau service (${sb.size} rpc)`, `New service (${sb.size} rpc)`), false);
     else {
       for (const rpc of union(sa, sb).sort()) {
-        if (!sb.has(rpc)) push('removed', `${name}.${rpc}`, 'RPC retiré', true);
-        else if (!sa.has(rpc)) push('added', `${name}.${rpc}`, `Nouveau RPC ${sb.get(rpc)}`, false);
+        if (!sb.has(rpc)) push('removed', `${name}.${rpc}`, tr('RPC retiré', 'RPC removed'), true);
+        else if (!sa.has(rpc)) push('added', `${name}.${rpc}`, tr(`Nouveau RPC ${sb.get(rpc)}`, `New RPC ${sb.get(rpc)}`), false);
         else if (sa.get(rpc) !== sb.get(rpc)) push('modified', `${name}.${rpc}`, `Signature ${sa.get(rpc)} → ${sb.get(rpc)}`, true);
       }
     }

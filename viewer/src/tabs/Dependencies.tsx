@@ -6,6 +6,7 @@ import { fmt, plural } from '../format';
 import { href, usePersistentState } from '../router';
 import type { TabProps } from './types';
 import './Dependencies.css';
+import { tr } from '../../../src/i18n.js';
 
 const ECOSYSTEM_LABEL: Record<Ecosystem, string> = {
   npm: 'npm', pip: 'PyPI', poetry: 'Poetry', go: 'Go modules', cargo: 'Cargo', maven: 'Maven', gradle: 'Gradle',
@@ -14,19 +15,19 @@ const ECOSYSTEM_LABEL: Record<Ecosystem, string> = {
 
 /** Classe de badge et libellé de la nature du changement. */
 const KIND: Record<DependencyChange['kind'], { cls: string; label: string }> = {
-  added: { cls: 'added', label: 'Ajoutée' },
-  removed: { cls: 'removed', label: 'Retirée' },
-  upgraded: { cls: 'modified', label: 'Mise à jour' },
-  downgraded: { cls: 'warning', label: 'Rétrogradée' },
-  changed: { cls: 'renamed', label: 'Modifiée' },
+  added: { cls: 'added', label: tr('Ajoutée', 'Added') },
+  removed: { cls: 'removed', label: tr('Retirée', 'Removed') },
+  upgraded: { cls: 'modified', label: tr('Mise à jour', 'Upgraded') },
+  downgraded: { cls: 'warning', label: tr('Rétrogradée', 'Downgraded') },
+  changed: { cls: 'renamed', label: tr('Modifiée', 'Changed') },
 };
 
 const BUMP: Record<NonNullable<DependencyChange['bump']>, { cls: string; label: string; title: string }> = {
-  major: { cls: 'warning', label: 'Majeure', title: 'Peut contenir des changements cassants : lire le changelog' },
-  minor: { cls: 'info', label: 'Mineure', title: 'Nouvelles fonctionnalités, compatible selon semver' },
-  patch: { cls: '', label: 'Correctif', title: 'Corrections de bugs, compatible selon semver' },
-  prerelease: { cls: 'warning', label: 'Pré-version', title: 'Version alpha / bêta / RC : stabilité non garantie' },
-  unknown: { cls: '', label: 'Non comparable', title: 'Contrainte non semver (tag, URL, branche…)' },
+  major: { cls: 'warning', label: tr('Majeure', 'Major'), title: tr('Peut contenir des changements cassants : lire le changelog', 'May contain breaking changes: read the changelog') },
+  minor: { cls: 'info', label: tr('Mineure', 'Minor'), title: tr('Nouvelles fonctionnalités, compatible selon semver', 'New features, compatible per semver') },
+  patch: { cls: '', label: tr('Correctif', 'Patch'), title: tr('Corrections de bugs, compatible selon semver', 'Bug fixes, compatible per semver') },
+  prerelease: { cls: 'warning', label: tr('Pré-version', 'Pre-release'), title: tr('Version alpha / bêta / RC : stabilité non garantie', 'Alpha / beta / RC version: stability not guaranteed') },
+  unknown: { cls: '', label: tr('Non comparable', 'Not comparable'), title: tr('Contrainte non semver (tag, URL, branche…)', 'Non-semver constraint (tag, URL, branch…)') },
 };
 
 type Scope = 'all' | 'prod' | 'dev';
@@ -111,8 +112,8 @@ function ManifestCard({ manifest, scope, findings }: { manifest: Manifest; scope
       }
       actions={
         <span class="row dep-manifest-meta">
-          {majors > 0 && <span class="badge warning">{plural(majors, 'majeure', 'majeures')}</span>}
-          <span class="muted small">{plural(manifest.changes.length, 'changement')}</span>
+          {majors > 0 && <span class="badge warning">{plural(majors, 'majeure', 'major', 'majeures', 'major')}</span>}
+          <span class="muted small">{plural(manifest.changes.length, 'changement', 'change')}</span>
         </span>
       }
     >
@@ -121,11 +122,11 @@ function ManifestCard({ manifest, scope, findings }: { manifest: Manifest; scope
           <table class="table dep-changes">
             <thead>
               <tr>
-                <th>Paquet</th>
-                <th>Avant → après</th>
-                <th>Changement</th>
-                <th>Montée</th>
-                <th>Portée</th>
+                <th>{tr('Paquet', 'Package')}</th>
+                <th>{tr('Avant → après', 'Before → after')}</th>
+                <th>{tr('Changement', 'Change')}</th>
+                <th>{tr('Montée', 'Bump')}</th>
+                <th>{tr('Portée', 'Scope')}</th>
               </tr>
             </thead>
             <tbody>
@@ -136,7 +137,12 @@ function ManifestCard({ manifest, scope, findings }: { manifest: Manifest; scope
           </table>
         </div>
       ) : (
-        <p class="muted small dep-pad">Aucune dépendance {scope === 'dev' ? 'de développement' : 'de production'} modifiée dans ce manifeste.</p>
+        <p class="muted small dep-pad">
+          {tr(
+            `Aucune dépendance ${scope === 'dev' ? 'de développement' : 'de production'} modifiée dans ce manifeste.`,
+            `No ${scope === 'dev' ? 'development' : 'production'} dependency changed in this manifest.`,
+          )}
+        </p>
       )}
     </Card>
   );
@@ -149,8 +155,9 @@ function LockfilesCard({ lockfiles, hasManifests }: { lockfiles: Lockfile[]; has
       icon="key"
       flush
       actions={
-        <span class="badge ok dep-skim" title="Régénérés par le gestionnaire de paquets : inutile de les relire ligne à ligne">
-          <Icon name="eye" size={13} />À survoler
+        <span class="badge ok dep-skim" title={tr('Régénérés par le gestionnaire de paquets : inutile de les relire ligne à ligne', 'Regenerated by the package manager: no need to review them line by line')}>
+          <Icon name="eye" size={13} />
+          {tr('À survoler', 'To skim')}
         </span>
       }
     >
@@ -158,10 +165,10 @@ function LockfilesCard({ lockfiles, hasManifests }: { lockfiles: Lockfile[]; has
         <table class="table dep-locks">
           <thead>
             <tr>
-              <th>Fichier</th>
-              <th class="num">Paquets changés</th>
-              <th>Détail</th>
-              <th class="num">Lignes</th>
+              <th>{tr('Fichier', 'File')}</th>
+              <th class="num">{tr('Paquets changés', 'Packages changed')}</th>
+              <th>{tr('Détail', 'Detail')}</th>
+              <th class="num">{tr('Lignes', 'Lines')}</th>
             </tr>
           </thead>
           <tbody>
@@ -173,12 +180,12 @@ function LockfilesCard({ lockfiles, hasManifests }: { lockfiles: Lockfile[]; has
                 <td class="num">{l.packagesChanged === undefined ? <span class="muted">—</span> : <strong>{fmt(l.packagesChanged)}</strong>}</td>
                 <td class="small">
                   {l.packagesChanged === undefined ? (
-                    <span class="muted">Format non analysé</span>
+                    <span class="muted">{tr('Format non analysé', 'Format not analyzed')}</span>
                   ) : (
                     <span class="dep-lock-detail">
-                      <span class="dep-plus">+{fmt(l.packagesAdded ?? 0)} ajoutés</span>
-                      <span class="dep-minus">−{fmt(l.packagesRemoved ?? 0)} retirés</span>
-                      <span class="dep-mod">~{fmt(l.packagesUpdated ?? 0)} mis à jour</span>
+                      <span class="dep-plus">+{fmt(l.packagesAdded ?? 0)} {tr('ajoutés', 'added')}</span>
+                      <span class="dep-minus">−{fmt(l.packagesRemoved ?? 0)} {tr('retirés', 'removed')}</span>
+                      <span class="dep-mod">~{fmt(l.packagesUpdated ?? 0)} {tr('mis à jour', 'updated')}</span>
                     </span>
                   )}
                 </td>
@@ -192,8 +199,14 @@ function LockfilesCard({ lockfiles, hasManifests }: { lockfiles: Lockfile[]; has
       </div>
       <p class="muted small dep-pad dep-lock-note">
         {hasManifests
-          ? 'Les versions résolues découlent des manifestes ci-dessus (dépendances transitives comprises). Vérifiez seulement que le lockfile a bien été régénéré avec le même gestionnaire de paquets.'
-          : 'Aucun manifeste ne change : la PR met à jour des dépendances transitives. Le nombre de paquets changés donne l’ampleur de la mise à jour.'}
+          ? tr(
+              'Les versions résolues découlent des manifestes ci-dessus (dépendances transitives comprises). Vérifiez seulement que le lockfile a bien été régénéré avec le même gestionnaire de paquets.',
+              'The resolved versions follow from the manifests above (transitive dependencies included). Just check that the lockfile was regenerated with the same package manager.',
+            )
+          : tr(
+              'Aucun manifeste ne change : la PR met à jour des dépendances transitives. Le nombre de paquets changés donne l’ampleur de la mise à jour.',
+              'No manifest changes: the PR updates transitive dependencies. The number of changed packages gives the extent of the update.',
+            )}
       </p>
     </Card>
   );
@@ -209,19 +222,22 @@ export function DependenciesTab({ report }: TabProps) {
 
   const head = (
     <PageHead
-      title="Dépendances"
-      description="Paquets ajoutés, retirés ou mis à jour par la PR, manifeste par manifeste (npm, Python, Go, Cargo, Maven, Gradle, Composer, Bundler, NuGet, actions GitHub). Montées majeures et rétrogradations en tête ; les lockfiles régénérés sont à survoler."
+      title={tr('Dépendances', 'Dependencies')}
+      description={tr(
+        'Paquets ajoutés, retirés ou mis à jour par la PR, manifeste par manifeste (npm, Python, Go, Cargo, Maven, Gradle, Composer, Bundler, NuGet, actions GitHub). Montées majeures et rétrogradations en tête ; les lockfiles régénérés sont à survoler.',
+        'Packages added, removed or updated by the PR, manifest by manifest (npm, Python, Go, Cargo, Maven, Gradle, Composer, Bundler, NuGet, GitHub Actions). Major bumps and downgrades first; regenerated lockfiles are to skim.',
+      )}
       actions={
         hasDev && hasProd ? (
-          <div class="seg" role="group" aria-label="Portée des dépendances">
+          <div class="seg" role="group" aria-label={tr('Portée des dépendances', 'Dependency scope')}>
             <button type="button" aria-pressed={effective === 'all'} onClick={() => setScope('all')}>
-              Toutes
+              {tr('Toutes', 'All')}
             </button>
             <button type="button" aria-pressed={effective === 'prod'} onClick={() => setScope('prod')}>
               Production
             </button>
             <button type="button" aria-pressed={effective === 'dev'} onClick={() => setScope('dev')}>
-              Développement
+              {tr('Développement', 'Development')}
             </button>
           </div>
         ) : undefined
@@ -234,8 +250,8 @@ export function DependenciesTab({ report }: TabProps) {
       <div class="page dep">
         {head}
         <Card>
-          <Empty icon="ok" title="Aucune dépendance modifiée">
-            Cette PR ne touche ni manifeste (package.json, requirements.txt, go.mod…) ni lockfile.
+          <Empty icon="ok" title={tr('Aucune dépendance modifiée', 'No dependency changed')}>
+            {tr('Cette PR ne touche ni manifeste (package.json, requirements.txt, go.mod…) ni lockfile.', 'This PR touches no manifest (package.json, requirements.txt, go.mod…) nor lockfile.')}
           </Empty>
         </Card>
       </div>
@@ -255,30 +271,30 @@ export function DependenciesTab({ report }: TabProps) {
       {all.length > 0 && (
         <div class="dep-strip card" role="list">
           <div class="dep-strip-item" role="listitem">
-            <span class="k">Ajoutées</span>
+            <span class="k">{tr('Ajoutées', 'Added')}</span>
             <span class="v num dep-plus">+{fmt(count('added'))}</span>
-            <span class="h">{newProd ? plural(newProd, 'en production', 'en production') : 'aucune en production'}</span>
+            <span class="h">{newProd ? plural(newProd, 'en production', 'in production', 'en production', 'in production') : tr('aucune en production', 'none in production')}</span>
           </div>
           <div class="dep-strip-item" role="listitem">
-            <span class="k">Retirées</span>
+            <span class="k">{tr('Retirées', 'Removed')}</span>
             <span class="v num dep-minus">−{fmt(count('removed'))}</span>
-            <span class="h">des manifestes</span>
+            <span class="h">{tr('des manifestes', 'from manifests')}</span>
           </div>
           <div class="dep-strip-item" role="listitem">
-            <span class="k">Mises à jour</span>
+            <span class="k">{tr('Mises à jour', 'Updated')}</span>
             <span class="v num">{fmt(updated)}</span>
-            <span class="h">{count('downgraded') ? <span class="dep-warn">{plural(count('downgraded'), 'rétrogradation', 'rétrogradations')}</span> : 'versions modifiées'}</span>
+            <span class="h">{count('downgraded') ? <span class="dep-warn">{plural(count('downgraded'), 'rétrogradation', 'downgrade')}</span> : tr('versions modifiées', 'versions changed')}</span>
           </div>
           <div class="dep-strip-item" role="listitem">
-            <span class="k">Majeures</span>
+            <span class="k">{tr('Majeures', 'Major')}</span>
             <span class={`v num ${majors ? 'dep-warn' : ''}`}>{fmt(majors)}</span>
-            <span class="h">{majors ? 'changelog à lire' : 'aucune rupture semver'}</span>
+            <span class="h">{majors ? tr('changelog à lire', 'changelog to read') : tr('aucune rupture semver', 'no semver break')}</span>
           </div>
         </div>
       )}
 
       {findings.length > 0 && (
-        <Card title="Points d’attention" icon="warning" flush actions={<Count n={findings.length} severity={findings[0]?.severity} />}>
+        <Card title={tr('Points d’attention', 'Points of attention')} icon="warning" flush actions={<Count n={findings.length} severity={findings[0]?.severity} />}>
           <Findings findings={findings} />
         </Card>
       )}
@@ -287,7 +303,7 @@ export function DependenciesTab({ report }: TabProps) {
         <section class="dep-section" aria-labelledby="dep-manifests-title">
           <h2 id="dep-manifests-title" class="dep-section-title">
             <Icon name="dependencies" />
-            Manifestes
+            {tr('Manifestes', 'Manifests')}
             <Count n={manifests.length} />
           </h2>
           {manifests.map((m) => (
@@ -296,8 +312,8 @@ export function DependenciesTab({ report }: TabProps) {
         </section>
       ) : (
         <Card>
-          <Empty icon="ok" title="Aucun manifeste modifié">
-            Aucune dépendance déclarée n’est ajoutée, retirée ou mise à jour.
+          <Empty icon="ok" title={tr('Aucun manifeste modifié', 'No manifest changed')}>
+            {tr('Aucune dépendance déclarée n’est ajoutée, retirée ou mise à jour.', 'No declared dependency is added, removed or updated.')}
           </Empty>
         </Card>
       )}

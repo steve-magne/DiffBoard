@@ -1,0 +1,61 @@
+# Publication d'une version : poussez un tag semver (git tag v1.2.3 && git push origin v1.2.3).
+# Le tag majeur (v1) est déplacé sur cette version : c'est lui que les workflows des utilisateurs
+# référencent (uses: steve-magne/DiffBoard@v1). Un tag poussé avec GITHUB_TOKEN ne relance pas ce workflow.
+
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier la version de package.json
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::package.json ($version) ≠ tag $GITHUB_REF_NAME"; exit 1; }
+
+      - name: Déplacer le tag majeur
+        run: |
+          major="${GITHUB_REF_NAME%%.*}"
+          git tag -f "$major"
+          git push -f origin "refs/tags/$major"
+
+      - name: Release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+
+  # Publication sur npm (npx diffboard). Premier envoi : secret NPM_TOKEN (jeton « Automation » ou granulaire).
+  # Ensuite, la publication de confiance suffit (npmjs.com → diffboard → Settings → Trusted publisher :
+  # steve-magne / DiffBoard / release.yml), le secret peut alors être supprimé.
+  npm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # provenance et publication de confiance (OIDC)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # npm ≥ 11.5 : publication de confiance
+          registry-url: https://registry.npmjs.org
+
+      - name: Installer et compiler
+        run: npm ci --no-audit --no-fund
+
+      - name: Publier
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if npm view "diffboard@$version" version >/dev/null 2>&1; then echo "diffboard@$version déjà publié."; exit 0; fi
+          npm publish --provenance --access public

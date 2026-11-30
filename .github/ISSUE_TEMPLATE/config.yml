@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions fréquentes
+    url: https://github.com/steve-magne/DiffBoard/blob/main/docs/faq.md
+    about: Hébergement, dépôts privés, captures, faux positifs connus.

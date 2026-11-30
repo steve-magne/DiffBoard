@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import type { CommitInfo } from './types/index.js';
+import { tr } from './i18n.js';
 
 const MAX_BUFFER = 1024 * 1024 * 1024;
 
@@ -31,7 +32,7 @@ export function gitBuffer(root: string, args: string[], input?: string | Buffer)
   } catch (err) {
     const e = err as { stderr?: Buffer; message: string };
     const stderr = e.stderr?.toString().trim();
-    throw new Error(`git ${args.join(' ')} a échoué${stderr ? ` : ${stderr}` : ''}`);
+    throw new Error(`git ${args.join(' ')} ${tr('a échoué', 'failed')}${stderr ? ` : ${stderr}` : ''}`);
   }
 }
 

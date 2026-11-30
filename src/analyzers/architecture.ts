@@ -1,12 +1,13 @@
 import YAML from 'yaml';
 import type { AnalysisContext } from '../context.js';
 import { extractImports, resolveImport, type ImportGraph, type RawImport, type ResolverEnv } from '../graph/imports.js';
-import { DEFAULT_LAYERS } from '../map/detect.js';
+import { defaultLayers } from '../map/detect.js';
 import { MAP_FILE, UNMAPPED_PREFIX, validateMap, type MapModule, type MapRule, type ProjectMap } from '../map/project.js';
 import type {
   ArchEdge, ArchitectureResult, ArchLayer, ArchModule, BlastRadius, FileChange, FileEdge, FileNode, Finding, ModuleStatus,
 } from '../types/index.js';
 import { finding } from './util.js';
+import { count as plural, tr } from '../i18n.js';
 
 // Spectre « architecture » : graphe des modules de la cartographie avant / après la PR, impact
 // transitif des fichiers modifiés, règles de dépendance violées, cycles introduits et rayon d'impact.
@@ -26,7 +27,6 @@ const SEP = '\u0000';
 const key = (a: string, b: string) => a + SEP + b;
 /** Comparaison par code UTF-16 : indépendante de la locale, donc stable d'une machine à l'autre. */
 const byStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 
 function push<K, V>(map: Map<K, V[]>, k: K, v: V) {
   const list = map.get(k);
@@ -134,7 +134,7 @@ export function ruleViolation(rules: MapRule[], from: RuleTarget, to: RuleTarget
     if (!best || a + b > best.score) best = { score: a + b, rule };
   }
   if (!best || best.rule.allow === true) return undefined;
-  return best.rule.reason ? String(best.rule.reason) : `Dépendance interdite par la cartographie (${best.rule.from} → ${best.rule.to}).`;
+  return best.rule.reason ? String(best.rule.reason) : tr(`Dépendance interdite par la cartographie (${best.rule.from} → ${best.rule.to}).`, `Dependency forbidden by the map (${best.rule.from} → ${best.rule.to}).`);
 }
 
 /** Import de `file` (et sa ligne, 1-based) qui se résout vers `target` dans l'environnement `env`. */
@@ -159,12 +159,12 @@ const allowed = (rules: MapRule[]) => new Set(rules.filter((r) => r.allow === tr
 function relaxedMap(base: ProjectMap, head: ProjectMap): string[] {
   const out: string[] = [];
   const headForbidden = forbidden(head.rules);
-  for (const [k, r] of forbidden(base.rules)) if (!headForbidden.has(k)) out.push(`Règle supprimée : ${k}${r.reason ? ` (« ${r.reason} »)` : ''}`);
+  for (const [k, r] of forbidden(base.rules)) if (!headForbidden.has(k)) out.push(`${tr('Règle supprimée :', 'Rule removed:')} ${k}${r.reason ? ` (« ${r.reason} »)` : ''}`);
   const baseAllowed = allowed(base.rules);
-  for (const k of allowed(head.rules)) if (!baseAllowed.has(k)) out.push(`Exception ajoutée : ${k}`);
+  for (const k of allowed(head.rules)) if (!baseAllowed.has(k)) out.push(`${tr('Exception ajoutée :', 'Exception added:')} ${k}`);
   const headCritical = new Set(head.modules.filter((m) => m.critical).map((m) => m.id));
-  for (const m of base.modules) if (m.critical && !headCritical.has(m.id)) out.push(`Module plus marqué critique : ${m.name}`);
-  for (const g of base.critical) if (!head.critical.includes(g)) out.push(`Zone critique retirée : ${g}`);
+  for (const m of base.modules) if (m.critical && !headCritical.has(m.id)) out.push(`${tr('Module plus marqué critique :', 'Module no longer marked critical:')} ${m.name}`);
+  for (const g of base.critical) if (!head.critical.includes(g)) out.push(`${tr('Zone critique retirée :', 'Critical area removed:')} ${g}`);
   return out.sort(byStr);
 }
 
@@ -173,9 +173,9 @@ function unmappedModule(id: string): MapModule {
   const root = dir === '(racine)';
   return {
     id,
-    name: root ? 'Fichiers racine' : dir,
+    name: root ? tr('Fichiers racine', 'Root files') : dir,
     paths: [root ? '*' : `${dir}/**`],
-    description: `Fichiers non couverts par la cartographie (${root ? 'racine du dépôt' : `${dir}/`}).`,
+    description: tr(`Fichiers non couverts par la cartographie (${root ? 'racine du dépôt' : `${dir}/`}).`, `Files not covered by the map (${root ? 'repository root' : `${dir}/`}).`),
   };
 }
 
@@ -315,7 +315,7 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
   };
   for (const l of map.layers) addLayer(String(l.id), String(l.name ?? l.id));
   for (const m of modules) {
-    if (m.layer !== undefined) addLayer(m.layer, DEFAULT_LAYERS.find((l) => l.id === m.layer)?.name ?? m.layer);
+    if (m.layer !== undefined) addLayer(m.layer, defaultLayers().find((l) => l.id === m.layer)?.name ?? m.layer);
   }
 
   // ── Arêtes listées (entre modules connus) ──
@@ -372,13 +372,15 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
     const [first] = fresh.length ? fresh : (e.imports ?? []);
     const where = first ? importOf(ctx.env.head, first[0], ctx.readHead(first[0]), first[1]) : undefined;
     const sample = fresh.slice(0, 3).map(([a, b]) => `${a} → ${b}`);
-    if (fresh.length > 3) sample.push(`… et ${fresh.length - 3} autre(s)`);
+    if (fresh.length > 3) sample.push(tr(`… et ${fresh.length - 3} autre(s)`, `… and ${fresh.length - 3} more`));
     report(
       finding(
         'architecture',
         target.critical ? 'critical' : 'warning',
         `rule:${e.from}->${e.to}`,
-        e.status === 'added' ? `Nouvelle dépendance interdite : ${nameOf(e.from)} → ${nameOf(e.to)}` : `Nouveaux imports sur une dépendance interdite : ${nameOf(e.from)} → ${nameOf(e.to)}`,
+        e.status === 'added'
+          ? tr(`Nouvelle dépendance interdite : ${nameOf(e.from)} → ${nameOf(e.to)}`, `New forbidden dependency: ${nameOf(e.from)} → ${nameOf(e.to)}`)
+          : tr(`Nouveaux imports sur une dépendance interdite : ${nameOf(e.from)} → ${nameOf(e.to)}`, `New imports on a forbidden dependency: ${nameOf(e.from)} → ${nameOf(e.to)}`),
         { detail: [e.violation, ...sample].join('\n'), file: first?.[0], line: where?.line },
       ),
       [e.from, e.to],
@@ -395,11 +397,13 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
         'architecture',
         'warning',
         `cycle:${cycle.join(',')}`,
-        cycle.length === 2 ? `Nouveau cycle de dépendances : ${names[0]} ⇄ ${names[1]}` : `Nouveau cycle de dépendances entre ${cycle.length} modules`,
+        cycle.length === 2
+          ? tr(`Nouveau cycle de dépendances : ${names[0]} ⇄ ${names[1]}`, `New dependency cycle: ${names[0]} ⇄ ${names[1]}`)
+          : tr(`Nouveau cycle de dépendances entre ${cycle.length} modules`, `New dependency cycle between ${cycle.length} modules`),
         {
           detail: [
-            `${names.join(', ')} dépendent désormais les uns des autres : ils ne peuvent plus évoluer ni être testés séparément.`,
-            ...closing.map((e) => `Dépendance en cause : ${nameOf(e.from)} → ${nameOf(e.to)}`),
+            tr(`${names.join(', ')} dépendent désormais les uns des autres : ils ne peuvent plus évoluer ni être testés séparément.`, `${names.join(', ')} now depend on each other: they can no longer evolve or be tested separately.`),
+            ...closing.map((e) => `${tr('Dépendance en cause :', 'Offending dependency:')} ${nameOf(e.from)} → ${nameOf(e.to)}`),
           ].join('\n'),
           file: example?.[0],
         },
@@ -414,8 +418,14 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
     if (existing < BLAST_WARNING) continue;
     const mods = b.modules.map(nameOf);
     report(
-      finding('architecture', 'warning', `blast:${b.file}`, `Rayon d'impact élevé : ${plural(existing, 'fichier existant dépend', 'fichiers existants dépendent')} de ce fichier`, {
-        detail: `Dépendants directs : ${b.direct ?? 0}. Modules touchés (${mods.length}) : ${mods.slice(0, 8).join(', ')}${mods.length > 8 ? '…' : ''}. Une régression ici se propage loin : vérifiez la compatibilité des exports.`,
+      finding('architecture', 'warning', `blast:${b.file}`, tr(
+        `Rayon d'impact élevé : ${plural(existing, 'fichier existant dépend', 'existing file depends', 'fichiers existants dépendent')} de ce fichier`,
+        `High blast radius: ${plural(existing, 'fichier existant dépend', 'existing file depends', 'fichiers existants dépendent', 'existing files depend')} on this file`,
+      ), {
+        detail: tr(
+          `Dépendants directs : ${b.direct ?? 0}. Modules touchés (${mods.length}) : ${mods.slice(0, 8).join(', ')}${mods.length > 8 ? '…' : ''}. Une régression ici se propage loin : vérifiez la compatibilité des exports.`,
+          `Direct dependents: ${b.direct ?? 0}. Modules touched (${mods.length}): ${mods.slice(0, 8).join(', ')}${mods.length > 8 ? '…' : ''}. A regression here spreads far: check export compatibility.`,
+        ),
         file: b.file,
       }),
       [moduleOf(b.file)],
@@ -425,9 +435,9 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
   for (const m of modules) {
     if (!m.critical || !['added', 'modified', 'deleted'].includes(m.status)) continue;
     const first = (changedBy.get(m.id) ?? []).filter((f) => !f.skippable).map((f) => f.path).sort(byStr)[0];
-    const detail = [m.description, m.owners.length ? `Relecture attendue : ${m.owners.join(', ')}` : 'Aucun responsable déclaré dans la cartographie (owners).'];
+    const detail = [m.description, m.owners.length ? `${tr('Relecture attendue :', 'Review expected from:')} ${m.owners.join(', ')}` : tr('Aucun responsable déclaré dans la cartographie (owners).', 'No owner declared in the map (owners).')];
     report(
-      finding('architecture', 'info', `critical-module:${m.id}`, `Zone critique modifiée : ${m.name}`, { detail: detail.filter(Boolean).join('\n'), file: first ?? m.changedFiles[0] }),
+      finding('architecture', 'info', `critical-module:${m.id}`, tr(`Zone critique modifiée : ${m.name}`, `Critical area changed: ${m.name}`), { detail: detail.filter(Boolean).join('\n'), file: first ?? m.changedFiles[0] }),
       [m.id],
     );
   }
@@ -435,8 +445,11 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
   for (const b of brokenImports(ctx, headSet)) {
     const dest = renamed.get(b.gone);
     report(
-      finding('architecture', 'critical', `broken-import:${b.importer}->${b.gone}`, `Import cassé : ${b.gone} n'existe plus`, {
-        detail: `« ${b.spec} » ne se résout plus : le fichier a été ${dest ? `renommé en ${dest}` : 'supprimé'} par la PR, mais ${b.importer} l'importe toujours.`,
+      finding('architecture', 'critical', `broken-import:${b.importer}->${b.gone}`, tr(`Import cassé : ${b.gone} n'existe plus`, `Broken import: ${b.gone} no longer exists`), {
+        detail: tr(
+          `« ${b.spec} » ne se résout plus : le fichier a été ${dest ? `renommé en ${dest}` : 'supprimé'} par la PR, mais ${b.importer} l'importe toujours.`,
+          `“${b.spec}” no longer resolves: the file was ${dest ? `renamed to ${dest}` : 'deleted'} by the PR, but ${b.importer} still imports it.`,
+        ),
         file: b.importer,
         line: b.line,
       }),
@@ -448,10 +461,13 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
     const outside = ctx.files.filter((f) => f.module.startsWith(UNMAPPED_PREFIX) && !f.skippable && f.kind !== 'docs' && !isTool(f.path));
     if (outside.length) {
       const ids = [...new Set(outside.map((f) => f.module))].sort(byStr);
-      const dirs = ids.map((id) => (id === `${UNMAPPED_PREFIX}(racine)` ? 'racine du dépôt' : `${id.slice(UNMAPPED_PREFIX.length)}/`));
+      const dirs = ids.map((id) => (id === `${UNMAPPED_PREFIX}(racine)` ? tr('racine du dépôt', 'repository root') : `${id.slice(UNMAPPED_PREFIX.length)}/`));
       report(
-        finding('architecture', 'info', 'unmapped', `${plural(outside.length, 'fichier modifié', 'fichiers modifiés')} hors cartographie`, {
-          detail: `Non couverts par ${MAP_FILE} : ${dirs.join(', ')}. Lancez « diffboard map --update » pour les rattacher à un module, puis précisez leur couche.`,
+        finding('architecture', 'info', 'unmapped', tr(`${plural(outside.length, 'fichier modifié', 'changed file', 'fichiers modifiés')} hors cartographie`, `${plural(outside.length, 'fichier modifié', 'changed file', 'fichiers modifiés', 'changed files')} outside the map`), {
+          detail: tr(
+            `Non couverts par ${MAP_FILE} : ${dirs.join(', ')}. Lancez « diffboard map --update » pour les rattacher à un module, puis précisez leur couche.`,
+            `Not covered by ${MAP_FILE}: ${dirs.join(', ')}. Run “diffboard map --update” to attach them to a module, then set their layer.`,
+          ),
           file: outside.map((f) => f.path).sort(byStr)[0],
         }),
         ids,
@@ -467,8 +483,8 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
       }
       if (relaxed.length) {
         report(
-          finding('architecture', 'warning', 'map-relaxed', 'La PR assouplit les garde-fous de la cartographie', {
-            detail: [...relaxed, 'Les violations correspondantes ne sont plus signalées : vérifiez que ce changement est voulu.'].join('\n'),
+          finding('architecture', 'warning', 'map-relaxed', tr('La PR assouplit les garde-fous de la cartographie', 'The PR relaxes the map’s guardrails'), {
+            detail: [...relaxed, tr('Les violations correspondantes ne sont plus signalées : vérifiez que ce changement est voulu.', 'The corresponding violations are no longer reported: check that this change is intended.')].join('\n'),
             file: MAP_FILE,
           }),
           [],

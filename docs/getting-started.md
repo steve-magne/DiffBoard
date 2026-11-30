@@ -16,12 +16,13 @@ Trois façons, au choix :
 
 | Méthode | Commande | Quand l'utiliser |
 |---|---|---|
-| À la volée | `npx --yes github:steve-magne/DiffBoard <commande>` | Essai rapide, sans rien installer dans le projet |
-| Dépendance de développement | `npm install --save-dev github:steve-magne/DiffBoard` puis `npx diffboard <commande>` | Usage régulier, version figée par le lockfile, captures d'écran |
+| À la volée | `npx --yes diffboard <commande>` | Essai rapide, sans rien installer dans le projet |
+| Dépendance de développement | `npm install --save-dev diffboard` puis `npx diffboard <commande>` | Usage régulier, version figée par le lockfile, captures d'écran |
 | Clone | `git clone https://github.com/steve-magne/DiffBoard.git && cd DiffBoard && npm ci` puis `node /chemin/DiffBoard/dist/cli.js <commande>` | Contribution, version modifiée |
 
 `npm ci` compile DiffBoard automatiquement (script `prepare`). Dans la suite, `diffboard` désigne l'une de ces trois
-formes. Pour figer une version : `github:steve-magne/DiffBoard#v1`.
+formes. Pour figer une version : `npx diffboard@1.0.0`. Version de développement (branche `main`) :
+`npx --yes github:steve-magne/DiffBoard`.
 
 ## 1. Initialiser la cartographie
 

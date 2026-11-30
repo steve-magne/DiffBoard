@@ -5,6 +5,7 @@ import { declaredDeps, depKey, manifestKind, type DeclaredDep, type ManifestKind
 import { usageIndex } from './deps/usage.js';
 import { compareVersions, isPrerelease, isShaRef, isZeroMajorBreak, unpinnedReason } from './deps/versions.js';
 import { cmp, finding, uniqueFindings } from './util.js';
+import { count as plural, list, tr } from '../i18n.js';
 
 // Spectre « dépendances » : diff des manifestes (npm, Python, Go, Cargo, Maven, Gradle, Composer,
 // Bundler, NuGet, actions GitHub), estimation des lockfiles et constats pour le relecteur.
@@ -22,8 +23,6 @@ function rank(c: DependencyChange): number {
 const sortChanges = (list: DependencyChange[]) =>
   list.sort((a, b) => rank(a) - rank(b) || Number(a.dev) - Number(b.dev) || cmp(a.name, b.name));
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
-const list = (items: string[], max = 6) => items.slice(0, max).join(', ') + (items.length > max ? ` et ${items.length - max} autre(s)` : '');
 
 /** Clé de la même dépendance de l'autre côté prod / dev. */
 const otherKey = (d: DeclaredDep) => depKey({ name: d.name, dev: !d.dev });
@@ -137,8 +136,11 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
         const users = usersOf(c.name);
         if (users?.length && !declaredAbove(ctx, headSet, f.path, kind, c.name)) {
           findings.push(
-            finding('dependencies', 'critical', `removed-used:${f.path}:${c.name}`, `« ${c.name} » est retirée mais encore importée`, {
-              detail: `Retirée de ${f.path} alors que ${plural(users.length, 'fichier')} l'importe(nt) encore : ${list(users)}. L'installation propre (CI, production) cassera ces imports.`,
+            finding('dependencies', 'critical', `removed-used:${f.path}:${c.name}`, tr(`« ${c.name} » est retirée mais encore importée`, `“${c.name}” is removed but still imported`), {
+              detail: tr(
+                `Retirée de ${f.path} alors que ${plural(users.length, 'fichier', 'file')} l'importe(nt) encore : ${list(users)}. L'installation propre (CI, production) cassera ces imports.`,
+                `Removed from ${f.path} while ${plural(users.length, 'fichier', 'file')} still import(s) it: ${list(users)}. A clean install (CI, production) will break these imports.`,
+              ),
               ...at(c),
             }),
           );
@@ -146,19 +148,22 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
       }
       if (c.kind === 'upgraded' && (c.bump === 'major' || isZeroMajorBreak(c.from, c.to)) && kind.ecosystem !== 'actions') {
         const users = usersOf(c.name);
-        const exposure = users?.length ? ` Importée par ${plural(users.length, 'fichier')} : ${list(users, 5)}.` : '';
+        const exposure = users?.length ? ` ${tr('Importée par', 'Imported by')} ${plural(users.length, 'fichier', 'file')} : ${list(users, 5)}.` : '';
         const zero = c.bump !== 'major';
         findings.push(
-          finding('dependencies', c.dev ? 'info' : 'warning', `major:${f.path}:${c.name}`, `${c.name} : montée de version ${zero ? '0.x (incompatible selon semver)' : 'majeure'} ${fromTo}`, {
-            detail: `${zero ? 'En 0.x, une version mineure peut casser l’API.' : 'Une version majeure peut contenir des changements cassants.'} Lisez le changelog et le guide de migration.${exposure}${c.dev ? ' Dépendance de développement : la CI devrait révéler une incompatibilité.' : ''}`,
+          finding('dependencies', c.dev ? 'info' : 'warning', `major:${f.path}:${c.name}`, tr(
+            `${c.name} : montée de version ${zero ? '0.x (incompatible selon semver)' : 'majeure'} ${fromTo}`,
+            `${c.name}: ${zero ? '0.x version bump (incompatible per semver)' : 'major version bump'} ${fromTo}`,
+          ), {
+            detail: `${zero ? tr('En 0.x, une version mineure peut casser l’API.', 'In 0.x, a minor version may break the API.') : tr('Une version majeure peut contenir des changements cassants.', 'A major version may contain breaking changes.')} ${tr('Lisez le changelog et le guide de migration.', 'Read the changelog and the migration guide.')}${exposure}${c.dev ? tr(' Dépendance de développement : la CI devrait révéler une incompatibilité.', ' Development dependency: CI should reveal an incompatibility.') : ''}`,
             ...at(c),
           }),
         );
       }
       if (c.kind === 'downgraded') {
         findings.push(
-          finding('dependencies', 'warning', `downgrade:${f.path}:${c.name}`, `${c.name} : rétrogradation ${fromTo}`, {
-            detail: 'Revenir à une version antérieure réintroduit potentiellement des bugs ou failles corrigés. Vérifiez que c’est intentionnel (incompatibilité, régression connue).',
+          finding('dependencies', 'warning', `downgrade:${f.path}:${c.name}`, tr(`${c.name} : rétrogradation ${fromTo}`, `${c.name}: downgrade ${fromTo}`), {
+            detail: tr('Revenir à une version antérieure réintroduit potentiellement des bugs ou failles corrigés. Vérifiez que c’est intentionnel (incompatibilité, régression connue).', 'Going back to an earlier version may reintroduce fixed bugs or vulnerabilities. Check that it is intentional (incompatibility, known regression).'),
             ...at(c),
           }),
         );
@@ -168,15 +173,18 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
         if (reason && (c.from === undefined || !unpinnedReason(c.from, kind.ecosystem))) {
           findings.push(
             finding('dependencies', 'warning', `unpinned:${f.path}:${c.name}`, `${c.name} : ${reason}`, {
-              detail: `Contrainte « ${c.to || '(vide)'} » : deux installations peuvent obtenir du code différent, et la source échappe au registre. Préférez une version publiée et figée.`,
+              detail: tr(
+                `Contrainte « ${c.to || '(vide)'} » : deux installations peuvent obtenir du code différent, et la source échappe au registre. Préférez une version publiée et figée.`,
+                `Constraint “${c.to || '(empty)'}”: two installs may get different code, and the source escapes the registry. Prefer a published, pinned version.`,
+              ),
               ...at(c),
             }),
           );
         }
         if (kind.ecosystem !== 'actions' && isPrerelease(c.to) && !isPrerelease(c.from)) {
           findings.push(
-            finding('dependencies', 'warning', `prerelease:${f.path}:${c.name}`, `${c.name} : version de pré-publication ${c.to}`, {
-              detail: 'Une version alpha/bêta/RC n’offre aucune garantie de stabilité et peut changer sans préavis. À éviter en production, sauf besoin explicite.',
+            finding('dependencies', 'warning', `prerelease:${f.path}:${c.name}`, tr(`${c.name} : version de pré-publication ${c.to}`, `${c.name}: pre-release version ${c.to}`), {
+              detail: tr('Une version alpha/bêta/RC n’offre aucune garantie de stabilité et peut changer sans préavis. À éviter en production, sauf besoin explicite.', 'An alpha/beta/RC version offers no stability guarantee and may change without notice. Avoid in production unless explicitly needed.'),
               ...at(c),
             }),
           );
@@ -188,8 +196,11 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
     const newProd = changes.filter((c) => c.kind === 'added' && !c.dev && kind.ecosystem !== 'actions');
     if (newProd.length && status !== 'added') {
       findings.push(
-        finding('dependencies', 'info', `new-prod:${f.path}`, `${plural(newProd.length, 'nouvelle dépendance', 'nouvelles dépendances')} de production : ${list(newProd.map((c) => c.name), 4)}`, {
-          detail: `${newProd.map((c) => `${c.name}${c.to ? ` ${c.to}` : ''}`).join(', ')}.\nVérifiez la licence, la maintenance, la surface de sécurité et le poids ajouté.`,
+        finding('dependencies', 'info', `new-prod:${f.path}`, tr(
+          `${plural(newProd.length, 'nouvelle dépendance', 'new dependency', 'nouvelles dépendances')} de production : ${list(newProd.map((c) => c.name), 4)}`,
+          `${plural(newProd.length, 'nouvelle dépendance', 'new production dependency', 'nouvelles dépendances', 'new production dependencies')}: ${list(newProd.map((c) => c.name), 4)}`,
+        ), {
+          detail: `${newProd.map((c) => `${c.name}${c.to ? ` ${c.to}` : ''}`).join(', ')}.\n${tr('Vérifiez la licence, la maintenance, la surface de sécurité et le poids ajouté.', 'Check the license, maintenance, security surface and added weight.')}`,
           file: f.path,
         }),
       );
@@ -198,8 +209,11 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
       const loose = changes.filter((c) => c.kind !== 'removed' && c.to !== undefined && c.to.split(', ').some((v) => !isShaRef(v)) && (c.kind === 'added' || c.to !== c.from));
       if (loose.length) {
         findings.push(
-          finding('dependencies', 'info', `action-unpinned:${f.path}`, `${plural(loose.length, 'action GitHub ajoutée ou mise à jour', 'actions GitHub ajoutées ou mises à jour')} sans épinglage par SHA`, {
-            detail: `${loose.map((c) => `${c.name}@${c.to || '(aucune référence)'}`).join(', ')}.\nUne étiquette peut être déplacée par l’auteur de l’action : épinglez un SHA de commit complet (avec la version en commentaire) pour une CI reproductible.`,
+          finding('dependencies', 'info', `action-unpinned:${f.path}`, tr(
+            `${plural(loose.length, 'action GitHub ajoutée ou mise à jour', '', 'actions GitHub ajoutées ou mises à jour')} sans épinglage par SHA`,
+            `${plural(loose.length, '', 'GitHub action added or updated', '', 'GitHub actions added or updated')} without SHA pinning`,
+          ), {
+            detail: `${loose.map((c) => `${c.name}@${c.to || tr('(aucune référence)', '(no ref)')}`).join(', ')}.\n${tr('Une étiquette peut être déplacée par l’auteur de l’action : épinglez un SHA de commit complet (avec la version en commentaire) pour une CI reproductible.', 'A tag can be moved by the action’s author: pin a full commit SHA (with the version as a comment) for a reproducible CI.')}`,
             file: f.path,
           }),
         );
@@ -210,8 +224,11 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
       if (lock && !changed.has(lock)) {
         const lockName = lock.slice(dirOf(lock).length);
         findings.push(
-          finding('dependencies', 'warning', `lock-stale:${f.path}`, `${f.path} modifié sans mise à jour de ${lockName}`, {
-            detail: `Les dépendances déclarées changent (${plural(changes.length, 'changement')}) mais ${lock} n'a pas été régénéré : l'installation reproductible (CI, image Docker) échouera ou divergera. Lancez « ${LOCK_COMMAND[lockName] ?? 'la commande de verrouillage'} » et committez le résultat.`,
+          finding('dependencies', 'warning', `lock-stale:${f.path}`, tr(`${f.path} modifié sans mise à jour de ${lockName}`, `${f.path} changed without updating ${lockName}`), {
+            detail: tr(
+              `Les dépendances déclarées changent (${plural(changes.length, 'changement', 'change')}) mais ${lock} n'a pas été régénéré : l'installation reproductible (CI, image Docker) échouera ou divergera. Lancez « ${LOCK_COMMAND[lockName] ?? 'la commande de verrouillage'} » et committez le résultat.`,
+              `Declared dependencies change (${plural(changes.length, 'changement', 'change')}) but ${lock} was not regenerated: reproducible installs (CI, Docker image) will fail or diverge. Run “${LOCK_COMMAND[lockName] ?? 'the lock command'}” and commit the result.`,
+            ),
             file: f.path,
           }),
         );

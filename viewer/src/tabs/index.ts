@@ -12,6 +12,7 @@ import { SecurityTab } from './Security';
 import { TestsTab } from './Tests';
 import type { TabProps } from './types';
 import { UiTab } from './Ui';
+import { tr } from '../../../src/i18n.js';
 
 export interface TabDef {
   id: string;
@@ -22,21 +23,21 @@ export interface TabDef {
 }
 
 export const MAIN_TABS: TabDef[] = [
-  { id: 'overview', label: "Vue d'ensemble", icon: 'overview', component: OverviewTab },
-  { id: 'guide', label: 'Guide de revue', icon: 'guide', component: GuideTab },
+  { id: 'overview', label: tr("Vue d'ensemble", 'Overview'), icon: 'overview', component: OverviewTab },
+  { id: 'guide', label: tr('Guide de revue', 'Review guide'), icon: 'guide', component: GuideTab },
 ];
 
 export const SPECTRUM_TABS: TabDef[] = [
   { id: 'architecture', label: 'Architecture', icon: 'architecture', spectrum: 'architecture', component: ArchitectureTab },
-  { id: 'ui', label: 'Interface', icon: 'ui', spectrum: 'ui', component: UiTab },
-  { id: 'database', label: 'Base de données', icon: 'database', spectrum: 'database', component: DatabaseTab },
-  { id: 'api', label: 'API & contrats', icon: 'api', spectrum: 'api', component: ApiTab },
-  { id: 'dependencies', label: 'Dépendances', icon: 'dependencies', spectrum: 'dependencies', component: DependenciesTab },
+  { id: 'ui', label: tr('Interface', 'UI'), icon: 'ui', spectrum: 'ui', component: UiTab },
+  { id: 'database', label: tr('Base de données', 'Database'), icon: 'database', spectrum: 'database', component: DatabaseTab },
+  { id: 'api', label: tr('API & contrats', 'API & contracts'), icon: 'api', spectrum: 'api', component: ApiTab },
+  { id: 'dependencies', label: tr('Dépendances', 'Dependencies'), icon: 'dependencies', spectrum: 'dependencies', component: DependenciesTab },
   { id: 'infra', label: 'Infra & config', icon: 'infra', spectrum: 'infra', component: InfraTab },
-  { id: 'security', label: 'Sécurité', icon: 'security', spectrum: 'security', component: SecurityTab },
+  { id: 'security', label: tr('Sécurité', 'Security'), icon: 'security', spectrum: 'security', component: SecurityTab },
   { id: 'tests', label: 'Tests', icon: 'tests', spectrum: 'tests', component: TestsTab },
 ];
 
-export const FILES_TAB: TabDef = { id: 'files', label: 'Fichiers', icon: 'files', component: FilesTab };
+export const FILES_TAB: TabDef = { id: 'files', label: tr('Fichiers', 'Files'), icon: 'files', component: FilesTab };
 
 export const ALL_TABS: TabDef[] = [...MAIN_TABS, ...SPECTRUM_TABS, FILES_TAB];

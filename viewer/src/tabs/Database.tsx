@@ -7,6 +7,7 @@ import { fmt, plural } from '../format';
 import { Erd } from './database/Erd';
 import type { TabProps } from './types';
 import './Database.css';
+import { tr } from '../../../src/i18n.js';
 
 const ENGINE_LABEL: Record<DbEngine, string> = {
   sql: 'SQL', prisma: 'Prisma', rails: 'Rails', django: 'Django', knex: 'Knex', typeorm: 'TypeORM', drizzle: 'Drizzle',
@@ -41,7 +42,9 @@ function Operation({ op, file }: { op: DbOperation; file: string }) {
       <span class="db-op-detail">{op.detail}</span>
       <span class="row db-op-badges">
         {op.destructive && <span class="badge critical">Destructive</span>}
-        {op.locking && <span class="badge warning" title="Verrou ou réécriture de table possible sur un gros volume">Verrou</span>}
+        {op.locking && <span class="badge warning" title={tr('Verrou ou réécriture de table possible sur un gros volume', 'Possible lock or table rewrite on a large volume')}>
+            {tr('Verrou', 'Lock')}
+          </span>}
         {op.line ? <FileLink path={file} line={op.line} short /> : null}
       </span>
     </li>
@@ -57,15 +60,15 @@ function SourceCard(props: { file: string; status: string; engine: DbEngine; kin
         <span class="row wrap">
           <FileLink path={props.file} />
           <StatusBadge status={props.status} />
-          <span class="tag">{props.kind === 'schema' ? `Schéma ${ENGINE_LABEL[props.engine]}` : ENGINE_LABEL[props.engine]}</span>
-          {destructive > 0 && <span class="badge critical">{plural(destructive, 'opération destructive', 'opérations destructives')}</span>}
+          <span class="tag">{props.kind === 'schema' ? `${tr('Schéma', 'Schema')} ${ENGINE_LABEL[props.engine]}` : ENGINE_LABEL[props.engine]}</span>
+          {destructive > 0 && <span class="badge critical">{plural(destructive, 'opération destructive', 'destructive operation', 'opérations destructives')}</span>}
         </span>
       }
       actions={
         props.change && (
           <button class="btn" aria-pressed={open} onClick={() => setOpen(!open)}>
             <Icon name="eye" size={14} />
-            {open ? 'Masquer le diff' : 'Voir le diff'}
+            {open ? tr('Masquer le diff', 'Hide diff') : tr('Voir le diff', 'View diff')}
           </button>
         )
       }
@@ -79,7 +82,11 @@ function SourceCard(props: { file: string; status: string; engine: DbEngine; kin
         </ul>
       ) : (
         <div class="db-pad muted small">
-          {props.status === 'deleted' ? 'Fichier supprimé.' : props.unparsed ? 'Format non analysé : relisez le fichier directement.' : 'Aucune opération de schéma détectée.'}
+          {props.status === 'deleted'
+            ? tr('Fichier supprimé.', 'File deleted.')
+            : props.unparsed
+              ? tr('Format non analysé : relisez le fichier directement.', 'Format not analyzed: review the file directly.')
+              : tr('Aucune opération de schéma détectée.', 'No schema operation detected.')}
         </div>
       )}
       {open && props.change && (
@@ -97,15 +104,15 @@ function TableDetail({ t }: { t: DbTable }) {
       <div class="row wrap">
         <strong class="mono">{t.name}</strong>
         <StatusBadge status={t.status} />
-        {t.model && <span class="tag">modèle {t.model}</span>}
-        {t.previousName && <span class="muted small">anciennement {t.previousName}</span>}
+        {t.model && <span class="tag">{tr('modèle', 'model')} {t.model}</span>}
+        {t.previousName && <span class="muted small">{tr('anciennement', 'formerly')} {t.previousName}</span>}
       </div>
       <table class="table db-cols">
         <thead>
           <tr>
-            <th>Colonne</th>
+            <th>{tr('Colonne', 'Column')}</th>
             <th>Type</th>
-            <th>Statut</th>
+            <th>{tr('Statut', 'Status')}</th>
           </tr>
         </thead>
         <tbody>
@@ -145,7 +152,7 @@ function TableDetail({ t }: { t: DbTable }) {
         </div>
       )}
       <div class="small muted">
-        Défini dans : {t.sources.map((s, i) => [i > 0 && ', ', <FileLink key={s} path={s} short />])}
+        {tr('Défini dans :', 'Defined in:')} {t.sources.map((s, i) => [i > 0 && ', ', <FileLink key={s} path={s} short />])}
       </div>
     </div>
   );
@@ -174,8 +181,11 @@ export function DatabaseTab({ report }: TabProps) {
   return (
     <div class="page">
       <PageHead
-        title="Base de données"
-        description="Migrations et schémas modifiés, rejoués à la base et au head pour montrer précisément les tables, colonnes et relations touchées — et ce qui peut casser en production."
+        title={tr('Base de données', 'Database')}
+        description={tr(
+          'Migrations et schémas modifiés, rejoués à la base et au head pour montrer précisément les tables, colonnes et relations touchées — et ce qui peut casser en production.',
+          'Changed migrations and schemas, replayed at the base and at the head to show exactly which tables, columns and relations are touched — and what can break in production.',
+        )}
         actions={
           <>
             {db.engines.map((e) => (
@@ -192,8 +202,11 @@ export function DatabaseTab({ report }: TabProps) {
           {/* Constats sans migration ni schéma : erreur d'analyseur notamment. */}
           {attention}
           <Card>
-            <Empty icon="database" title="Aucun changement de base de données">
-              Cette PR ne modifie ni migration ni schéma (SQL, Prisma, Rails, Django, Alembic, Knex, TypeORM, Sequelize).
+            <Empty icon="database" title={tr('Aucun changement de base de données', 'No database change')}>
+              {tr(
+                'Cette PR ne modifie ni migration ni schéma (SQL, Prisma, Rails, Django, Alembic, Knex, TypeORM, Sequelize).',
+                'This PR changes no migration or schema (SQL, Prisma, Rails, Django, Alembic, Knex, TypeORM, Sequelize).',
+              )}
             </Empty>
           </Card>
         </>
@@ -203,48 +216,48 @@ export function DatabaseTab({ report }: TabProps) {
             <div class="db-strip-item">
               <span class="k">Migrations</span>
               <span class="v">{fmt(db.migrations.length)}</span>
-              <span class="h">{plural(db.schemas.length, 'schéma déclaratif', 'schémas déclaratifs')}</span>
+              <span class="h">{plural(db.schemas.length, 'schéma déclaratif', 'declarative schema', 'schémas déclaratifs')}</span>
             </div>
             <div class="db-strip-item">
-              <span class="k">Tables touchées</span>
+              <span class="k">{tr('Tables touchées', 'Tables touched')}</span>
               <span class="v">{fmt(touched.length)}</span>
               <span class="h">
                 {['added', 'modified', 'dropped']
                   .map((s) => [s, touched.filter((t) => t.status === s).length] as const)
                   .filter(([, n]) => n)
-                  .map(([s, n]) => `${n} ${s === 'added' ? 'créée' : s === 'dropped' ? 'supprimée' : 'modifiée'}${n > 1 ? 's' : ''}`)
+                  .map(([s, n]) => tr(`${n} ${s === 'added' ? 'créée' : s === 'dropped' ? 'supprimée' : 'modifiée'}${n > 1 ? 's' : ''}`, `${n} ${s === 'added' ? 'created' : s === 'dropped' ? 'dropped' : 'altered'}`))
                   .join(' · ') || '—'}
               </span>
             </div>
             <div class="db-strip-item">
-              <span class="k">Opérations destructives</span>
+              <span class="k">{tr('Opérations destructives', 'Destructive operations')}</span>
               <span class={`v ${destructive ? 'db-danger' : ''}`}>{fmt(destructive)}</span>
-              <span class="h">perte de données possible</span>
+              <span class="h">{tr('perte de données possible', 'possible data loss')}</span>
             </div>
             <div class="db-strip-item">
-              <span class="k">Constats</span>
+              <span class="k">{tr('Constats', 'Findings')}</span>
               <span class="v">{fmt(db.findings.length)}</span>
-              <span class="h">{plural(db.findings.filter((f) => f.severity === 'critical').length, 'critique', 'critiques')}</span>
+              <span class="h">{plural(db.findings.filter((f) => f.severity === 'critical').length, 'critique', 'critical', 'critiques', 'critical')}</span>
             </div>
           </div>
 
           {db.tables.length > 0 && (
             <Card
-              title="Diagramme entité-relation"
+              title={tr('Diagramme entité-relation', 'Entity-relationship diagram')}
               icon="table"
               actions={
-                <button class="btn" aria-pressed={showContext} onClick={() => setShowContext(!showContext)} title="Tables inchangées reliées par clé étrangère">
-                  Tables de contexte
+                <button class="btn" aria-pressed={showContext} onClick={() => setShowContext(!showContext)} title={tr('Tables inchangées reliées par clé étrangère', 'Unchanged tables linked by a foreign key')}>
+                  {tr('Tables de contexte', 'Context tables')}
                 </button>
               }
               flush
             >
               <div class="legend db-legend">
-                <span><i class="dot added" /> Ajoutée</span>
-                <span><i class="dot modified" /> Modifiée</span>
-                <span><i class="dot deleted" /> Supprimée</span>
-                <span><i class="dot" /> Inchangée (contexte)</span>
-                <span class="muted">Survolez une table pour voir ses relations, cliquez pour le détail.</span>
+                <span><i class="dot added" /> {tr('Ajoutée', 'Added')}</span>
+                <span><i class="dot modified" /> {tr('Modifiée', 'Changed')}</span>
+                <span><i class="dot deleted" /> {tr('Supprimée', 'Dropped')}</span>
+                <span><i class="dot" /> {tr('Inchangée (contexte)', 'Unchanged (context)')}</span>
+                <span class="muted">{tr('Survolez une table pour voir ses relations, cliquez pour le détail.', 'Hover a table to see its relations, click for details.')}</span>
               </div>
               <div class="db-erd-layout">
                 <Erd tables={shown} onSelect={(t) => setSelected(t.name)} />
@@ -257,7 +270,7 @@ export function DatabaseTab({ report }: TabProps) {
 
           {(db.migrations.length > 0 || db.schemas.length > 0) && (
             <div class="db-sources">
-              <h2>Migrations et schémas</h2>
+              <h2>{tr('Migrations et schémas', 'Migrations and schemas')}</h2>
               {db.migrations.map((m) => (
                 <SourceCard key={m.file} file={m.file} status={m.status} engine={m.engine} kind="migration" operations={m.operations} unparsed={m.unparsed} change={fileOf(m.file)} />
               ))}
@@ -268,12 +281,12 @@ export function DatabaseTab({ report }: TabProps) {
           )}
 
           {db.usages.length > 0 && (
-            <Card title="Utilisations dans le code" icon="search" flush>
+            <Card title={tr('Utilisations dans le code', 'Usages in the code')} icon="search" flush>
               <table class="table">
                 <thead>
                   <tr>
-                    <th>Table / colonne</th>
-                    <th>Fichiers qui la référencent</th>
+                    <th>{tr('Table / colonne', 'Table / column')}</th>
+                    <th>{tr('Fichiers qui la référencent', 'Files referencing it')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -284,21 +297,23 @@ export function DatabaseTab({ report }: TabProps) {
                           {u.table}
                           {u.column ? `.${u.column}` : ''}
                         </code>{' '}
-                        {u.reason && <span class="badge critical">{u.reason === 'removed' ? 'supprimée' : 'renommée'}</span>}
+                        {u.reason && <span class="badge critical">{u.reason === 'removed' ? tr('supprimée', 'dropped') : tr('renommée', 'renamed')}</span>}
                       </td>
                       <td>
                         <div class="db-usages">
                           {u.files.map((f) => (
                             <FileLink key={f} path={f} />
                           ))}
-                          {u.total && u.total > u.files.length ? <span class="muted small">+ {u.total - u.files.length} autres</span> : null}
+                          {u.total && u.total > u.files.length ? <span class="muted small">+ {u.total - u.files.length} {tr('autres', 'more')}</span> : null}
                         </div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <div class="db-pad muted small">Recherche lexicale du nom de table, de modèle ou de colonne : à confirmer à la lecture.</div>
+              <div class="db-pad muted small">
+                {tr('Recherche lexicale du nom de table, de modèle ou de colonne : à confirmer à la lecture.', 'Lexical search of the table, model or column name: to confirm while reading.')}
+              </div>
             </Card>
           )}
         </>

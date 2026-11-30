@@ -5,40 +5,41 @@ import { Card, Count, Delta, Empty, FileLink, Findings, PageHead, StatusBadge } 
 import { fmt, plural } from '../format';
 import type { TabProps } from './types';
 import './Tests.css';
+import { tr } from '../../../src/i18n.js';
 
 /** Seuils indicatifs du ratio lignes de test / lignes de source. */
 const LOW = 0.2;
 const GOOD = 0.5;
 
 const DISABLED_LABEL: Record<DisabledKind, { label: string; cls: string; title: string }> = {
-  only: { label: 'Focalisé', cls: 'critical', title: 'Seul ce test s’exécute : le reste de la suite est ignoré' },
-  skip: { label: 'Désactivé', cls: 'warning', title: 'Ce test ne s’exécute plus' },
-  todo: { label: 'À écrire', cls: 'info', title: 'Test prévu mais pas encore écrit' },
+  only: { label: tr('Focalisé', 'Focused'), cls: 'critical', title: tr('Seul ce test s’exécute : le reste de la suite est ignoré', 'Only this test runs: the rest of the suite is skipped') },
+  skip: { label: tr('Désactivé', 'Disabled'), cls: 'warning', title: tr('Ce test ne s’exécute plus', 'This test no longer runs') },
+  todo: { label: tr('À écrire', 'To write'), cls: 'info', title: tr('Test prévu mais pas encore écrit', 'Planned test not written yet') },
 };
 
 function RatioGauge({ ratio, tests, source }: { ratio: number; tests: number; source: number }) {
   const level = !source ? 'none' : ratio >= GOOD ? 'good' : ratio >= LOW ? 'mid' : 'low';
   const verdict = {
-    none: 'Aucune ligne de source ajoutée',
-    low: 'Peu de tests au regard du code ajouté',
-    mid: 'Tests présents, à compléter',
-    good: 'Code ajouté bien accompagné de tests',
+    none: tr('Aucune ligne de source ajoutée', 'No source line added'),
+    low: tr('Peu de tests au regard du code ajouté', 'Few tests compared to the added code'),
+    mid: tr('Tests présents, à compléter', 'Tests present, to be completed'),
+    good: tr('Code ajouté bien accompagné de tests', 'Added code well covered by tests'),
   }[level];
   const per100 = Math.round(ratio * 100);
   return (
-    <Card title="Ratio tests / source" icon="tests" class="tst-gauge">
+    <Card title={tr('Ratio tests / source', 'Test / source ratio')} icon="tests" class="tst-gauge">
       <div class="tst-gauge-top">
         <span class={`tst-gauge-v num ${level}`}>{source ? fmt(per100) : '—'}</span>
-        <span class="tst-gauge-u">{source ? `ligne${per100 > 1 ? 's' : ''} de test pour 100 lignes de source` : ''}</span>
+        <span class="tst-gauge-u">{source ? tr(`ligne${per100 > 1 ? 's' : ''} de test pour 100 lignes de source`, `test line${per100 !== 1 ? 's' : ''} per 100 source lines`) : ''}</span>
       </div>
       <div
         class="tst-bar"
         role="meter"
-        aria-label="Ratio lignes de test / lignes de source"
+        aria-label={tr('Ratio lignes de test / lignes de source', 'Test lines / source lines ratio')}
         aria-valuemin={0}
         aria-valuemax={1}
         aria-valuenow={Math.min(1, ratio)}
-        aria-valuetext={`${per100} lignes de test pour 100 lignes de source`}
+        aria-valuetext={tr(`${per100} lignes de test pour 100 lignes de source`, `${per100} test lines per 100 source lines`)}
       >
         <i class={level} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
         <span class="tst-tick" style={{ left: `${LOW * 100}%` }} />
@@ -52,7 +53,10 @@ function RatioGauge({ ratio, tests, source }: { ratio: number; tests: number; so
       </div>
       <p class={`tst-verdict ${level}`}>{verdict}</p>
       <p class="small muted">
-        +{fmt(tests)} lignes de test · +{fmt(source)} lignes de source (hors fichiers à survoler)
+        {tr(
+          `+${fmt(tests)} lignes de test · +${fmt(source)} lignes de source (hors fichiers à survoler)`,
+          `+${fmt(tests)} test lines · +${fmt(source)} source lines (excluding files to skim)`,
+        )}
       </p>
     </Card>
   );
@@ -81,14 +85,17 @@ function TestCard({ test, changed, disabled }: { test: TestFileChange; changed: 
       <div class="tst-card-body">
         {noCaseChange ? (
           <p class="muted small">
-            {test.status === 'renamed' ? 'Fichier renommé, aucun' : 'Aucun'} cas ajouté ni retiré{test.cases !== undefined ? ` · ${plural(test.cases, 'cas', 'cas')} au total` : ''}.
+            {tr(
+              `${test.status === 'renamed' ? 'Fichier renommé, aucun' : 'Aucun'} cas ajouté ni retiré${test.cases !== undefined ? ` · ${plural(test.cases, 'cas', 'case', 'cas')} au total` : ''}.`,
+              `${test.status === 'renamed' ? 'File renamed, no' : 'No'} case added or removed${test.cases !== undefined ? ` · ${plural(test.cases, 'cas', 'case', 'cas')} in total` : ''}.`,
+            )}
           </p>
         ) : (
           <>
-            <ul class="tst-cases" aria-label="Cas de test">
+            <ul class="tst-cases" aria-label={tr('Cas de test', 'Test cases')}>
               {test.casesAdded.map((c, i) => (
                 <li class="add" key={`a${i}`}>
-                  <span class="tst-sign" aria-label="ajouté">
+                  <span class="tst-sign" aria-label={tr('ajouté', 'added')}>
                     +
                   </span>
                   <span>{c}</span>
@@ -96,24 +103,27 @@ function TestCard({ test, changed, disabled }: { test: TestFileChange; changed: 
               ))}
               {test.casesRemoved.map((c, i) => (
                 <li class="del" key={`r${i}`}>
-                  <span class="tst-sign" aria-label="retiré">
+                  <span class="tst-sign" aria-label={tr('retiré', 'removed')}>
                     −
                   </span>
                   <span>{c}</span>
                 </li>
               ))}
             </ul>
-            {test.cases !== undefined && <p class="muted small">{plural(test.cases, 'cas', 'cas')} dans la version {test.status === 'deleted' ? 'supprimée' : 'finale'}</p>}
+            {test.cases !== undefined && <p class="muted small">{tr(
+                  `${plural(test.cases, 'cas', 'case', 'cas')} dans la version ${test.status === 'deleted' ? 'supprimée' : 'finale'}`,
+                  `${plural(test.cases, 'cas', 'case', 'cas')} in the ${test.status === 'deleted' ? 'deleted' : 'final'} version`,
+                )}</p>}
           </>
         )}
         {(covers.length > 0 || (test.mocked?.length ?? 0) > 0) && (
           <dl class="tst-covers">
             {covers.length > 0 && (
               <>
-                <dt>Vérifie</dt>
+                <dt>{tr('Vérifie', 'Checks')}</dt>
                 <dd>
                   {covers.map((c) => (
-                    <span class={`tst-cover ${changed.has(c) ? 'changed' : ''}`} key={c} title={changed.has(c) ? 'Modifié par la PR' : 'Non modifié par la PR'}>
+                    <span class={`tst-cover ${changed.has(c) ? 'changed' : ''}`} key={c} title={changed.has(c) ? tr('Modifié par la PR', 'Changed by the PR') : tr('Non modifié par la PR', 'Not changed by the PR')}>
                       <span class={`dot ${changed.has(c) ? changed.get(c) : ''}`} />
                       <FileLink path={c} />
                     </span>
@@ -123,7 +133,7 @@ function TestCard({ test, changed, disabled }: { test: TestFileChange; changed: 
             )}
             {(test.mocked?.length ?? 0) > 0 && (
               <>
-                <dt title="Remplacés par un mock : importés mais pas réellement exécutés">Simule</dt>
+                <dt title={tr('Remplacés par un mock : importés mais pas réellement exécutés', 'Replaced by a mock: imported but not actually executed')}>{tr('Simule', 'Mocks')}</dt>
                 <dd>
                   {test.mocked!.map((m) => (
                     <span class="tst-cover mocked" key={m}>
@@ -154,7 +164,10 @@ export function TestsTab({ report }: TabProps) {
   const head = (
     <PageHead
       title="Tests"
-      description={`Les tests qui accompagnent la PR : cas ajoutés ou retirés, code modifié sans test, tests désactivés ou focalisés. « Vérifie » signifie importé par le test ou apparié par convention de nommage : ce n’est pas une mesure de couverture.`}
+      description={tr(
+        `Les tests qui accompagnent la PR : cas ajoutés ou retirés, code modifié sans test, tests désactivés ou focalisés. « Vérifie » signifie importé par le test ou apparié par convention de nommage : ce n’est pas une mesure de couverture.`,
+        'The tests that come with the PR: added or removed cases, code changed without tests, disabled or focused tests. “Checks” means imported by the test or matched by naming convention: it is not a coverage measure.',
+      )}
     />
   );
 
@@ -163,8 +176,8 @@ export function TestsTab({ report }: TabProps) {
       <div class="page tst">
         {head}
         <Card>
-          <Empty icon="tests" title="Aucun test ni code source testable concerné">
-            La PR ne modifie ni fichier de test ni code source applicatif (documentation, configuration, styles…).
+          <Empty icon="tests" title={tr('Aucun test ni code source testable concerné', 'No test or testable source code involved')}>
+            {tr('La PR ne modifie ni fichier de test ni code source applicatif (documentation, configuration, styles…).', 'The PR changes neither test files nor application source code (documentation, configuration, styles…).')}
           </Empty>
         </Card>
       </div>
@@ -179,34 +192,34 @@ export function TestsTab({ report }: TabProps) {
         <RatioGauge ratio={t.ratio} tests={testAdditions} source={sourceAdditions} />
         <div class="tst-stats">
           <div class="card stat">
-            <span class="k">Fichiers de test modifiés</span>
+            <span class="k">{tr('Fichiers de test modifiés', 'Test files changed')}</span>
             <span class="v num">{fmt(t.changedTests.length)}</span>
             <span class="h">
-              <span class="tst-plus">+{fmt(casesAdded)}</span> / <span class="tst-minus">−{fmt(casesRemoved)}</span> cas
+              <span class="tst-plus">+{fmt(casesAdded)}</span> / <span class="tst-minus">−{fmt(casesRemoved)}</span> {tr('cas', 'cases')}
             </span>
           </div>
           <div class="card stat">
-            <span class="k">Code modifié sans test</span>
+            <span class="k">{tr('Code modifié sans test', 'Code changed without tests')}</span>
             <span class={`v num ${t.untested.length ? 'tst-warn' : ''}`}>{fmt(t.untested.length)}</span>
-            <span class="h">{t.untested.length ? `+${fmt(untestedLines)} lignes non accompagnées` : 'tout est accompagné'}</span>
+            <span class="h">{t.untested.length ? tr(`+${fmt(untestedLines)} lignes non accompagnées`, `+${fmt(untestedLines)} uncovered lines`) : tr('tout est accompagné', 'everything is covered')}</span>
           </div>
           <div class="card stat">
-            <span class="k">Tests désactivés ajoutés</span>
+            <span class="k">{tr('Tests désactivés ajoutés', 'Disabled tests added')}</span>
             <span class={`v num ${t.disabled.some((d) => d.kind === 'only') ? 'tst-crit' : t.disabled.length ? 'tst-warn' : ''}`}>{fmt(t.disabled.length)}</span>
-            <span class="h">{t.disabled.some((d) => d.kind === 'only') ? 'dont un .only : à retirer' : 'skip, only, todo…'}</span>
+            <span class="h">{t.disabled.some((d) => d.kind === 'only') ? tr('dont un .only : à retirer', 'including a .only: remove it') : 'skip, only, todo…'}</span>
           </div>
         </div>
       </div>
 
       {t.findings.length > 0 && (
-        <Card title="Points d’attention" icon="warning" flush actions={<Count n={t.findings.length} />}>
+        <Card title={tr('Points d’attention', 'Points of attention')} icon="warning" flush actions={<Count n={t.findings.length} />}>
           <Findings findings={t.findings} />
         </Card>
       )}
 
       <section class="tst-section" aria-labelledby="tst-changed">
         <h2 id="tst-changed" class="tst-h2">
-          Tests modifiés <Count n={t.changedTests.length} />
+          {tr('Tests modifiés', 'Changed tests')} <Count n={t.changedTests.length} />
         </h2>
         {t.changedTests.length ? (
           <ul class="tst-cards">
@@ -216,22 +229,27 @@ export function TestsTab({ report }: TabProps) {
           </ul>
         ) : (
           <Card>
-            <Empty icon="warning" title="Aucun fichier de test modifié">
-              Le code modifié par la PR n’est accompagné d’aucun test nouveau ou mis à jour.
+            <Empty icon="warning" title={tr('Aucun fichier de test modifié', 'No test file changed')}>
+              {tr('Le code modifié par la PR n’est accompagné d’aucun test nouveau ou mis à jour.', 'The code changed by the PR comes with no new or updated test.')}
             </Empty>
           </Card>
         )}
       </section>
 
-      <Card title="Code modifié sans test" icon="files" flush actions={<span class="muted small">aucun test modifié ne l’importe ni ne porte son nom</span>}>
+      <Card
+        title={tr('Code modifié sans test', 'Code changed without tests')}
+        icon="files"
+        flush
+        actions={<span class="muted small">{tr('aucun test modifié ne l’importe ni ne porte son nom', 'no changed test imports it or bears its name')}</span>}
+      >
         {t.untested.length ? (
           <div class="scroll">
             <table class="table tst-untested">
               <thead>
                 <tr>
-                  <th>Fichier source</th>
-                  <th class="tst-num">Lignes ajoutées</th>
-                  <th>Test existant à mettre à jour</th>
+                  <th>{tr('Fichier source', 'Source file')}</th>
+                  <th class="tst-num">{tr('Lignes ajoutées', 'Added lines')}</th>
+                  <th>{tr('Test existant à mettre à jour', 'Existing test to update')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -240,7 +258,7 @@ export function TestsTab({ report }: TabProps) {
                     <td>
                       <span class="row wrap tst-file">
                         <FileLink path={u.file} />
-                        {u.critical && <span class="badge critical">Zone critique</span>}
+                        {u.critical && <span class="badge critical">{tr('Zone critique', 'Critical area')}</span>}
                       </span>
                     </td>
                     <td class="tst-num">
@@ -251,19 +269,19 @@ export function TestsTab({ report }: TabProps) {
                         <span class="num tst-plus">+{fmt(u.additions)}</span>
                       </span>
                     </td>
-                    <td>{u.testFile ? <FileLink path={u.testFile} /> : <span class="muted small">Aucun test existant</span>}</td>
+                    <td>{u.testFile ? <FileLink path={u.testFile} /> : <span class="muted small">{tr('Aucun test existant', 'No existing test')}</span>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          <Empty icon="ok" title="Chaque fichier source modifié est accompagné d’un test" />
+          <Empty icon="ok" title={tr('Chaque fichier source modifié est accompagné d’un test', 'Every changed source file comes with a test')} />
         )}
       </Card>
 
       {t.disabled.length > 0 && (
-        <Card title="Tests désactivés ou focalisés ajoutés" icon="eye" flush actions={<Count n={t.disabled.length} severity={t.disabled.some((d) => d.kind === 'only') ? 'critical' : 'warning'} />}>
+        <Card title={tr('Tests désactivés ou focalisés ajoutés', 'Disabled or focused tests added')} icon="eye" flush actions={<Count n={t.disabled.length} severity={t.disabled.some((d) => d.kind === 'only') ? 'critical' : 'warning'} />}>
           <ul class="tst-disabled">
             {t.disabled.map((d) => {
               const meta = DISABLED_LABEL[d.kind ?? 'skip'];
@@ -284,8 +302,10 @@ export function TestsTab({ report }: TabProps) {
       <p class="tst-note muted small">
         <Icon name="info" size={14} />
         <span>
-          Un fichier est « accompagné » quand un test enrichi par la PR l’importe directement (hors mocks) ou suit la convention de nommage (foo.test.ts ↔ foo.ts, test_foo.py ↔
-          foo.py, foo_test.go ↔ foo.go, FooTest.java ↔ Foo.java). Pour une vraie couverture de lignes, publier un rapport lcov en CI.
+          {tr(
+            'Un fichier est « accompagné » quand un test enrichi par la PR l’importe directement (hors mocks) ou suit la convention de nommage (foo.test.ts ↔ foo.ts, test_foo.py ↔ foo.py, foo_test.go ↔ foo.go, FooTest.java ↔ Foo.java). Pour une vraie couverture de lignes, publier un rapport lcov en CI.',
+            'A file is “covered” when a test enriched by the PR imports it directly (excluding mocks) or follows the naming convention (foo.test.ts ↔ foo.ts, test_foo.py ↔ foo.py, foo_test.go ↔ foo.go, FooTest.java ↔ Foo.java). For real line coverage, publish an lcov report in CI.',
+          )}
         </span>
       </p>
     </div>

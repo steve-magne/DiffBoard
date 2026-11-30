@@ -5,18 +5,19 @@ import { Card, Count, Empty, FileLink, Findings, PageHead, StatusBadge } from '.
 import { fmt, plural } from '../format';
 import type { TabProps } from './types';
 import './Infra.css';
+import { tr } from '../../../src/i18n.js';
 
 const CATEGORIES: { id: InfraCategory; label: string; icon: string; hint: string }[] = [
-  { id: 'ci', label: 'CI / CD', icon: 'zap', hint: 'Pipelines, déclencheurs, permissions et étapes.' },
-  { id: 'docker', label: 'Conteneurs', icon: 'layers', hint: 'Images, ports, utilisateur et commande de démarrage.' },
-  { id: 'kubernetes', label: 'Kubernetes', icon: 'infra', hint: 'Ressources, replicas, images et limites.' },
-  { id: 'helm', label: 'Helm', icon: 'infra', hint: 'Charts et valeurs de déploiement.' },
-  { id: 'terraform', label: 'Terraform', icon: 'architecture', hint: 'Ressources créées, modifiées ou détruites au prochain apply.' },
-  { id: 'iac', label: 'Infrastructure as code', icon: 'architecture', hint: 'Pulumi, CDK, Ansible, Bicep et scripts d’infrastructure.' },
-  { id: 'serverless', label: 'Hébergement', icon: 'external', hint: 'Vercel, Netlify, Fly.io, Serverless…' },
-  { id: 'env', label: 'Fichiers d’environnement', icon: 'key', hint: 'Variables déclarées dans les fichiers .env*.' },
-  { id: 'build', label: 'Build & outillage', icon: 'commit', hint: 'Scripts npm, engines, options de compilation.' },
-  { id: 'config', label: 'Configuration', icon: 'files', hint: 'Autres fichiers de configuration (YAML, JSON, TOML…).' },
+  { id: 'ci', label: 'CI / CD', icon: 'zap', hint: tr('Pipelines, déclencheurs, permissions et étapes.', 'Pipelines, triggers, permissions and steps.') },
+  { id: 'docker', label: tr('Conteneurs', 'Containers'), icon: 'layers', hint: tr('Images, ports, utilisateur et commande de démarrage.', 'Images, ports, user and start command.') },
+  { id: 'kubernetes', label: 'Kubernetes', icon: 'infra', hint: tr('Ressources, replicas, images et limites.', 'Resources, replicas, images and limits.') },
+  { id: 'helm', label: 'Helm', icon: 'infra', hint: tr('Charts et valeurs de déploiement.', 'Charts and deployment values.') },
+  { id: 'terraform', label: 'Terraform', icon: 'architecture', hint: tr('Ressources créées, modifiées ou détruites au prochain apply.', 'Resources created, changed or destroyed on the next apply.') },
+  { id: 'iac', label: 'Infrastructure as code', icon: 'architecture', hint: tr('Pulumi, CDK, Ansible, Bicep et scripts d’infrastructure.', 'Pulumi, CDK, Ansible, Bicep and infrastructure scripts.') },
+  { id: 'serverless', label: tr('Hébergement', 'Hosting'), icon: 'external', hint: 'Vercel, Netlify, Fly.io, Serverless…' },
+  { id: 'env', label: tr('Fichiers d’environnement', 'Environment files'), icon: 'key', hint: tr('Variables déclarées dans les fichiers .env*.', 'Variables declared in .env* files.') },
+  { id: 'build', label: tr('Build & outillage', 'Build & tooling'), icon: 'commit', hint: tr('Scripts npm, engines, options de compilation.', 'npm scripts, engines, compiler options.') },
+  { id: 'config', label: 'Configuration', icon: 'files', hint: tr('Autres fichiers de configuration (YAML, JSON, TOML…).', 'Other configuration files (YAML, JSON, TOML…).') },
 ];
 
 const RANK: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
@@ -31,11 +32,11 @@ interface ParsedFact {
   after?: string;
 }
 
-/** Découpe un fait « Libellé : avant → après » produit par l'analyseur. */
+/** Découpe un fait « Libellé : avant → après » (« Label: before → after » en anglais) produit par l'analyseur. */
 export function parseFact(text: string): ParsedFact {
-  const i = text.indexOf(' : ');
-  const label = i >= 0 ? text.slice(0, i) : text;
-  const value = i >= 0 ? text.slice(i + 3) : undefined;
+  const m = /^(.*?)(?: : |: )([\s\S]*)$/.exec(text);
+  const label = m ? m[1] : text;
+  const value = m ? m[2] : undefined;
   const arrow = value?.indexOf(' → ') ?? -1;
   // « test (jest → vitest run) » : la flèche est entre parenthèses, on garde la valeur entière.
   const split = value !== undefined && arrow > 0 && !value.slice(0, arrow).includes('(');
@@ -43,11 +44,12 @@ export function parseFact(text: string): ParsedFact {
   const after = split ? value!.slice(arrow + 3) : undefined;
   // Pas de \b : sans drapeau u, « é » n'est pas un caractère de mot.
   let kind: FactKind = 'neutral';
-  if (/^… et \d+/.test(text)) kind = 'neutral';
-  else if (after === '(retiré)' || /retiré|supprimé/i.test(label) || /\(retiré\)$/.test(value ?? '')) kind = 'del';
-  else if (/ajouté|défini|utilisé/i.test(label) || /\(ajouté\)$/.test(value ?? '')) kind = 'add';
-  else if (split || /modifié|déplacé|renommé/i.test(label)) kind = 'mod';
-  return { kind, label, value: split ? undefined : value?.replace(/ \((ajouté|retiré)\)$/, ''), before, after: after === '(retiré)' ? undefined : after };
+  const gone = after === '(retiré)' || after === '(removed)';
+  if (/^… (et|and) \d+/.test(text)) kind = 'neutral';
+  else if (gone || /retiré|supprimé|removed|deleted/i.test(label) || /\((retiré|removed)\)$/.test(value ?? '')) kind = 'del';
+  else if (/ajouté|défini|utilisé|added|set|used/i.test(label) || /\((ajouté|added)\)$/.test(value ?? '')) kind = 'add';
+  else if (split || /modifié|déplacé|renommé|changed|moved|renamed/i.test(label)) kind = 'mod';
+  return { kind, label, value: split ? undefined : value?.replace(/ \((ajouté|retiré|added|removed)\)$/, ''), before, after: gone ? undefined : after };
 }
 
 const SIGN: Record<FactKind, string> = { add: '+', del: '−', mod: '~', neutral: '·' };
@@ -64,10 +66,10 @@ function Fact({ text }: { text: string }) {
       {f.before !== undefined && (
         <span class="inf-change">
           <code class="inf-before">{f.before}</code>
-          <span class="inf-arrow" aria-label="devient">
+          <span class="inf-arrow" aria-label={tr('devient', 'becomes')}>
             →
           </span>
-          {f.after !== undefined ? <code class="inf-after">{f.after}</code> : <span class="muted small">retiré</span>}
+          {f.after !== undefined ? <code class="inf-after">{f.after}</code> : <span class="muted small">{tr('retiré', 'removed')}</span>}
         </span>
       )}
     </li>
@@ -87,7 +89,7 @@ function ItemRow({ item, findings }: { item: InfraItem; findings: Finding[] }) {
         {findings.length > 0 && (
           <span class="row inf-item-flags" title={findings.map((f) => f.title).join('\n')}>
             <Count n={findings.length} severity={worst} />
-            <span class="muted small">{findings.length > 1 ? 'constats' : 'constat'}</span>
+            <span class="muted small">{findings.length > 1 ? tr('constats', 'findings') : tr('constat', 'finding')}</span>
           </span>
         )}
       </div>
@@ -99,7 +101,7 @@ function ItemRow({ item, findings }: { item: InfraItem; findings: Finding[] }) {
         </ul>
       ) : (
         <p class="muted small inf-nofacts">
-          {item.status === 'deleted' ? 'Fichier supprimé.' : 'Aucun fait structuré extrait : voir le diff du fichier.'}
+          {item.status === 'deleted' ? tr('Fichier supprimé.', 'File deleted.') : tr('Aucun fait structuré extrait : voir le diff du fichier.', 'No structured fact extracted: see the file diff.')}
         </p>
       )}
     </li>
@@ -113,10 +115,10 @@ interface EnvRow {
 }
 
 function envState(row: EnvRow): { cls: string; label: string; title: string } {
-  if (row.read.some((v) => v.documented === false)) return { cls: 'warning', label: 'Non documentée', title: 'Lue par le code mais absente des modèles .env.example' };
-  if (row.declared.some((v) => v.status === 'removed')) return { cls: 'removed', label: 'Retirée', title: 'Retirée d’un fichier .env*' };
-  if (row.declared.some((v) => v.status === 'added')) return { cls: 'info', label: 'À configurer', title: 'À définir dans chaque environnement avant le déploiement' };
-  return { cls: 'ok', label: 'Documentée', title: 'Présente dans un modèle .env.example' };
+  if (row.read.some((v) => v.documented === false)) return { cls: 'warning', label: tr('Non documentée', 'Undocumented'), title: tr('Lue par le code mais absente des modèles .env.example', 'Read by the code but missing from the .env.example templates') };
+  if (row.declared.some((v) => v.status === 'removed')) return { cls: 'removed', label: tr('Retirée', 'Removed'), title: tr('Retirée d’un fichier .env*', 'Removed from a .env* file') };
+  if (row.declared.some((v) => v.status === 'added')) return { cls: 'info', label: tr('À configurer', 'To configure'), title: tr('À définir dans chaque environnement avant le déploiement', 'To define in every environment before deploying') };
+  return { cls: 'ok', label: tr('Documentée', 'Documented'), title: tr('Présente dans un modèle .env.example', 'Present in a .env.example template') };
 }
 
 function EnvTable({ vars }: { vars: EnvVarChange[] }) {
@@ -135,9 +137,9 @@ function EnvTable({ vars }: { vars: EnvVarChange[] }) {
         <thead>
           <tr>
             <th>Variable</th>
-            <th>État</th>
-            <th>Fichier .env*</th>
-            <th>Lue par le code</th>
+            <th>{tr('État', 'Status')}</th>
+            <th>{tr('Fichier .env*', '.env* file')}</th>
+            <th>{tr('Lue par le code', 'Read by the code')}</th>
           </tr>
         </thead>
         <tbody>
@@ -157,8 +159,8 @@ function EnvTable({ vars }: { vars: EnvVarChange[] }) {
                   {row.declared.length ? (
                     <div class="inf-cell-list">
                       {row.declared.map((v) => (
-                        <span class={`inf-decl ${v.status}`} key={v.file} title={v.status === 'added' ? 'Ajoutée dans ce fichier' : 'Retirée de ce fichier'}>
-                          <span class="inf-sign" aria-label={v.status === 'added' ? 'ajoutée' : 'retirée'}>
+                        <span class={`inf-decl ${v.status}`} key={v.file} title={v.status === 'added' ? tr('Ajoutée dans ce fichier', 'Added in this file') : tr('Retirée de ce fichier', 'Removed from this file')}>
+                          <span class="inf-sign" aria-label={v.status === 'added' ? tr('ajoutée', 'added') : tr('retirée', 'removed')}>
                             {v.status === 'added' ? '+' : '−'}
                           </span>
                           <FileLink path={v.file} line={v.line} />
@@ -202,7 +204,10 @@ export function InfraTab({ report }: TabProps) {
   const head = (
     <PageHead
       title="Infra & config"
-      description="Ce que la PR change dans la façon dont le produit est construit, testé et déployé : CI/CD, conteneurs, Kubernetes, Terraform, variables d’environnement et configuration. Chaque fichier est résumé en faits vérifiables (avant → après)."
+      description={tr(
+        'Ce que la PR change dans la façon dont le produit est construit, testé et déployé : CI/CD, conteneurs, Kubernetes, Terraform, variables d’environnement et configuration. Chaque fichier est résumé en faits vérifiables (avant → après).',
+        'What the PR changes in how the product is built, tested and deployed: CI/CD, containers, Kubernetes, Terraform, environment variables and configuration. Each file is summarized as verifiable facts (before → after).',
+      )}
     />
   );
 
@@ -211,8 +216,8 @@ export function InfraTab({ report }: TabProps) {
       <div class="page inf">
         {head}
         <Card>
-          <Empty icon="ok" title="Aucun changement d’infrastructure ni de configuration">
-            Cette PR ne touche ni la CI, ni les conteneurs, ni le déploiement, ni les variables d’environnement.
+          <Empty icon="ok" title={tr('Aucun changement d’infrastructure ni de configuration', 'No infrastructure or configuration change')}>
+            {tr('Cette PR ne touche ni la CI, ni les conteneurs, ni le déploiement, ni les variables d’environnement.', 'This PR touches neither CI, containers, deployment nor environment variables.')}
           </Empty>
         </Card>
       </div>
@@ -230,26 +235,26 @@ export function InfraTab({ report }: TabProps) {
 
       <div class="inf-strip card" role="list">
         <div class="inf-strip-item" role="listitem">
-          <span class="k">Fichiers</span>
+          <span class="k">{tr('Fichiers', 'Files')}</span>
           <span class="v num">{fmt(items.length)}</span>
-          <span class="h">{plural(groups.length, 'catégorie')}</span>
+          <span class="h">{plural(groups.length, 'catégorie', 'category', 'catégories', 'categories')}</span>
         </div>
         <div class="inf-strip-item" role="listitem">
-          <span class="k">Variables d’environnement</span>
+          <span class="k">{tr('Variables d’environnement', 'Environment variables')}</span>
           <span class="v num">
             <span class="inf-plus">+{fmt(added)}</span> <span class="inf-minus">−{fmt(removed)}</span>
           </span>
-          <span class="h">{undocumented ? <span class="inf-warn">{plural(undocumented, 'non documentée', 'non documentées')}</span> : 'toutes documentées'}</span>
+          <span class="h">{undocumented ? <span class="inf-warn">{plural(undocumented, 'non documentée', 'undocumented', 'non documentées', 'undocumented')}</span> : tr('toutes documentées', 'all documented')}</span>
         </div>
         <div class="inf-strip-item" role="listitem">
-          <span class="k">Points d’attention</span>
+          <span class="k">{tr('Points d’attention', 'Points of attention')}</span>
           <span class={`v num ${attention ? 'inf-warn' : ''}`}>{fmt(attention)}</span>
-          <span class="h">{plural(findings.length - attention, 'info')}</span>
+          <span class="h">{plural(findings.length - attention, 'info', 'info', 'infos', 'info')}</span>
         </div>
       </div>
 
       {findings.length > 0 && (
-        <Card title="Points d’attention" icon="warning" flush actions={<Count n={findings.length} />}>
+        <Card title={tr('Points d’attention', 'Points of attention')} icon="warning" flush actions={<Count n={findings.length} />}>
           <Findings findings={findings} />
         </Card>
       )}
@@ -279,8 +284,13 @@ export function InfraTab({ report }: TabProps) {
         </div>
       )}
 
-      <Card title="Variables d’environnement" icon="key" flush actions={<span class="muted small">déclarées dans un .env* ou nouvellement lues par le code</span>}>
-        {envVars.length ? <EnvTable vars={envVars} /> : <Empty icon="ok" title="Aucune variable d’environnement ajoutée ou retirée" />}
+      <Card
+        title={tr('Variables d’environnement', 'Environment variables')}
+        icon="key"
+        flush
+        actions={<span class="muted small">{tr('déclarées dans un .env* ou nouvellement lues par le code', 'declared in a .env* or newly read by the code')}</span>}
+      >
+        {envVars.length ? <EnvTable vars={envVars} /> : <Empty icon="ok" title={tr('Aucune variable d’environnement ajoutée ou retirée', 'No environment variable added or removed')} />}
       </Card>
     </div>
   );

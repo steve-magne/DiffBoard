@@ -11,6 +11,7 @@ import { addedLines } from '../diff.js';
 import type { FileChange, Finding, SecurityCategory, SecurityResult, SecuritySignal, Severity } from '../types/index.js';
 import { parseDockerfile } from './infra.js';
 import { cmp, finding, insideLiteral, uniqueFindings } from './util.js';
+import { tr } from '../i18n.js';
 
 const MAX_SNIPPET = 120;
 
@@ -119,7 +120,98 @@ interface Rule {
 const LITERAL_LANGS = new Set(['typescript', 'javascript', 'vue', 'svelte', 'astro', 'python', 'ruby', 'php', 'go', 'java', 'kotlin', 'scala', 'csharp', 'rust']);
 
 const JS = ['typescript', 'javascript', 'vue', 'svelte', 'astro'];
-const REVOKE = 'Révoquer ce secret immédiatement (il reste dans l’historique git), puis le lire depuis une variable d’environnement ou un coffre de secrets.';
+const REVOKE_FR = 'Révoquer ce secret immédiatement (il reste dans l’historique git), puis le lire depuis une variable d’environnement ou un coffre de secrets.';
+const REVOKE = REVOKE_FR;
+
+/**
+ * Titres et conseils des règles en anglais, indexés par le texte français : les tables de règles sont des
+ * constantes du module, la langue n'est connue qu'à l'exécution. ponytail: un oubli retombe sur le français.
+ */
+const EN: Record<string, string> = {
+  "Clé d'accès AWS codée en dur": 'Hard-coded AWS access key',
+  'Clé privée ajoutée au dépôt': 'Private key added to the repository',
+  'Clé secrète Stripe de production codée en dur': 'Hard-coded Stripe live secret key',
+  'Jeton GitHub codé en dur': 'Hard-coded GitHub token',
+  'Jeton Slack codé en dur': 'Hard-coded Slack token',
+  'Webhook Slack codé en dur': 'Hard-coded Slack webhook',
+  "Clé d'API Google codée en dur": 'Hard-coded Google API key',
+  'Jeton npm codé en dur': 'Hard-coded npm token',
+  "Clé d'API OpenAI / Anthropic codée en dur": 'Hard-coded OpenAI / Anthropic API key',
+  [REVOKE_FR]: 'Revoke this secret immediately (it remains in the git history), then read it from an environment variable or a secret store.',
+  'Identifiants inclus dans une URL': 'Credentials embedded in a URL',
+  'Sortir l’utilisateur et le mot de passe de l’URL (variable d’environnement), et les révoquer s’ils sont réels.': 'Move the user and password out of the URL (environment variable), and revoke them if they are real.',
+  'eval() exécute du code arbitraire': 'eval() executes arbitrary code',
+  'Remplacer par un traitement explicite (JSON.parse, table de correspondance…) ; ne jamais évaluer une donnée externe.': 'Replace with explicit handling (JSON.parse, lookup table…); never evaluate external data.',
+  'new Function() construit du code à l’exécution': 'new Function() builds code at runtime',
+  'Équivalent d’eval : à éviter, surtout avec des données externes.': 'Equivalent to eval: avoid it, especially with external data.',
+  'Commande système construite dynamiquement': 'System command built dynamically',
+  'Risque d’injection de commande : passer les arguments en tableau (execFile/spawn sans shell) et valider les entrées.': 'Command injection risk: pass arguments as an array (execFile/spawn without a shell) and validate inputs.',
+  'Risque d’injection de commande : passer les arguments séparément (system("cmd", arg)).': 'Command injection risk: pass arguments separately (system("cmd", arg)).',
+  'Commande passée à un shell': 'Command passed to a shell',
+  'exec.Command("sh", "-c", …) interprète la chaîne : passer le binaire et ses arguments séparément.': 'exec.Command("sh", "-c", …) interprets the string: pass the binary and its arguments separately.',
+  'Commande shell (shell=True / os.system)': 'Shell command (shell=True / os.system)',
+  'La chaîne est interprétée par le shell : risque d’injection. Passer une liste d’arguments sans shell=True.': 'The string is interpreted by the shell: injection risk. Pass a list of arguments without shell=True.',
+  'HTML injecté sans échappement (dangerouslySetInnerHTML)': 'HTML injected without escaping (dangerouslySetInnerHTML)',
+  'Risque de XSS si le contenu peut venir d’un utilisateur : l’assainir (DOMPurify) ou afficher du texte.': 'XSS risk if the content can come from a user: sanitize it (DOMPurify) or render text.',
+  'Affectation de innerHTML': 'innerHTML assignment',
+  'Risque de XSS : préférer textContent, ou assainir le HTML avant insertion.': 'XSS risk: prefer textContent, or sanitize the HTML before inserting it.',
+  'Injection directe dans le document : risque de XSS et de blocage du rendu.': 'Direct injection into the document: XSS risk and render blocking.',
+  'HTML rendu sans échappement': 'HTML rendered without escaping',
+  'v-html, {@html}, |safe, mark_safe… désactivent l’échappement : vérifier que le contenu est sûr ou assaini.': 'v-html, {@html}, |safe, mark_safe… disable escaping: check that the content is safe or sanitized.',
+  'Désérialisation non sûre (pickle)': 'Unsafe deserialization (pickle)',
+  'pickle.loads exécute du code arbitraire si les données ne sont pas de confiance : préférer JSON.': 'pickle.loads executes arbitrary code if the data is untrusted: prefer JSON.',
+  'yaml.load sans SafeLoader': 'yaml.load without SafeLoader',
+  'yaml.load peut instancier des objets Python arbitraires : utiliser yaml.safe_load.': 'yaml.load can instantiate arbitrary Python objects: use yaml.safe_load.',
+  'Requête SQL construite par concaténation': 'SQL query built by concatenation',
+  'Risque d’injection SQL : utiliser des requêtes paramétrées (placeholders) ou le query builder de l’ORM.': 'SQL injection risk: use parameterized queries (placeholders) or the ORM’s query builder.',
+  'Vérification TLS désactivée': 'TLS verification disabled',
+  'Toute connexion accepte n’importe quel certificat (attaque de l’homme du milieu) : ne jamais livrer ce réglage, configurer plutôt l’autorité de certification.': 'Every connection accepts any certificate (man-in-the-middle attack): never ship this setting, configure the certificate authority instead.',
+  'CORS ouvert à toutes les origines': 'CORS open to all origins',
+  'Restreindre aux origines connues, en particulier si des cookies ou des jetons accompagnent les requêtes.': 'Restrict to known origins, especially if cookies or tokens come with the requests.',
+  'Hachage faible pour un mot de passe (MD5 / SHA-1)': 'Weak password hashing (MD5 / SHA-1)',
+  'MD5 et SHA-1 se cassent en quelques secondes : utiliser bcrypt, scrypt ou Argon2.': 'MD5 and SHA-1 break in seconds: use bcrypt, scrypt or Argon2.',
+  'Math.random() utilisé pour une valeur secrète': 'Math.random() used for a secret value',
+  'Math.random n’est pas cryptographiquement sûr : utiliser crypto.randomUUID() ou crypto.getRandomValues().': 'Math.random is not cryptographically secure: use crypto.randomUUID() or crypto.getRandomValues().',
+  'Permissions 777': '777 permissions',
+  'Tout le monde peut lire, écrire et exécuter : accorder le minimum nécessaire (755, 644…).': 'Everyone can read, write and execute: grant the minimum needed (755, 644…).',
+  'Script distant exécuté sans vérification (curl | sh)': 'Remote script executed without verification (curl | sh)',
+  'Télécharger, vérifier la somme de contrôle puis exécuter ; ou utiliser un paquet / une action versionnée.': 'Download, verify the checksum, then execute; or use a versioned package / action.',
+  'Permissions CI maximales (write-all)': 'Maximum CI permissions (write-all)',
+  'Le jeton GITHUB_TOKEN peut tout modifier : déclarer uniquement les permissions nécessaires (ex. contents: read).': 'The GITHUB_TOKEN can change everything: declare only the needed permissions (e.g. contents: read).',
+  'Secret affiché dans les logs CI': 'Secret printed in CI logs',
+  'Ne pas afficher de secret : GitHub masque les valeurs connues, pas leurs transformations (base64, sous-chaînes…).': 'Do not print secrets: GitHub masks known values, not their transformations (base64, substrings…).',
+  'Injection possible dans un script CI': 'Possible injection in a CI script',
+  'Une donnée contrôlée par l’auteur de la PR (titre, branche, corps…) est interpolée dans un script : la passer par une variable d’environnement (env:).': 'Data controlled by the PR author (title, branch, body…) is interpolated into a script: pass it through an environment variable (env:).',
+  'Conteneur exécuté en root': 'Container running as root',
+  'Créer un utilisateur dédié (USER node, USER 1000…) pour limiter l’impact d’une compromission.': 'Create a dedicated user (USER node, USER 1000…) to limit the impact of a compromise.',
+  'Conteneur privilégié': 'Privileged container',
+  'Accès complet à l’hôte : retirer --privileged / privileged: true, ou n’ajouter que les capacités nécessaires (cap_add).': 'Full host access: remove --privileged / privileged: true, or only add the needed capabilities (cap_add).',
+  'Conteneur partageant le réseau ou les processus de l’hôte': 'Container sharing the host network or processes',
+  'hostNetwork / hostPID / network_mode: host contournent l’isolation : à réserver aux agents système.': 'hostNetwork / hostPID / network_mode: host bypass isolation: reserve them for system agents.',
+  'Escalade de privilèges autorisée': 'Privilege escalation allowed',
+  'Passer allowPrivilegeEscalation à false sauf besoin explicite.': 'Set allowPrivilegeEscalation to false unless explicitly needed.',
+  'Socket Docker monté dans un conteneur': 'Docker socket mounted in a container',
+  'Accéder à /var/run/docker.sock revient à être root sur l’hôte.': 'Accessing /var/run/docker.sock amounts to being root on the host.',
+  'Un fichier .env contient d’ordinaire de vrais secrets : le retirer du dépôt (git rm --cached), l’ajouter au .gitignore, versionner un .env.example et révoquer les valeurs exposées.': 'A .env file usually contains real secrets: remove it from the repository (git rm --cached), add it to .gitignore, commit a .env.example and revoke the exposed values.',
+  'pull_request_target avec checkout du code de la PR': 'pull_request_target with checkout of the PR code',
+  'Combinaison « pwn request » : le code non fiable de la PR s’exécute avec les secrets et un jeton en écriture. Séparer en deux workflows (pull_request puis workflow_run) ou ne pas exécuter le code de la PR.': '“Pwn request” combination: the untrusted PR code runs with the secrets and a write token. Split into two workflows (pull_request then workflow_run) or do not run the PR code.',
+  'Déclencheur pull_request_target': 'pull_request_target trigger',
+  'Le workflow s’exécute avec les secrets et un jeton en écriture, même pour les PR venant de forks : ne jamais y exécuter le code de la PR, préférer pull_request si possible.': 'The workflow runs with the secrets and a write token, even for PRs from forks: never run the PR code there, prefer pull_request if possible.',
+  'Une vérification d’authentification ou de permission disparaît sans équivalent ajouté dans ce fichier : s’assurer que la route ou l’action reste protégée (déplacée dans un middleware ?).': 'An authentication or permission check disappears without an equivalent added in this file: make sure the route or action stays protected (moved to a middleware?).',
+  Authentification: 'Authentication',
+  'Session / jetons': 'Session / tokens',
+  Cryptographie: 'Cryptography',
+  'Mots de passe / identifiants': 'Passwords / credentials',
+  Paiement: 'Payments',
+  'Protections web (CORS, en-têtes…)': 'Web protections (CORS, headers…)',
+  'Middleware (contrôle d’accès des requêtes)': 'Middleware (request access control)',
+  'Propriétaires du code (CODEOWNERS)': 'Code owners (CODEOWNERS)',
+  'Pipeline CI/CD (secrets et permissions)': 'CI/CD pipeline (secrets and permissions)',
+  'Fichier d’environnement': 'Environment file',
+  'Déclaré sensible (configuration DiffBoard)': 'Declared sensitive (DiffBoard configuration)',
+};
+const en = (fr: string) => tr(fr, EN[fr] ?? fr);
+
 
 /** Filtres qui recopient leur entrée : `echo "${{ secrets.X }}" | base64` affiche encore le secret, transformé. */
 const ECHOING_FILTER = /^(?:tee|base64|cat|sed|awk|tr|rev|xxd|od|hexdump|head|tail|cut|fold|grep|sort|uniq|jq|yq)$/;
@@ -271,14 +363,14 @@ function sensitiveFiles(ctx: AnalysisContext): { file: string; reason: string }[
     if ((f.skippable && f.status !== 'deleted') || ['test', 'docs', 'asset', 'i18n', 'lockfile', 'generated', 'style'].includes(f.kind)) continue;
     const reasons = new Set<string>();
     const tokens = pathTokens(f.path);
-    for (const [re, label] of SENSITIVE_TOKENS) if (tokens.some((t) => re.test(t))) reasons.add(label);
-    if (/(^|\/)middleware\.[cm]?[jt]s$/.test(f.path)) reasons.add('Middleware (contrôle d’accès des requêtes)');
-    if (/(^|\/)CODEOWNERS$/.test(f.path)) reasons.add('Propriétaires du code (CODEOWNERS)');
-    if (f.kind === 'ci') reasons.add('Pipeline CI/CD (secrets et permissions)');
-    if (isEnvFile(f.path) && !isEnvTemplate(f.path)) reasons.add('Fichier d’environnement');
-    if (userGlobs(f.path)) reasons.add('Déclaré sensible (configuration DiffBoard)');
+    for (const [re, label] of SENSITIVE_TOKENS) if (tokens.some((t) => re.test(t))) reasons.add(en(label));
+    if (/(^|\/)middleware\.[cm]?[jt]s$/.test(f.path)) reasons.add(en('Middleware (contrôle d’accès des requêtes)'));
+    if (/(^|\/)CODEOWNERS$/.test(f.path)) reasons.add(en('Propriétaires du code (CODEOWNERS)'));
+    if (f.kind === 'ci') reasons.add(en('Pipeline CI/CD (secrets et permissions)'));
+    if (isEnvFile(f.path) && !isEnvTemplate(f.path)) reasons.add(en('Fichier d’environnement'));
+    if (userGlobs(f.path)) reasons.add(en('Déclaré sensible (configuration DiffBoard)'));
     const mod = modules.get(f.module);
-    if (mod?.critical || criticalGlobs(f.path)) reasons.add(`Zone critique${mod ? ` (${mod.name})` : ''}`);
+    if (mod?.critical || criticalGlobs(f.path)) reasons.add(`${tr('Zone critique', 'Critical area')}${mod ? ` (${mod.name})` : ''}`);
     if (reasons.size) out.push({ file: f.path, reason: [...reasons].join(' · ') });
   }
   return out.sort((a, b) => cmp(a.file, b.file));
@@ -311,9 +403,9 @@ export async function analyzeSecurity(ctx: AnalysisContext): Promise<SecurityRes
   const signals: SecuritySignal[] = [];
   const emit = (f: FileChange, key: string, rule: Hit['rule'], extra: { line?: number; text?: string; count?: number; detail?: string }) => {
     const snip = extra.text === undefined ? undefined : snippet(extra.text);
-    const fd = finding('security', rule.severity, `${rule.id}:${key}`, rule.title, { detail: extra.detail ?? snip, file: f.path, line: extra.line });
+    const fd = finding('security', rule.severity, `${rule.id}:${key}`, en(rule.title), { detail: extra.detail ?? snip, file: f.path, line: extra.line });
     findings.push(fd);
-    signals.push({ findingId: fd.id, category: rule.category, advice: rule.advice, snippet: snip, occurrences: extra.count ?? 1 });
+    signals.push({ findingId: fd.id, category: rule.category, advice: en(rule.advice), snippet: snip, occurrences: extra.count ?? 1 });
   };
 
   for (const f of ctx.files) {
@@ -333,9 +425,9 @@ export async function analyzeSecurity(ctx: AnalysisContext): Promise<SecurityRes
           id: 'env-file',
           category: 'secrets',
           severity: f.status === 'added' ? (risky ? 'critical' : 'warning') : risky ? 'warning' : 'info',
-          title: f.status === 'added' ? `Fichier ${name} ajouté au dépôt` : `Fichier ${name} versionné modifié`,
+          title: f.status === 'added' ? tr(`Fichier ${name} ajouté au dépôt`, `File ${name} added to the repository`) : tr(`Fichier ${name} versionné modifié`, `Committed file ${name} changed`),
           advice: 'Un fichier .env contient d’ordinaire de vrais secrets : le retirer du dépôt (git rm --cached), l’ajouter au .gitignore, versionner un .env.example et révoquer les valeurs exposées.',
-        }, { detail: `${f.additions} ligne(s) ajoutée(s) ; valeurs non reproduites ici.` });
+        }, { detail: tr(`${f.additions} ligne(s) ajoutée(s) ; valeurs non reproduites ici.`, `${f.additions} line(s) added; values not reproduced here.`) });
       }
 
       const hits = new Map<string, Hit>();
@@ -363,7 +455,7 @@ export async function analyzeSecurity(ctx: AnalysisContext): Promise<SecurityRes
         if (!comment && !tokenHit && genericScope) {
           const m = GENERIC_SECRET.exec(text);
           if (m && !SECRET_NAME_EXCLUDE.test(m[1]) && !isPlaceholder(m[3])) {
-            record({ id: 'hardcoded-secret', category: 'secrets', severity: 'critical', title: `Secret codé en dur (${m[1]})`, advice: REVOKE }, line, text);
+            record({ id: 'hardcoded-secret', category: 'secrets', severity: 'critical', title: tr(`Secret codé en dur (${m[1]})`, `Hard-coded secret (${m[1]})`), advice: REVOKE }, line, text);
           }
         }
         if (!comment && f.kind === 'ci' && /^\.github\/workflows\//.test(f.path) && /\bpull_request_target\b/.test(text)) prtLines.push({ line, text });
@@ -391,7 +483,7 @@ export async function analyzeSecurity(ctx: AnalysisContext): Promise<SecurityRes
       // `USER root` le temps d'un `apt-get` puis `USER node` : seule compte l'identité de la dernière étape.
       if (hits.has('container-root') && !runsAsRoot(parseDockerfile(ctx.readHead(f.path))?.user)) hits.delete('container-root');
 
-      for (const h of hits.values()) emit(f, f.path, h.rule, { line: h.line, text: h.text, count: h.count, detail: `${snippet(h.text)}${h.count > 1 ? `\n(${h.count} occurrences dans ce fichier)` : ''}` });
+      for (const h of hits.values()) emit(f, f.path, h.rule, { line: h.line, text: h.text, count: h.count, detail: `${snippet(h.text)}${h.count > 1 ? tr(`\n(${h.count} occurrences dans ce fichier)`, `\n(${h.count} occurrences in this file)`) : ''}` });
 
       // Contrôles d'accès retirés sans équivalent ajouté dans le même fichier (un fichier supprimé
       // emporte la route qu'il protégeait : rien à signaler).
@@ -407,7 +499,7 @@ export async function analyzeSecurity(ctx: AnalysisContext): Promise<SecurityRes
             id: 'access-check-removed',
             category: 'access',
             severity: 'warning',
-            title: `Contrôle d'accès potentiellement retiré : ${token}`,
+            title: tr(`Contrôle d'accès potentiellement retiré : ${token}`, `Access check possibly removed: ${token}`),
             advice: 'Une vérification d’authentification ou de permission disparaît sans équivalent ajouté dans ce fichier : s’assurer que la route ou l’action reste protégée (déplacée dans un middleware ?).',
           }, { line, text, detail: `− ${snippet(text)}` });
         }

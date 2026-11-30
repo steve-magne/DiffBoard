@@ -6,9 +6,10 @@ import { fmt, plural } from '../format';
 import { usePersistentState } from '../router';
 import type { TabProps } from './types';
 import './Api.css';
+import { tr } from '../../../src/i18n.js';
 
 const FORMAT_LABEL: Record<ApiSpec['format'], string> = { openapi: 'OpenAPI', graphql: 'GraphQL', protobuf: 'Protobuf', jsonschema: 'JSON Schema' };
-const CHANGE_LABEL: Record<ApiSpecChange['kind'], string> = { added: 'Ajouté', removed: 'Retiré', modified: 'Modifié' };
+const CHANGE_LABEL: Record<ApiSpecChange['kind'], string> = { added: tr('Ajouté', 'Added'), removed: tr('Retiré', 'Removed'), modified: tr('Modifié', 'Changed') };
 const ENDPOINT_RANK: Record<ApiEndpoint['status'], number> = { removed: 0, modified: 1, added: 2 };
 const MAX_ROWS = 40;
 
@@ -17,7 +18,7 @@ function Method({ method }: { method: string }) {
   const m = method.toUpperCase();
   const cls = m === 'GET' ? 'get' : m === 'POST' ? 'post' : m === 'PUT' || m === 'PATCH' ? 'put' : m === 'DELETE' ? 'delete' : 'other';
   return (
-    <span class={`api-method ${cls}`} title={m === '*' ? 'Toutes méthodes' : undefined}>
+    <span class={`api-method ${cls}`} title={m === '*' ? tr('Toutes méthodes', 'All methods') : undefined}>
       {m === '*' ? 'ALL' : m}
     </span>
   );
@@ -29,7 +30,7 @@ function breakable(path: string) {
 }
 
 function Breaking() {
-  return <span class="badge critical api-breaking">Cassant</span>;
+  return <span class="badge critical api-breaking">{tr('Cassant', 'Breaking')}</span>;
 }
 
 // ───────────────────────────── Contrats ─────────────────────────────
@@ -59,12 +60,12 @@ function SpecCard({ spec, breakingOnly }: { spec: ApiSpec; breakingOnly: boolean
       actions={
         <span class="row api-spec-meta">
           {(base || head) && (
-            <span class="muted small mono" title="Version déclarée par le contrat (info.version)">
+            <span class="muted small mono" title={tr('Version déclarée par le contrat (info.version)', 'Version declared by the contract (info.version)')}>
               {base && head && base !== head ? `v${base} → v${head}` : `v${head ?? base}`}
             </span>
           )}
-          {breaking > 0 && <span class="badge solid critical">{plural(breaking, 'rupture', 'ruptures')}</span>}
-          {!spec.error && <span class="muted small">{plural(spec.changes.length, 'changement')}</span>}
+          {breaking > 0 && <span class="badge solid critical">{plural(breaking, 'rupture', 'breaking change')}</span>}
+          {!spec.error && <span class="muted small">{plural(spec.changes.length, 'changement', 'change')}</span>}
         </span>
       }
     >
@@ -73,17 +74,19 @@ function SpecCard({ spec, breakingOnly }: { spec: ApiSpec; breakingOnly: boolean
           <Callout kind="warning">{spec.error}</Callout>
         </div>
       ) : !spec.changes.length ? (
-        <p class="muted small api-pad">Aucun changement structurel : descriptions, exemples ou mise en forme uniquement.</p>
+        <p class="muted small api-pad">
+          {tr('Aucun changement structurel : descriptions, exemples ou mise en forme uniquement.', 'No structural change: descriptions, examples or formatting only.')}
+        </p>
       ) : (
         <div class="scroll">
           <table class="table api-changes">
             <thead>
               <tr>
                 <th>Type</th>
-                <th>Cible</th>
-                <th>Détail</th>
+                <th>{tr('Cible', 'Target')}</th>
+                <th>{tr('Détail', 'Detail')}</th>
                 <th>
-                  <span class="api-sr-only">Compatibilité</span>
+                  <span class="api-sr-only">{tr('Compatibilité', 'Compatibility')}</span>
                 </th>
               </tr>
             </thead>
@@ -105,7 +108,7 @@ function SpecCard({ spec, breakingOnly }: { spec: ApiSpec; breakingOnly: boolean
           {rows.length > MAX_ROWS && (
             <div class="api-more">
               <button type="button" class="btn" onClick={() => setAll(!all)} aria-expanded={all}>
-                {all ? 'Réduire' : `Afficher les ${fmt(rows.length - MAX_ROWS)} autres changements`}
+                {all ? tr('Réduire', 'Collapse') : tr(`Afficher les ${fmt(rows.length - MAX_ROWS)} autres changements`, `Show the ${fmt(rows.length - MAX_ROWS)} other changes`)}
               </button>
             </div>
           )}
@@ -120,16 +123,16 @@ function SpecCard({ spec, breakingOnly }: { spec: ApiSpec; breakingOnly: boolean
 function Documented({ e }: { e: ApiEndpoint }) {
   if (e.documented === undefined) return <span class="muted">—</span>;
   if (e.status === 'removed') {
-    return e.documented ? <span class="muted small">Décrit à la base</span> : <span class="muted small">Non décrit</span>;
+    return e.documented ? <span class="muted small">{tr('Décrit à la base', 'Described at base')}</span> : <span class="muted small">{tr('Non décrit', 'Not described')}</span>;
   }
   return e.documented ? (
     <span class="api-doc ok">
       <Icon name="check" size={14} />
-      Décrit
+      {tr('Décrit', 'Described')}
     </span>
   ) : (
-    <span class="badge warning" title="Absent des contrats OpenAPI du dépôt">
-      Absent du contrat
+    <span class="badge warning" title={tr('Absent des contrats OpenAPI du dépôt', 'Missing from the repository’s OpenAPI contracts')}>
+      {tr('Absent du contrat', 'Not in contract')}
     </span>
   );
 }
@@ -144,12 +147,12 @@ function EndpointsTable({ endpoints }: { endpoints: ApiEndpoint[] }) {
       <table class="table api-endpoints">
         <thead>
           <tr>
-            <th>Méthode</th>
-            <th>Chemin</th>
-            <th>Statut</th>
-            <th>Contrat</th>
+            <th>{tr('Méthode', 'Method')}</th>
+            <th>{tr('Chemin', 'Path')}</th>
+            <th>{tr('Statut', 'Status')}</th>
+            <th>{tr('Contrat', 'Contract')}</th>
             <th>Framework</th>
-            <th>Déclaration</th>
+            <th>{tr('Déclaration', 'Declaration')}</th>
           </tr>
         </thead>
         <tbody>
@@ -162,7 +165,7 @@ function EndpointsTable({ endpoints }: { endpoints: ApiEndpoint[] }) {
                 <code class={`api-path ${e.status === 'removed' ? 'gone' : ''}`}>{breakable(e.path)}</code>
               </td>
               <td class="nowrap">
-                {e.movedFrom ? <StatusBadge status="renamed" label="Déplacé" /> : <StatusBadge status={e.status} />}
+                {e.movedFrom ? <StatusBadge status="renamed" label={tr('Déplacé', 'Moved')} /> : <StatusBadge status={e.status} />}
                 {e.movedFrom && (
                   <div class="muted small api-moved">
                     depuis <FileLink path={e.movedFrom} short />
@@ -191,10 +194,10 @@ function Signature({ p }: { p: PublicApiChange }) {
   if (p.change === 'modified' && before && after) {
     return (
       <div class="api-sig">
-        <code class="api-sig-before" title="Avant">
+        <code class="api-sig-before" title={tr('Avant', 'Before')}>
           {before}
         </code>
-        <code class="api-sig-after" title="Après">
+        <code class="api-sig-after" title={tr('Après', 'After')}>
           {after}
         </code>
       </div>
@@ -211,7 +214,7 @@ function Impact({ p }: { p: PublicApiChange }) {
   if (p.usedBy?.length) {
     return (
       <div class="api-impact">
-        {p.change === 'removed' ? <span class="badge critical">Encore utilisé</span> : <span class="badge warning">Appelants à vérifier</span>}
+        {p.change === 'removed' ? <span class="badge critical">{tr('Encore utilisé', 'Still used')}</span> : <span class="badge warning">{tr('Appelants à vérifier', 'Callers to check')}</span>}
         {p.note && <span class="api-note small">{p.note}</span>}
         <ul class="api-users">
           {p.usedBy.slice(0, 5).map((u) => (
@@ -219,7 +222,7 @@ function Impact({ p }: { p: PublicApiChange }) {
               <FileLink path={u} />
             </li>
           ))}
-          {p.usedBy.length > 5 && <li class="muted small">… et {fmt(p.usedBy.length - 5)} autre(s)</li>}
+          {p.usedBy.length > 5 && <li class="muted small">{tr(`… et ${fmt(p.usedBy.length - 5)} autre(s)`, `… and ${fmt(p.usedBy.length - 5)} more`)}</li>}
         </ul>
       </div>
     );
@@ -235,10 +238,10 @@ function PublicApiTable({ items }: { items: PublicApiChange[] }) {
       <table class="table api-public">
         <thead>
           <tr>
-            <th>Symbole</th>
-            <th>Changement</th>
-            <th>Déclaration</th>
-            <th class="num">Dépendants</th>
+            <th>{tr('Symbole', 'Symbol')}</th>
+            <th>{tr('Changement', 'Change')}</th>
+            <th>{tr('Déclaration', 'Declaration')}</th>
+            <th class="num">{tr('Dépendants', 'Dependents')}</th>
             <th>Impact</th>
           </tr>
         </thead>
@@ -259,7 +262,7 @@ function PublicApiTable({ items }: { items: PublicApiChange[] }) {
                 <Signature p={p} />
               </td>
               <td class="num">
-                <span class={p.dependents ? '' : 'muted'} title="Fichiers qui importent ce fichier">
+                <span class={p.dependents ? '' : 'muted'} title={tr('Fichiers qui importent ce fichier', 'Files importing this file')}>
                   {fmt(p.dependents)}
                 </span>
               </td>
@@ -293,12 +296,16 @@ export function ApiTab({ report }: TabProps) {
 
   const head = (
     <PageHead
-      title="API & contrats"
-      description="Ce que la PR change pour ceux qui consomment le code : contrats d’API (OpenAPI, GraphQL, Protobuf), endpoints HTTP déclarés dans le code et symboles exportés importés par d’autres fichiers. Les changements cassants sont signalés en rouge ; les ajouts compatibles peuvent être survolés."
+      title={tr('API & contrats', 'API & contracts')}
+      description={tr(
+        'Ce que la PR change pour ceux qui consomment le code : contrats d’API (OpenAPI, GraphQL, Protobuf), endpoints HTTP déclarés dans le code et symboles exportés importés par d’autres fichiers. Les changements cassants sont signalés en rouge ; les ajouts compatibles peuvent être survolés.',
+        'What the PR changes for those who consume the code: API contracts (OpenAPI, GraphQL, Protobuf), HTTP endpoints declared in the code and exported symbols imported by other files. Breaking changes are flagged in red; compatible additions can be skimmed.',
+      )}
       actions={
-        <button type="button" class="btn" aria-pressed={breakingOnly} onClick={() => setBreakingOnly(!breakingOnly)} title="Masquer tout ce qui reste compatible pour les clients existants">
+        <button type="button" class="btn" aria-pressed={breakingOnly} onClick={() => setBreakingOnly(!breakingOnly)} title={tr('Masquer tout ce qui reste compatible pour les clients existants', 'Hide everything that stays compatible for existing clients')}
+        >
           <Icon name="critical" size={14} />
-          Changements cassants uniquement
+          {tr('Changements cassants uniquement', 'Breaking changes only')}
         </button>
       }
     />
@@ -309,8 +316,8 @@ export function ApiTab({ report }: TabProps) {
       <div class="page api">
         {head}
         <Card>
-          <Empty icon="ok" title="Aucun changement d’API ni de contrat">
-            Cette PR ne modifie ni contrat d’API, ni endpoint HTTP, ni symbole exporté d’un module source.
+          <Empty icon="ok" title={tr('Aucun changement d’API ni de contrat', 'No API or contract change')}>
+            {tr('Cette PR ne modifie ni contrat d’API, ni endpoint HTTP, ni symbole exporté d’un module source.', 'This PR changes no API contract, HTTP endpoint or exported symbol of a source module.')}
           </Empty>
         </Card>
       </div>
@@ -323,34 +330,34 @@ export function ApiTab({ report }: TabProps) {
 
       <div class="api-strip card" role="list">
         <div class="api-strip-item" role="listitem">
-          <span class="k">Changements cassants</span>
+          <span class="k">{tr('Changements cassants', 'Breaking changes')}</span>
           <span class={`v num ${breakingCount ? 'api-crit' : 'api-ok'}`}>{fmt(breakingCount)}</span>
-          <span class="h">dans {plural(specs.length, 'contrat modifié', 'contrats modifiés')}</span>
+          <span class="h">{tr('dans', 'in')} {plural(specs.length, 'contrat modifié', 'changed contract', 'contrats modifiés')}</span>
         </div>
         <div class="api-strip-item" role="listitem">
           <span class="k">Endpoints</span>
           <span class="v num">
             <span class="api-plus">+{fmt(count('added'))}</span> <span class="api-minus">−{fmt(count('removed'))}</span> <span class="api-mod">~{fmt(count('modified'))}</span>
           </span>
-          <span class="h">ajoutés, retirés, modifiés</span>
+          <span class="h">{tr('ajoutés, retirés, modifiés', 'added, removed, changed')}</span>
         </div>
         <div class="api-strip-item" role="listitem">
-          <span class="k">API publique</span>
+          <span class="k">{tr('API publique', 'Public API')}</span>
           <span class="v num">{fmt(publicApi.length)}</span>
           <span class="h">
             {publicBroken.length ? (
-              <span class="api-crit">{plural(publicBroken.length, 'export retiré encore utilisé', 'exports retirés encore utilisés')}</span>
+              <span class="api-crit">{plural(publicBroken.length, 'export retiré encore utilisé', 'removed export still used', 'exports retirés encore utilisés', 'removed exports still used')}</span>
             ) : publicRisky.length ? (
-              <span class="api-warn">{plural(publicRisky.length, 'signature à vérifier', 'signatures à vérifier')}</span>
+              <span class="api-warn">{plural(publicRisky.length, 'signature à vérifier', 'signature to check', 'signatures à vérifier')}</span>
             ) : (
-              `${plural(publicUsed.length, 'symbole importé', 'symboles importés')} ailleurs`
+              tr(`${plural(publicUsed.length, 'symbole importé', '', 'symboles importés')} ailleurs`, `${plural(publicUsed.length, '', 'symbol imported', '', 'symbols imported')} elsewhere`)
             )}
           </span>
         </div>
       </div>
 
       {findings.length > 0 && (
-        <Card title="Points d’attention" icon="warning" flush actions={<Count n={findings.length} severity={findings[0]?.severity} />}>
+        <Card title={tr('Points d’attention', 'Points of attention')} icon="warning" flush actions={<Count n={findings.length} severity={findings[0]?.severity} />}>
           <Findings findings={findings} />
         </Card>
       )}
@@ -358,51 +365,61 @@ export function ApiTab({ report }: TabProps) {
       <section class="api-section" aria-labelledby="api-specs-title">
         <h2 id="api-specs-title" class="api-section-title">
           <Icon name="api" />
-          Contrats
+          {tr('Contrats', 'Contracts')}
           <Count n={shownSpecs.length} />
         </h2>
         {shownSpecs.length ? (
           shownSpecs.map((s) => <SpecCard key={s.file} spec={s} breakingOnly={breakingOnly} />)
         ) : (
           <Card>
-            <Empty icon="ok" title={breakingOnly && specs.length ? 'Aucun changement cassant dans les contrats' : 'Aucun contrat d’API modifié'}>
-              {breakingOnly && specs.length ? 'Les contrats modifiés restent compatibles pour les clients existants.' : 'Ni fichier OpenAPI / Swagger, ni schéma GraphQL, ni fichier Protobuf dans cette PR.'}
+            <Empty icon="ok" title={breakingOnly && specs.length ? tr('Aucun changement cassant dans les contrats', 'No breaking change in the contracts') : tr('Aucun contrat d’API modifié', 'No API contract changed')}>
+              {breakingOnly && specs.length
+                ? tr('Les contrats modifiés restent compatibles pour les clients existants.', 'The changed contracts stay compatible for existing clients.')
+                : tr('Ni fichier OpenAPI / Swagger, ni schéma GraphQL, ni fichier Protobuf dans cette PR.', 'No OpenAPI / Swagger file, GraphQL schema or Protobuf file in this PR.')}
             </Empty>
           </Card>
         )}
       </section>
 
-      <Card title="Endpoints du code" icon="link" flush actions={<span class="muted small">déclarés dans les fichiers modifiés (Express, NestJS, Next.js, FastAPI, Django, Spring, Rails, Go…)</span>}>
+      <Card
+        title={tr('Endpoints du code', 'Code endpoints')}
+        icon="link"
+        flush
+        actions={<span class="muted small">{tr('déclarés dans les fichiers modifiés', 'declared in the changed files')} (Express, NestJS, Next.js, FastAPI, Django, Spring, Rails, Go…)</span>}
+      >
         {shownEndpoints.length ? (
           <EndpointsTable endpoints={shownEndpoints} />
         ) : (
-          <Empty icon="ok" title={breakingOnly && endpoints.length ? 'Aucun endpoint retiré' : 'Aucun endpoint ajouté, retiré ou modifié'} />
+          <Empty icon="ok" title={breakingOnly && endpoints.length ? tr('Aucun endpoint retiré', 'No endpoint removed') : tr('Aucun endpoint ajouté, retiré ou modifié', 'No endpoint added, removed or changed')} />
         )}
       </Card>
 
       <Card
-        title="API publique des modules"
+        title={tr('API publique des modules', 'Public API of modules')}
         icon="layers"
         flush
         actions={
           !breakingOnly && publicUsed.length > 0 && publicUsed.length < publicApi.length ? (
-            <div class="seg" role="group" aria-label="Symboles affichés">
+            <div class="seg" role="group" aria-label={tr('Symboles affichés', 'Displayed symbols')}>
               <button type="button" aria-pressed={scope === 'used'} onClick={() => setScope('used')}>
-                Importés ailleurs ({fmt(publicUsed.length)})
+                {tr('Importés ailleurs', 'Imported elsewhere')} ({fmt(publicUsed.length)})
               </button>
               <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
-                Tous ({fmt(publicApi.length)})
+                {tr('Tous', 'All')} ({fmt(publicApi.length)})
               </button>
             </div>
           ) : (
-            <span class="muted small">symboles exportés ajoutés, retirés ou dont la déclaration change</span>
+            <span class="muted small">{tr('symboles exportés ajoutés, retirés ou dont la déclaration change', 'exported symbols added, removed or whose declaration changes')}</span>
           )
         }
       >
         {shownPublic.length ? (
           <PublicApiTable items={shownPublic} />
         ) : (
-          <Empty icon="ok" title={breakingOnly && publicApi.length ? 'Aucun export retiré ou incompatible encore utilisé' : 'Aucun symbole exporté modifié'} />
+          <Empty
+            icon="ok"
+            title={breakingOnly && publicApi.length ? tr('Aucun export retiré ou incompatible encore utilisé', 'No removed or incompatible export still used') : tr('Aucun symbole exporté modifié', 'No exported symbol changed')}
+          />
         )}
       </Card>
     </div>

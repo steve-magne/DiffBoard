@@ -53,3 +53,11 @@ ciblés utilisant `makeContext(baseFiles, headFiles)` de `test/helpers.ts`, et a
 
 DiffBoard s'applique à ses propres PR : le commentaire de synthèse vous indiquera ce qui mérite l'attention des
 relecteurs.
+
+## Publier une version
+
+Les utilisateurs référencent le tag majeur (`uses: steve-magne/DiffBoard@v1`). Pour publier :
+
+1. Mettez à jour `version` dans `package.json` et la section du `CHANGELOG.md`, puis fusionnez sur `main`.
+2. `git tag v1.2.3 && git push origin v1.2.3` : le workflow `release.yml` vérifie la version, déplace `v1` sur ce
+   commit et crée la release GitHub.

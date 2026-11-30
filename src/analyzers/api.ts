@@ -9,13 +9,11 @@ import { isCompatibleSignature, signatureNote } from './api/signature.js';
 import { escapeRe } from './deps/manifests.js';
 import { redact } from './security.js';
 import { cmp, finding, sortFindings, uniqueFindings } from './util.js';
+import { bullets, count as plural, list, tr } from '../i18n.js';
 
 // Spectre « API & contrats » : diff des contrats (OpenAPI, GraphQL, Protobuf), endpoints déclarés
 // dans le code et API publique des modules (symboles exportés et leurs importeurs).
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
-const list = (items: string[], max = 6) => items.slice(0, max).join(', ') + (items.length > max ? ` et ${items.length - max} autre(s)` : '');
-const bullets = (items: string[], max = 8) => items.slice(0, max).map((s) => `• ${s}`).join('\n') + (items.length > max ? `\n… et ${items.length - max} autre(s)` : '');
 
 const OPENAPI_NAME = /(^|\/)[^/]*(openapi|swagger)[^/]*\.(ya?ml|json)$/i;
 const MAX_SPEC_CANDIDATES = 20;
@@ -53,8 +51,8 @@ function analyzeSpec(ctx: AnalysisContext, f: FileChange): SpecDocs | undefined 
       const head = readOpenApi(f.path, headText);
       // Lisible des deux côtés mais sans `openapi:` / `swagger:` versionné au premier niveau : pas un contrat.
       if (base === undefined && head === undefined) return undefined;
-      if (head === null) spec.error = 'Contrat illisible au head (YAML/JSON invalide) : comparaison impossible.';
-      else if (base === null) spec.error = 'Version de base illisible : comparaison impossible.';
+      if (head === null) spec.error = tr('Contrat illisible au head (YAML/JSON invalide) : comparaison impossible.', 'Contract unreadable at head (invalid YAML/JSON): comparison impossible.');
+      else if (base === null) spec.error = tr('Version de base illisible : comparaison impossible.', 'Base version unreadable: comparison impossible.');
       else {
         const diff = diffOpenApi(base, head);
         spec.changes = diff.changes;
@@ -64,7 +62,7 @@ function analyzeSpec(ctx: AnalysisContext, f: FileChange): SpecDocs | undefined 
     }
   } catch {
     spec.changes = [];
-    spec.error = 'Analyse du contrat impossible.';
+    spec.error = tr('Analyse du contrat impossible.', 'Contract analysis failed.');
   }
   return { spec };
 }
@@ -77,21 +75,21 @@ function majorOf(v: string | undefined): number | undefined {
 
 function specFindings(s: ApiSpec): Finding[] {
   if (s.error && s.status !== 'deleted') {
-    return [finding('api', 'warning', `spec-invalid:${s.file}`, `Contrat ${s.file} illisible`, { detail: `${s.error} Les clients générés et la documentation ne pourront pas être produits.`, file: s.file })];
+    return [finding('api', 'warning', `spec-invalid:${s.file}`, tr(`Contrat ${s.file} illisible`, `Contract ${s.file} unreadable`), { detail: `${s.error} ${tr('Les clients générés et la documentation ne pourront pas être produits.', 'Generated clients and documentation cannot be produced.')}`, file: s.file })];
   }
   const breaking = s.changes.filter((c) => c.breaking);
   if (!breaking.length) return [];
   const title = s.status === 'deleted'
-    ? `Contrat supprimé : ${s.file}`
-    : `${s.file} : ${plural(breaking.length, 'changement cassant', 'changements cassants')} du contrat`;
+    ? tr(`Contrat supprimé : ${s.file}`, `Contract deleted: ${s.file}`)
+    : tr(`${s.file} : ${plural(breaking.length, 'changement cassant', 'breaking change', 'changements cassants')} du contrat`, `${s.file}: ${plural(breaking.length, 'changement cassant', 'breaking contract change', 'changements cassants', 'breaking contract changes')}`);
   const lines = [bullets(breaking.map((c) => `${c.target} — ${c.detail}`))];
   const [vb, vh] = [majorOf(s.version?.base), majorOf(s.version?.head)];
   if (s.status === 'modified' && vb !== undefined && vh !== undefined && vh <= vb) {
-    lines.push(`La version du contrat passe de ${s.version!.base} à ${s.version!.head} : sans montée majeure, rien ne prévient les clients de la rupture.`);
+    lines.push(tr(`La version du contrat passe de ${s.version!.base} à ${s.version!.head} : sans montée majeure, rien ne prévient les clients de la rupture.`, `The contract version goes from ${s.version!.base} to ${s.version!.head}: without a major bump, nothing warns clients of the break.`));
   }
   lines.push(s.status === 'deleted'
-    ? 'Les clients qui s’appuient sur ce contrat (SDK générés, partenaires) perdent leur référence : vérifiez qu’il est remplacé ailleurs.'
-    : 'Les clients existants (front, applications mobiles, partenaires) casseront s’ils ne sont pas mis à jour en même temps. Prévoyez une version, une dépréciation ou un champ optionnel.');
+    ? tr('Les clients qui s’appuient sur ce contrat (SDK générés, partenaires) perdent leur référence : vérifiez qu’il est remplacé ailleurs.', 'Clients relying on this contract (generated SDKs, partners) lose their reference: check that it is replaced elsewhere.')
+    : tr('Les clients existants (front, applications mobiles, partenaires) casseront s’ils ne sont pas mis à jour en même temps. Prévoyez une version, une dépréciation ou un champ optionnel.', 'Existing clients (frontend, mobile apps, partners) will break unless updated at the same time. Plan a version, a deprecation or an optional field.'));
   return [finding('api', 'critical', `breaking:${s.file}`, title, { detail: lines.join('\n'), file: s.file })];
 }
 
@@ -231,13 +229,31 @@ function publicApiFindings(entries: PublicApiChange[]): Finding[] {
   const byFile = new Map<string, PublicApiChange[]>();
   for (const e of entries) if (e.usedBy?.length) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
   for (const [file, items] of [...byFile].sort(([a], [b]) => cmp(a, b))) {
-    const removed = items.filter((e) => e.change === 'removed');
+    // Une méthode s'appelle `x.nom(…)` : le nom seul (`Update`, `save`) se retrouve chez d'autres types, la
+    // recherche lexicale ne permet pas de conclure. ponytail: avertissement au lieu de critique, un typage trancherait.
+    const removed = items.filter((e) => e.change === 'removed' && e.kind !== 'method');
+    const methods = items.filter((e) => e.change === 'removed' && e.kind === 'method');
     const modified = items.filter((e) => e.change === 'modified');
+    if (methods.length) {
+      const users = [...new Set(methods.flatMap((e) => e.usedBy!))].sort();
+      out.push(
+        finding('api', 'warning', `method-removed:${file}`, tr(
+          `${methods.length > 1 ? 'Méthodes retirées' : 'Méthode retirée'} : ${list(methods.map((e) => e.symbol), 3)} (nom encore présent dans ${plural(users.length, 'fichier', 'file')})`,
+          `${methods.length > 1 ? 'Methods removed' : 'Method removed'}: ${list(methods.map((e) => e.symbol), 3)} (name still present in ${plural(users.length, 'fichier', 'file')})`,
+        ), {
+          detail: `${bullets(methods.map((e) => `${e.symbol} — ${tr('nom présent dans', 'name present in')} ${list(e.usedBy!, 4)}`))}\n${tr('Le nom peut désigner la méthode d’un autre type : vérifiez que ces appels ne visent pas la méthode retirée.', 'The name may refer to another type’s method: check that these calls do not target the removed method.')}`,
+          file,
+        }),
+      );
+    }
     if (removed.length) {
       const names = removed.map((e) => e.symbol);
       out.push(
-        finding('api', 'critical', `export-removed:${file}`, `${names.length > 1 ? `Exports retirés encore utilisés` : `Export « ${names[0]} » retiré mais encore utilisé`} : ${file}`, {
-          detail: `${bullets(removed.map((e) => `${e.symbol} — utilisé par ${list(e.usedBy!, 4)}`))}\nCes fichiers ne compileront plus (ou planteront à l’exécution) : mettez-les à jour dans la même PR ou conservez un alias déprécié.`,
+        finding('api', 'critical', `export-removed:${file}`, tr(
+          `${names.length > 1 ? `Exports retirés encore utilisés` : `Export « ${names[0]} » retiré mais encore utilisé`} : ${file}`,
+          `${names.length > 1 ? 'Removed exports still used' : `Export “${names[0]}” removed but still used`}: ${file}`,
+        ), {
+          detail: `${bullets(removed.map((e) => `${e.symbol} — ${tr('utilisé par', 'used by')} ${list(e.usedBy!, 4)}`))}\n${tr('Ces fichiers ne compileront plus (ou planteront à l’exécution) : mettez-les à jour dans la même PR ou conservez un alias déprécié.', 'These files will no longer compile (or will crash at runtime): update them in the same PR or keep a deprecated alias.')}`,
           file,
         }),
       );
@@ -246,9 +262,9 @@ function publicApiFindings(entries: PublicApiChange[]): Finding[] {
       const names = modified.map((e) => e.symbol);
       const users = [...new Set(modified.flatMap((e) => e.usedBy!))].sort();
       out.push(
-        finding('api', 'warning', `signature:${file}`, `Signature modifiée de ${list(names, 3)} (${plural(users.length, 'fichier appelant', 'fichiers appelants')})`, {
+        finding('api', 'warning', `signature:${file}`, tr(`Signature modifiée de ${list(names, 3)} (${plural(users.length, 'fichier appelant', 'calling file', 'fichiers appelants')})`, `Signature changed for ${list(names, 3)} (${plural(users.length, 'fichier appelant', 'calling file', 'fichiers appelants')})`), {
           // La note dit quoi vérifier ; à défaut, on montre la déclaration avant → après.
-          detail: `${bullets(modified.map((e) => (e.note ? `${e.symbol} — ${e.note}` : `${e.symbol} : ${e.signature?.before ?? '?'}  →  ${e.signature?.after ?? '?'}`)), 5)}\nAppelants à vérifier : ${list(users)}.`,
+          detail: `${bullets(modified.map((e) => (e.note ? `${e.symbol} — ${e.note}` : `${e.symbol} : ${e.signature?.before ?? '?'}  →  ${e.signature?.after ?? '?'}`)), 5)}\n${tr('Appelants à vérifier :', 'Callers to check:')} ${list(users)}.`,
           file,
           line: modified[0].line,
         }),
@@ -309,15 +325,15 @@ export async function analyzeApi(ctx: AnalysisContext): Promise<ApiResult> {
   const removedByFile = new Map<string, ApiEndpoint[]>();
   for (const e of endpoints) if (e.status === 'removed') removedByFile.set(e.file, [...(removedByFile.get(e.file) ?? []), e]);
   for (const [file, items] of [...removedByFile].sort(([a], [b]) => cmp(a, b))) {
-    const labels = items.map((e) => `${e.method === '*' ? 'Toutes méthodes' : e.method} ${e.path}`);
+    const labels = items.map((e) => `${e.method === '*' ? tr('Toutes méthodes', 'All methods') : e.method} ${e.path}`);
     const notes: string[] = [];
     const stillDocumented = [...new Set(items.flatMap((e) => (e.method === '*' ? [] : describedBy(headIndex, e))))].sort();
     const removedInSpec = items.filter((e) => e.documented && !describedBy(headIndex, e).length);
-    if (stillDocumented.length) notes.push(`Le contrat ${list(stillDocumented)} le décrit encore : mettez-le à jour ou rétablissez l’endpoint.`);
-    else if (removedInSpec.length) notes.push('Le retrait est reflété dans le contrat OpenAPI (voir le changement cassant correspondant).');
+    if (stillDocumented.length) notes.push(tr(`Le contrat ${list(stillDocumented)} le décrit encore : mettez-le à jour ou rétablissez l’endpoint.`, `Contract ${list(stillDocumented)} still describes it: update it or restore the endpoint.`));
+    else if (removedInSpec.length) notes.push(tr('Le retrait est reflété dans le contrat OpenAPI (voir le changement cassant correspondant).', 'The removal is reflected in the OpenAPI contract (see the matching breaking change).'));
     findings.push(
-      finding('api', 'warning', `endpoint-removed:${file}`, items.length > 1 ? `${plural(items.length, 'endpoint retiré', 'endpoints retirés')} : ${list(labels, 3)}` : `Endpoint retiré : ${labels[0]}`, {
-        detail: [`Les appelants (front, applications mobiles, partenaires, webhooks) recevront une 404. Vérifiez qu’aucun client ne l’utilise encore ou prévoyez une période de dépréciation.`, ...notes].join('\n'),
+      finding('api', 'warning', `endpoint-removed:${file}`, items.length > 1 ? `${plural(items.length, 'endpoint retiré', 'endpoint removed', 'endpoints retirés', 'endpoints removed')} : ${list(labels, 3)}` : tr(`Endpoint retiré : ${labels[0]}`, `Endpoint removed: ${labels[0]}`), {
+        detail: [tr('Les appelants (front, applications mobiles, partenaires, webhooks) recevront une 404. Vérifiez qu’aucun client ne l’utilise encore ou prévoyez une période de dépréciation.', 'Callers (frontend, mobile apps, partners, webhooks) will get a 404. Check that no client still uses it or plan a deprecation period.'), ...notes].join('\n'),
         file,
       }),
     );
@@ -327,8 +343,8 @@ export async function analyzeApi(ctx: AnalysisContext): Promise<ApiResult> {
   if (undocumented.length) {
     const contracts = list(headDocs.map((d) => d.file));
     findings.push(
-      finding('api', 'info', 'undocumented', `${plural(undocumented.length, 'nouvel endpoint absent', 'nouveaux endpoints absents')} du contrat OpenAPI`, {
-        detail: `${bullets(undocumented.map((e) => `${e.method} ${e.path} (${e.file})`))}\nAjoutez-les à ${contracts} pour que la documentation et les clients générés restent à jour.`,
+      finding('api', 'info', 'undocumented', tr(`${plural(undocumented.length, 'nouvel endpoint absent', 'new endpoint', 'nouveaux endpoints absents')} du contrat OpenAPI`, `${plural(undocumented.length, 'nouvel endpoint absent', 'new endpoint', 'nouveaux endpoints absents', 'new endpoints')} missing from the OpenAPI contract`), {
+        detail: `${bullets(undocumented.map((e) => `${e.method} ${e.path} (${e.file})`))}\n${tr(`Ajoutez-les à ${contracts} pour que la documentation et les clients générés restent à jour.`, `Add them to ${contracts} so that documentation and generated clients stay up to date.`)}`,
         file: undocumented[0].file,
         line: undocumented[0].line,
       }),
@@ -339,8 +355,8 @@ export async function analyzeApi(ctx: AnalysisContext): Promise<ApiResult> {
   const staleContracts = specs.some((s) => s.format === 'openapi') ? [] : headDocs.map((d) => d.file);
   if (modified.length && staleContracts.length) {
     findings.push(
-      finding('api', 'info', 'spec-stale', `${plural(modified.length, 'endpoint modifié', 'endpoints modifiés')} sans mise à jour du contrat ${list(staleContracts, 2)}`, {
-        detail: `${bullets(modified.map((e) => `${e.method} ${e.path} (${e.file})`))}\nSi les paramètres, le corps ou les réponses changent, le contrat doit suivre ; sinon, rien à faire.`,
+      finding('api', 'info', 'spec-stale', tr(`${plural(modified.length, 'endpoint modifié', 'endpoint changed', 'endpoints modifiés')} sans mise à jour du contrat ${list(staleContracts, 2)}`, `${plural(modified.length, 'endpoint modifié', 'endpoint changed', 'endpoints modifiés', 'endpoints changed')} without updating contract ${list(staleContracts, 2)}`), {
+        detail: `${bullets(modified.map((e) => `${e.method} ${e.path} (${e.file})`))}\n${tr('Si les paramètres, le corps ou les réponses changent, le contrat doit suivre ; sinon, rien à faire.', 'If parameters, body or responses change, the contract must follow; otherwise, nothing to do.')}`,
         file: modified[0].file,
         line: modified[0].line,
       }),

@@ -1,0 +1,91 @@
+# DiffBoard: interactive impact report for every pull request.
+# Copied by "diffboard init --github". Docs: https://github.com/steve-magne/DiffBoard/blob/main/docs/github-action.md
+#
+# The report is summarized in a PR comment and hosted according to "deploy":
+# - auto (default): public repository → gh-pages branch (folder diffboard/pr-<number>/);
+#   private repository → run artifact (the report contains the diff: nothing is published outside GitHub).
+# - After the first gh-pages publication, enable GitHub Pages: Settings → Pages →
+#   "Deploy from a branch" → gh-pages / (root).
+# - Private repository with private Pages (GitHub Enterprise Cloud): force "deploy: gh-pages".
+
+name: DiffBoard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: write # publishes the report to the gh-pages branch
+  pull-requests: write # summary comment on the PR
+
+concurrency:
+  group: diffboard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: Impact report
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history: PR base, merge-base and head
+
+      - uses: steve-magne/DiffBoard@v1
+        id: diffboard
+        with:
+          deploy: auto # auto | gh-pages | artifact | none
+          # fail-on: critical # fails the job above a risk level
+
+  # ── Optional: before / after screenshots (UI tab) ─────────────────────────────────────────
+  # Replaces the "report" job above (delete or comment it out). The job starts the head application
+  # then the base one (git worktree), captures the pages impacted by the PR with Playwright,
+  # then generates the report with the pixel-by-pixel comparison.
+  # Adapt the install, build and start commands to your project: the application
+  # must listen on the port given by the PORT variable.
+  # Security: this job runs the PR code, never run it on pull_request_target.
+  #
+  # report-with-captures:
+  #   name: Impact report (with screenshots)
+  #   runs-on: ubuntu-latest
+  #   env:
+  #     BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  #     HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #       with:
+  #         fetch-depth: 0
+  #         ref: ${{ github.event.pull_request.head.sha }}
+  #
+  #     - uses: actions/setup-node@v4
+  #       with:
+  #         node-version: 22
+  #
+  #     - name: Install DiffBoard and Chromium
+  #       run: |
+  #         npm install --global diffboard@1 playwright
+  #         playwright install --with-deps chromium
+  #
+  #     - name: List the impacted pages
+  #       run: diffboard report --out "$RUNNER_TEMP/pre" --json "$RUNNER_TEMP/routes.json" --quiet
+  #
+  #     - name: Head screenshots
+  #       run: |
+  #         npm ci && npm run build
+  #         PORT=3000 npm run start > "$RUNNER_TEMP/head.log" 2>&1 &
+  #         for i in $(seq 60); do curl -s -o /dev/null http://localhost:3000 && break; sleep 2; done
+  #         diffboard capture --url http://localhost:3000 --from "$RUNNER_TEMP/routes.json" --out "$RUNNER_TEMP/shots/head"
+  #
+  #     - name: Base screenshots
+  #       run: |
+  #         git worktree add --detach "$RUNNER_TEMP/base" "$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+  #         (cd "$RUNNER_TEMP/base" && npm ci && npm run build)
+  #         (cd "$RUNNER_TEMP/base" && PORT=3001 npm run start > "$RUNNER_TEMP/base.log" 2>&1 &)
+  #         for i in $(seq 60); do curl -s -o /dev/null http://localhost:3001 && break; sleep 2; done
+  #         diffboard capture --url http://localhost:3001 --from "$RUNNER_TEMP/routes.json" --out "$RUNNER_TEMP/shots/base"
+  #
+  #     - uses: steve-magne/DiffBoard@v1
+  #       with:
+  #         deploy: auto
+  #         shots-base: ${{ runner.temp }}/shots/base
+  #         shots-head: ${{ runner.temp }}/shots/head

@@ -1,4 +1,5 @@
 import type { ApiSpecChange } from '../../types/index.js';
+import { tr } from '../../i18n.js';
 
 // Diff de schémas GraphQL (SDL) par analyse lexicale. ponytail: pas de parseur GraphQL complet —
 // valeurs par défaut objets, directives sur les types et schémas répartis sur plusieurs fichiers
@@ -79,24 +80,24 @@ export function diffGraphql(before: string | undefined, after: string | undefine
     const ta = a.get(name);
     const tb = b.get(name);
     if (!tb) {
-      push('removed', `${ta!.kind} ${name}`, 'Type retiré', true);
+      push('removed', `${ta!.kind} ${name}`, tr('Type retiré', 'Type removed'), true);
       continue;
     }
     if (!ta) {
-      push('added', `${tb.kind} ${name}`, 'Nouveau type', false);
+      push('added', `${tb.kind} ${name}`, tr('Nouveau type', 'New type'), false);
       continue;
     }
     if (ta.kind !== tb.kind) {
-      push('modified', name, `Nature changée : ${ta.kind} → ${tb.kind}`, true);
+      push('modified', name, tr(`Nature changée : ${ta.kind} → ${tb.kind}`, `Kind changed: ${ta.kind} → ${tb.kind}`), true);
       continue;
     }
     const input = tb.kind === 'input';
 
     for (const v of [...ta.values].filter((x) => !tb.values.has(x)).sort()) {
-      push('removed', `${name}.${v}`, tb.kind === 'union' ? "Membre d'union retiré" : "Valeur d'énumération retirée", true);
+      push('removed', `${name}.${v}`, tb.kind === 'union' ? tr("Membre d'union retiré", 'Union member removed') : tr("Valeur d'énumération retirée", 'Enum value removed'), true);
     }
     for (const v of [...tb.values].filter((x) => !ta.values.has(x)).sort()) {
-      push('added', `${name}.${v}`, tb.kind === 'union' ? "Nouveau membre d'union" : "Nouvelle valeur d'énumération", false);
+      push('added', `${name}.${v}`, tb.kind === 'union' ? tr("Nouveau membre d'union", 'New union member') : tr("Nouvelle valeur d'énumération", 'New enum value'), false);
     }
 
     for (const fname of [...new Set([...ta.fields.keys(), ...tb.fields.keys()])].sort()) {
@@ -104,12 +105,12 @@ export function diffGraphql(before: string | undefined, after: string | undefine
       const fb = tb.fields.get(fname);
       const target = `${name}.${fname}`;
       if (!fb) {
-        push('removed', target, input ? "Champ d'entrée retiré" : 'Champ retiré', true);
+        push('removed', target, input ? tr("Champ d'entrée retiré", 'Input field removed') : tr('Champ retiré', 'Field removed'), true);
         continue;
       }
       if (!fa) {
         const required = input && nonNull(fb.type) && !fb.hasDefault;
-        push('added', target, required ? `Nouveau champ obligatoire (${fb.type})` : `Nouveau champ (${fb.type})`, required);
+        push('added', target, required ? tr(`Nouveau champ obligatoire (${fb.type})`, `New required field (${fb.type})`) : tr(`Nouveau champ (${fb.type})`, `New field (${fb.type})`), required);
         continue;
       }
       if (fa.type !== fb.type) push('modified', target, `Type ${fa.type} → ${fb.type}`, !safeTypeChange(fa.type, fb.type, input));
@@ -117,10 +118,10 @@ export function diffGraphql(before: string | undefined, after: string | undefine
         const aa = fa.args.get(arg);
         const ab = fb.args.get(arg);
         const at = `${target}(${arg})`;
-        if (!ab) push('removed', at, 'Argument retiré', true);
+        if (!ab) push('removed', at, tr('Argument retiré', 'Argument removed'), true);
         else if (!aa) {
           const required = nonNull(ab.type) && !ab.hasDefault;
-          push('added', at, required ? `Nouvel argument obligatoire (${ab.type})` : `Nouvel argument (${ab.type})`, required);
+          push('added', at, required ? tr(`Nouvel argument obligatoire (${ab.type})`, `New required argument (${ab.type})`) : tr(`Nouvel argument (${ab.type})`, `New argument (${ab.type})`), required);
         } else if (aa.type !== ab.type) push('modified', at, `Type ${aa.type} → ${ab.type}`, !safeTypeChange(aa.type, ab.type, true));
       }
     }

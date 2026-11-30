@@ -1,6 +1,7 @@
 import { findCalls, isNullish, isTrue, lineIndex, list, literal, matching, parseArgs, scalar, splitTop, stripComments, upSection, type Args } from './lex.js';
 import { makeOp, type ColumnDef, type FkDef, type IndexDef, type SchemaOp } from './model.js';
 import { parseSql } from './sql.js';
+import { tr } from '../../i18n.js';
 
 // Migrations Python : Django (`operations = [migrations.AddField(…)]`) et Alembic (`op.add_column(…)`).
 // ponytail: lecture des appels par analyse lexicale ; les champs calculés dynamiquement (boucles,
@@ -208,7 +209,7 @@ export function parseDjango(source: string, path: string): SchemaOp[] {
           break;
         }
         case 'RunPython':
-          ops.push(mk('data', { detail: 'RunPython : migration de données en Python' }));
+          ops.push(mk('data', { detail: tr('RunPython : migration de données en Python', 'RunPython: data migration in Python') }));
           break;
         default:
           ops.push(mk('raw', { detail: `Extension PostgreSQL (${c.name})` }));
@@ -417,7 +418,7 @@ export function parseAlembic(source: string): SchemaOp[] {
           break;
         }
         case 'bulk_insert':
-          ops.push(mk('data', { detail: 'bulk_insert : insertion de données' }));
+          ops.push(mk('data', { detail: tr('bulk_insert : insertion de données', 'bulk_insert: data insertion') }));
           break;
       }
     } catch {

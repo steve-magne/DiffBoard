@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { cmp } from './analyzers/util.js';
 import type { UiCaptureConfig } from './map/project.js';
+import { tr } from './i18n.js';
 
 export interface CaptureOptions {
   /** URL de l'application démarrée, ex. http://localhost:3000 */
@@ -60,7 +61,7 @@ async function loadPlaywright(): Promise<Playwright> {
   try {
     return await import('playwright');
   } catch {
-    throw new Error('Playwright est requis pour les captures : npm install -D playwright (puis npx playwright install chromium, ou Google Chrome installé).');
+    throw new Error(tr('Playwright est requis pour les captures : npm install -D playwright (puis npx playwright install chromium, ou Google Chrome installé).', 'Playwright is required for screenshots: npm install -D playwright (then npx playwright install chromium, or an installed Google Chrome).'));
   }
 }
 
