@@ -3,15 +3,16 @@
 import type {
   ArchModule, ChangeStatus, FileChange, FileKind, Finding, GuideGroup, GuideItem, Severity, Spectrum,
 } from '../../../../src/types/index.js';
+import { tr } from '../../../../src/i18n.js';
 
 export const SPECTRUM_META: Record<Spectrum, { label: string; icon: string }> = {
   architecture: { label: 'Architecture', icon: 'architecture' },
-  ui: { label: 'Interface', icon: 'ui' },
-  database: { label: 'Base de données', icon: 'database' },
-  api: { label: 'API & contrats', icon: 'api' },
-  dependencies: { label: 'Dépendances', icon: 'dependencies' },
+  ui: { label: tr('Interface', 'UI'), icon: 'ui' },
+  database: { label: tr('Base de données', 'Database'), icon: 'database' },
+  api: { label: tr('API & contrats', 'API & contracts'), icon: 'api' },
+  dependencies: { label: tr('Dépendances', 'Dependencies'), icon: 'dependencies' },
   infra: { label: 'Infra & config', icon: 'infra' },
-  security: { label: 'Sécurité', icon: 'security' },
+  security: { label: tr('Sécurité', 'Security'), icon: 'security' },
   tests: { label: 'Tests', icon: 'tests' },
 };
 export const SPECTRUM_ORDER = Object.keys(SPECTRUM_META) as Spectrum[];
@@ -76,7 +77,7 @@ export function moduleNamer(modules: readonly Pick<ArchModule, 'id' | 'name'>[] 
     if (name) return name;
     if (!id.startsWith('~')) return id;
     const dir = id.slice(1);
-    return dir === '(racine)' ? 'Racine du dépôt' : `${dir}/`;
+    return dir === '(racine)' ? tr('Racine du dépôt', 'Repository root') : `${dir}/`;
   };
 }
 
@@ -129,7 +130,7 @@ export function groupFiles(files: readonly FileChange[], by: 'dir' | 'module', m
     const id = by === 'dir' ? dirOf(f.path) : f.module;
     let g = groups.get(id);
     if (!g) {
-      g = { id, label: by === 'dir' ? (id ? `${id}/` : 'Racine du dépôt') : moduleName(id), files: [] };
+      g = { id, label: by === 'dir' ? (id ? `${id}/` : tr('Racine du dépôt', 'Repository root')) : moduleName(id), files: [] };
       groups.set(id, g);
     }
     g.files.push(f);

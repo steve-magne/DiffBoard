@@ -63,7 +63,7 @@ jobs:
   #
   #     - name: Installer DiffBoard et Chromium
   #       run: |
-  #         npm install --global github:steve-magne/DiffBoard#v1 playwright
+  #         npm install --global diffboard@1 playwright
   #         playwright install --with-deps chromium
   #
   #     - name: Lister les pages impactées

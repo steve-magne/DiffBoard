@@ -4,6 +4,7 @@ import type { Finding, Severity } from '../../../src/types/index.js';
 import { fmt, SEVERITY_LABEL, splitPath, STATUS_LABEL } from '../format';
 import { href } from '../router';
 import { Icon } from './icons';
+import { tr } from '../../../src/i18n.js';
 
 export function Card(props: { title?: ComponentChildren; icon?: string; actions?: ComponentChildren; children?: ComponentChildren; flush?: boolean; class?: string; id?: string }) {
   return (
@@ -97,7 +98,7 @@ export function FileLink({ path, line, short }: { path: string; line?: number; s
   );
   if (files && !files.has(path)) {
     return (
-      <span class="filelink plain" title={`${path} (non modifié par la PR)`}>
+      <span class="filelink plain" title={`${path} ${tr('(non modifié par la PR)', '(not changed by the PR)')}`}>
         {content}
       </span>
     );
@@ -138,7 +139,7 @@ export function Stat({ label, value, hint }: { label: string; value: ComponentCh
   );
 }
 
-export function Findings({ findings, empty = 'Aucun point d’attention' }: { findings: Finding[]; empty?: string }) {
+export function Findings({ findings, empty = tr('Aucun point d’attention', 'No points of attention') }: { findings: Finding[]; empty?: string }) {
   if (!findings.length) return <Empty title={empty} />;
   return (
     <ul class="findings">

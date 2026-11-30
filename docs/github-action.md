@@ -43,6 +43,7 @@ jobs:
 | `pages-path` | `diffboard` | Sous-dossier : chaque PR est publiée dans `<pages-path>/pr-<numéro>/`. |
 | `pages-url` | `https://<owner>.github.io/<repo>` | Racine publique (domaine personnalisé…). Avec `deploy: none`, URL complète du rapport hébergé ailleurs. |
 | `comment` | `true` | Publier / mettre à jour le commentaire de synthèse. Seul un commentaire de bot (`github-actions[bot]` avec le jeton par défaut, ou une GitHub App) qui commence par le marqueur DiffBoard est mis à jour ; avec un jeton personnel, un nouveau commentaire est publié à chaque passage. |
+| `lang` | `lang` de la config, sinon `fr` | Langue du rapport et du commentaire : `fr` ou `en`. |
 | `fail-on` | — | Fait échouer le job si le risque atteint `low`, `medium`, `high` ou `critical`. Le rapport et le commentaire sont publiés avant. |
 | `shots-base`, `shots-head` | — | Dossiers produits par `diffboard capture` (voir [ui-captures.md](ui-captures.md)). |
 | `github-token` | `github.token` | Jeton pour gh-pages et le commentaire. |
@@ -131,7 +132,7 @@ diffboard:
     GIT_DEPTH: 0
   script:
     - git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
-    - npx --yes github:steve-magne/DiffBoard report
+    - npx --yes diffboard@1 report
         --base "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
         --pr "$CI_MERGE_REQUEST_IID" --title "$CI_MERGE_REQUEST_TITLE"
         --out diffboard-report --markdown diffboard.md

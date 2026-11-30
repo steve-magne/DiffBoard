@@ -10,6 +10,7 @@ import { useShortcuts } from './files/keys';
 import { useReviewed } from './files/reviewed';
 import type { TabProps } from './types';
 import './Guide.css';
+import { tr } from '../../../src/i18n.js';
 
 const itemId = (g: GuideItem) => `gd-item-${g.order}`;
 
@@ -29,7 +30,7 @@ function GuideRow(props: {
   return (
     <li id={itemId(item)} class={`gd-item ${active ? 'active' : ''} ${done ? 'done' : ''}`} onClick={props.onActivate} aria-current={active ? 'true' : undefined}>
       <div class="gd-row">
-        <input type="checkbox" class="gd-check" checked={done} onChange={props.onToggleDone} aria-label={`Marquer ${item.path} comme relu`} title="Relu (x)" />
+        <input type="checkbox" class="gd-check" checked={done} onChange={props.onToggleDone} aria-label={tr(`Marquer ${item.path} comme relu`, `Mark ${item.path} as reviewed`)} title={tr('Relu (x)', 'Reviewed (x)')} />
         <span class="gd-order num" aria-hidden="true">
           {item.order + 1}
         </span>
@@ -60,7 +61,7 @@ function GuideRow(props: {
             type="button"
             class="btn gd-toggle"
             aria-expanded={open}
-            title="Afficher le diff (o)"
+            title={tr('Afficher le diff (o)', 'Show the diff (o)')}
             onClick={(e) => {
               e.stopPropagation();
               props.onActivate();
@@ -68,7 +69,7 @@ function GuideRow(props: {
             }}
           >
             <Icon name={open ? 'down' : 'chevron'} size={14} />
-            {open ? 'Masquer' : 'Voir le diff'}
+            {open ? tr('Masquer', 'Hide') : tr('Voir le diff', 'View diff')}
           </button>
         )}
       </div>
@@ -136,36 +137,39 @@ export function GuideTab({ report }: TabProps) {
   return (
     <div class="page gd">
       <PageHead
-        title="Guide de revue"
-        description="Ordre de lecture suggéré : contrats et données d’abord, puis le cœur, l’interface et la configuration ; le bruit (lockfiles, générés, formatage) à la fin. Cochez les fichiers au fil de la revue."
+        title={tr('Guide de revue', 'Review guide')}
+        description={tr(
+          'Ordre de lecture suggéré : contrats et données d’abord, puis le cœur, l’interface et la configuration ; le bruit (lockfiles, générés, formatage) à la fin. Cochez les fichiers au fil de la revue.',
+          'Suggested reading order: contracts and data first, then the core, the UI and the configuration; the noise (lockfiles, generated files, formatting) last. Check files off as you review.',
+        )}
         actions={
           <button type="button" class="btn" aria-pressed={hideReviewed} onClick={() => setHideReviewed(!hideReviewed)}>
             <Icon name="eye" size={14} />
-            Masquer les fichiers relus
+            {tr('Masquer les fichiers relus', 'Hide reviewed files')}
           </button>
         }
       />
 
       {report.guide.length === 0 ? (
         <Card>
-          <Empty icon="guide" title="Aucun fichier à relire">
-            Cette PR ne modifie aucun fichier.
+          <Empty icon="guide" title={tr('Aucun fichier à relire', 'No file to review')}>
+            {tr('Cette PR ne modifie aucun fichier.', 'This PR changes no file.')}
           </Empty>
         </Card>
       ) : (
         <>
-          <section class="card gd-progress" aria-label="Progression de la revue">
+          <section class="card gd-progress" aria-label={tr('Progression de la revue', 'Review progress')}>
             <div class="gd-progress-top">
               <strong class="num">
-                {fmt(progress.done)} / {plural(progress.total, 'fichier relu', 'fichiers relus')}
+                {fmt(progress.done)} / {plural(progress.total, 'fichier relu', 'file reviewed', 'fichiers relus', 'files reviewed')}
               </strong>
               <span class="row muted small" style={{ gap: 5 }}>
                 <Icon name="clock" size={13} />
                 {progress.total === 0
-                  ? 'Rien à relire ligne à ligne'
+                  ? tr('Rien à relire ligne à ligne', 'Nothing to review line by line')
                   : progress.remainingMinutes
-                    ? `≈ ${fmt(progress.remainingMinutes)} min restantes`
-                    : 'Revue terminée'}
+                    ? tr(`≈ ${fmt(progress.remainingMinutes)} min restantes`, `≈ ${fmt(progress.remainingMinutes)} min left`)
+                    : tr('Revue terminée', 'Review complete')}
               </span>
             </div>
             <div
@@ -174,16 +178,16 @@ export function GuideTab({ report }: TabProps) {
               aria-valuemin={0}
               aria-valuemax={progress.total}
               aria-valuenow={progress.done}
-              aria-label="Fichiers relus"
+              aria-label={tr('Fichiers relus', 'Reviewed files')}
             >
               <i style={{ width: `${ratio * 100}%` }} />
             </div>
             <div class="gd-progress-foot">
-              <span class="gd-keys" aria-label="Raccourcis clavier">
+              <span class="gd-keys" aria-label={tr('Raccourcis clavier', 'Keyboard shortcuts')}>
                 <kbd>j</kbd>
-                <kbd>k</kbd> naviguer · <kbd>x</kbd> relu · <kbd>o</kbd> ou <kbd>Entrée</kbd> diff
+                <kbd>k</kbd> {tr('naviguer', 'navigate')} · <kbd>x</kbd> {tr('relu', 'reviewed')} · <kbd>o</kbd> {tr('ou', 'or')} <kbd>{tr('Entrée', 'Enter')}</kbd> diff
               </span>
-              <span class="muted small">Hors « À survoler » · enregistré dans ce navigateur</span>
+              <span class="muted small">{tr('Hors « À survoler » · enregistré dans ce navigateur', 'Excluding “To skim” · saved in this browser')}</span>
             </div>
           </section>
 
@@ -191,8 +195,10 @@ export function GuideTab({ report }: TabProps) {
             <div class="gd-done" role="status">
               <Icon name="ok" size={18} />
               <span>
-                <strong>Revue terminée.</strong> Tous les fichiers à relire sont cochés
-                {report.summary.skippableFiles ? ` ; il reste ${plural(report.summary.skippableFiles, 'fichier')} à survoler.` : '.'}
+                <strong>{tr('Revue terminée.', 'Review complete.')}</strong> {tr('Tous les fichiers à relire sont cochés', 'Every file to review is checked')}
+                {report.summary.skippableFiles
+                  ? tr(` ; il reste ${plural(report.summary.skippableFiles, 'fichier', 'file')} à survoler.`, `; ${plural(report.summary.skippableFiles, 'fichier', 'file')} left to skim.`)
+                  : '.'}
               </span>
             </div>
           )}
@@ -215,14 +221,14 @@ export function GuideTab({ report }: TabProps) {
                   <div class="row small muted gd-section-meta">
                     {group !== 'skim' && (
                       <span class="num">
-                        {done}/{items.length} relus
+                        {done}/{items.length} {tr('relus', 'reviewed')}
                       </span>
                     )}
-                    <span class="num">{plural(lines, 'ligne')}</span>
+                    <span class="num">{plural(lines, 'ligne', 'line')}</span>
                     {group === 'skim' && (
                       <button type="button" class="btn" aria-expanded={skimOpen} onClick={() => setSkimOpen(!skimOpen)}>
                         <Icon name={skimOpen ? 'down' : 'chevron'} size={14} />
-                        {skimOpen ? 'Replier' : 'Afficher'}
+                        {skimOpen ? tr('Replier', 'Collapse') : tr('Afficher', 'Show')}
                       </button>
                     )}
                   </div>
@@ -231,8 +237,11 @@ export function GuideTab({ report }: TabProps) {
                   <div class="gd-skim-note">
                     <Icon name="zap" size={16} />
                     <span>
-                      <strong>{plural(lines, 'ligne économisée', 'lignes économisées')}</strong> : {plural(items.length, 'fichier')} sans enjeu de relecture
-                      ligne à ligne. Un coup d’œil suffit ; dépliez pour vérifier.
+                      <strong>{plural(lines, 'ligne économisée', 'line saved', 'lignes économisées', 'lines saved')}</strong>
+                      {tr(
+                        ` : ${plural(items.length, 'fichier', 'file')} sans enjeu de relecture ligne à ligne. Un coup d’œil suffit ; dépliez pour vérifier.`,
+                        `: ${plural(items.length, 'fichier', 'file')} with nothing to review line by line. A glance is enough; expand to check.`,
+                      )}
                     </span>
                   </div>
                 ) : shown.length ? (
@@ -254,7 +263,7 @@ export function GuideTab({ report }: TabProps) {
                   </ul>
                 ) : (
                   <p class="gd-all-done muted small">
-                    <Icon name="check" size={14} /> Tous les fichiers de ce groupe sont relus.
+                    <Icon name="check" size={14} /> {tr('Tous les fichiers de ce groupe sont relus.', 'Every file in this group is reviewed.')}
                   </p>
                 )}
               </section>

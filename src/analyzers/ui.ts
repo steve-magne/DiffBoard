@@ -11,6 +11,7 @@ import type { UiCaptureConfig } from '../map/project.js';
 import type { FileChange, FileKind, Finding, Screenshot, UiComponent, UiResult, UiRoute, UiStyleChange, UiToken } from '../types/index.js';
 import { compareImages } from '../visual.js';
 import { cmp, finding, uniqueFindings } from './util.js';
+import { count as plural, tr } from '../i18n.js';
 
 // Spectre « interface » : pages (routes) touchées directement ou via le graphe d'imports, composants
 // et leurs props, feuilles de style et variables CSS, comparaison des captures d'écran base/head.
@@ -29,8 +30,7 @@ const BFS_LIMIT = 50_000;
 const MIN_CHANGED_PIXELS = 10;
 const VERY_DIFFERENT_RATIO = 0.05;
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
-const pct = (r: number) => `${(Math.round(r * 1000) / 10).toLocaleString('fr-FR')} %`;
+const pct = (r: number) => tr(`${(Math.round(r * 1000) / 10).toLocaleString('fr-FR')} %`, `${Math.round(r * 1000) / 10}%`);
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const list = (items: string[], max = 5) => items.slice(0, max).join(', ') + (items.length > max ? ` (+${items.length - max})` : '');
 
@@ -774,7 +774,7 @@ function analyzeShots(ctx: AnalysisContext, deletedRoutes: Set<string>): { shots
   if (!shotsBase && !shotsHead) return { shots: [], findings };
   const sides = { base: readManifest(shotsBase), head: readManifest(shotsHead) };
   for (const [label, m] of Object.entries(sides)) {
-    if (!m) findings.push(finding('ui', 'info', `shots-manifest:${label}`, `Captures ${label === 'base' ? 'de la base' : 'du head'} ignorées`, { detail: `${MANIFEST_FILE} introuvable ou invalide dans le dossier fourni (produit par « diffboard capture »).` }));
+    if (!m) findings.push(finding('ui', 'info', `shots-manifest:${label}`, tr(`Captures ${label === 'base' ? 'de la base' : 'du head'} ignorées`, `${label === 'base' ? 'Base' : 'Head'} screenshots ignored`), { detail: tr(`${MANIFEST_FILE} introuvable ou invalide dans le dossier fourni (produit par « diffboard capture »).`, `${MANIFEST_FILE} missing or invalid in the given folder (produced by “diffboard capture”).`) }));
   }
   const base = sides.base ?? new Map<string, Entry>();
   const head = sides.head ?? new Map<string, Entry>();
@@ -826,10 +826,10 @@ function analyzeShots(ctx: AnalysisContext, deletedRoutes: Set<string>): { shots
 
   for (const s of shots) {
     if (s.status === 'removed' && s.error && !deletedRoutes.has(s.route)) {
-      findings.push(finding('ui', 'warning', `shot-error:${s.route}`, `La page ${s.route} ne s'affiche plus`, { detail: `Capture du head en échec (${s.error}) alors que la page s'affichait sur la base.` }));
+      findings.push(finding('ui', 'warning', `shot-error:${s.route}`, tr(`La page ${s.route} ne s'affiche plus`, `Page ${s.route} no longer renders`), { detail: tr(`Capture du head en échec (${s.error}) alors que la page s'affichait sur la base.`, `Head screenshot failed (${s.error}) while the page rendered on the base.`) }));
     }
     if (s.status === 'changed' && s.mismatch > VERY_DIFFERENT_RATIO) {
-      findings.push(finding('ui', 'info', `shot-diff:${s.route}`, `Rendu très différent : ${s.route}`, { detail: `${pct(s.mismatch)} des pixels changent (${s.viewport}). Vérifiez que l'évolution visuelle est voulue.` }));
+      findings.push(finding('ui', 'info', `shot-diff:${s.route}`, tr(`Rendu très différent : ${s.route}`, `Very different rendering: ${s.route}`), { detail: tr(`${pct(s.mismatch)} des pixels changent (${s.viewport}). Vérifiez que l'évolution visuelle est voulue.`, `${pct(s.mismatch)} of pixels change (${s.viewport}). Check that the visual change is intended.`) }));
     }
   }
   return { shots, findings: uniqueFindings(findings) };
@@ -954,7 +954,7 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
   try {
     shots = analyzeShots(ctx, deletedRoutes);
   } catch (err) {
-    shots.findings.push(finding('ui', 'info', 'shots-error', 'Captures ignorées', { detail: `Comparaison des captures impossible : ${String((err as Error)?.message ?? err).split('\n')[0]}` }));
+    shots.findings.push(finding('ui', 'info', 'shots-error', tr('Captures ignorées', 'Screenshots ignored'), { detail: `${tr('Comparaison des captures impossible :', 'Screenshot comparison failed:')} ${String((err as Error)?.message ?? err).split('\n')[0]}` }));
   }
 
   // ── Constats ──
@@ -962,8 +962,8 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
   for (const r of routes) {
     if (r.status !== 'deleted') continue;
     const name = routeLabel(r.app, r.route);
-    findings.push(finding('ui', 'warning', `route-deleted:${name}`, `Page supprimée : ${name}`, {
-      detail: "Les liens, favoris et résultats de recherche qui pointent vers cette URL aboutiront à une erreur 404 si aucune redirection n'est prévue.",
+    findings.push(finding('ui', 'warning', `route-deleted:${name}`, tr(`Page supprimée : ${name}`, `Page deleted: ${name}`), {
+      detail: tr("Les liens, favoris et résultats de recherche qui pointent vers cette URL aboutiront à une erreur 404 si aucune redirection n'est prévue.", 'Links, bookmarks and search results pointing to this URL will end in a 404 unless a redirect is planned.'),
       file: r.file,
     }));
   }
@@ -972,14 +972,16 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
     if (!globals.length) continue;
     const names = globals.map((t) => t.name);
     const many = globals.length > 1;
-    const lines = globals.map((t) => `${t.name} : ${t.before} → ${t.after ?? 'supprimée'}`);
+    const lines = globals.map((t) => `${t.name} : ${t.before} → ${t.after ?? tr('supprimée', 'removed')}`);
     const removed = globals.filter((t) => t.after === undefined).map((t) => t.name);
     if (removed.length) {
       const users = stillUsed(ctx, removed, s.file);
-      for (const [name, n] of users) lines.push(`${name} est encore utilisée dans ${plural(n, 'fichier')}.`);
+      for (const [name, n] of users) lines.push(tr(`${name} est encore utilisée dans ${plural(n, 'fichier', 'file')}.`, `${name} is still used in ${plural(n, 'fichier', 'file')}.`));
     }
-    lines.push(s.usedBy?.length ? `Pages concernées (${s.usedBy.length}) : ${list(s.usedBy)}.` : 'Toutes les pages qui chargent cette feuille de style sont concernées.');
-    findings.push(finding('ui', 'warning', `global-token:${s.file}`, globals.length <= 3 ? `Variable${many ? 's' : ''} CSS globale${many ? 's' : ''} modifiée${many ? 's' : ''} : ${names.join(', ')}` : `${globals.length} variables CSS globales modifiées`, {
+    lines.push(s.usedBy?.length ? `${tr('Pages concernées', 'Affected pages')} (${s.usedBy.length}) : ${list(s.usedBy)}.` : tr('Toutes les pages qui chargent cette feuille de style sont concernées.', 'Every page loading this stylesheet is affected.'));
+    findings.push(finding('ui', 'warning', `global-token:${s.file}`, globals.length <= 3
+      ? tr(`Variable${many ? 's' : ''} CSS globale${many ? 's' : ''} modifiée${many ? 's' : ''} : ${names.join(', ')}`, `Global CSS variable${many ? 's' : ''} changed: ${names.join(', ')}`)
+      : tr(`${globals.length} variables CSS globales modifiées`, `${globals.length} global CSS variables changed`), {
       detail: lines.join('\n'),
       file: s.file,
       line: globals.find((t) => t.line)?.line,
@@ -989,9 +991,9 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
     if (c.status !== 'modified' || !c.propsRemoved.length) continue;
     const importers = ctx.graph.head.rdeps.get(c.file)?.size ?? 0;
     if (!importers && !c.usedBy.length) continue;
-    const where = [importers ? `importé par ${plural(importers, 'fichier')}` : '', c.usedBy.length ? `affiché sur ${plural(c.usedBy.length, 'page')} (${list(c.usedBy, 3)})` : ''].filter(Boolean).join(', ');
-    findings.push(finding('ui', 'warning', `props-removed:${c.file}#${c.name}`, `Props retirées de ${c.name} : ${c.propsRemoved.join(', ')}`, {
-      detail: `${where[0].toUpperCase()}${where.slice(1)}. Vérifiez qu'aucun appel ne passe encore ces props : TypeScript les refusera, JavaScript les ignorera silencieusement.`,
+    const where = [importers ? `${tr('importé par', 'imported by')} ${plural(importers, 'fichier', 'file')}` : '', c.usedBy.length ? `${tr('affiché sur', 'shown on')} ${plural(c.usedBy.length, 'page', 'page')} (${list(c.usedBy, 3)})` : ''].filter(Boolean).join(', ');
+    findings.push(finding('ui', 'warning', `props-removed:${c.file}#${c.name}`, tr(`Props retirées de ${c.name} : ${c.propsRemoved.join(', ')}`, `Props removed from ${c.name}: ${c.propsRemoved.join(', ')}`), {
+      detail: `${where[0].toUpperCase()}${where.slice(1)}. ${tr("Vérifiez qu'aucun appel ne passe encore ces props : TypeScript les refusera, JavaScript les ignorera silencieusement.", 'Check that no call still passes these props: TypeScript will reject them, JavaScript will silently ignore them.')}`,
       file: c.file,
       line: c.line,
     }));
@@ -1001,9 +1003,12 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
   if (impacted.length >= 10 || (total >= 4 && impacted.length / total >= 0.5)) {
     const causes = new Map<string, number>();
     for (const r of impacted) for (const f of impact.byRoute.get(routeKey(r.app, r.route))?.keys() ?? []) causes.set(f, (causes.get(f) ?? 0) + 1);
-    const top = [...causes].sort((a, b) => b[1] - a[1] || cmp(a[0], b[0])).slice(0, 3).map(([f, n]) => `${f} (${plural(n, 'page')})`);
-    findings.push(finding('ui', 'info', 'many-routes', `${impacted.length} pages sur ${total} impactées indirectement`, {
-      detail: `Changements partagés les plus diffusés : ${top.join(', ')}. Vérifiez le rendu de plusieurs pages, pas seulement celles modifiées.`,
+    const top = [...causes].sort((a, b) => b[1] - a[1] || cmp(a[0], b[0])).slice(0, 3).map(([f, n]) => `${f} (${plural(n, 'page', 'page')})`);
+    findings.push(finding('ui', 'info', 'many-routes', tr(`${impacted.length} pages sur ${total} impactées indirectement`, `${impacted.length} of ${total} pages indirectly impacted`), {
+      detail: tr(
+        `Changements partagés les plus diffusés : ${top.join(', ')}. Vérifiez le rendu de plusieurs pages, pas seulement celles modifiées.`,
+        `Most widespread shared changes: ${top.join(', ')}. Check the rendering of several pages, not only the changed ones.`,
+      ),
     }));
   }
 

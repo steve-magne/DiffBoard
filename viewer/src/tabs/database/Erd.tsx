@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { DbColumn, DbTable } from '../../../../src/types/index.js';
+import { tr } from '../../../../src/i18n.js';
 
 // Diagramme entité-relation en SVG maison : tables en colonnes par profondeur de clés étrangères
 // (tables référencées à gauche, tables qui les référencent à droite), liens courbes colonne → colonne.
@@ -125,14 +126,14 @@ export function Erd({ tables, onSelect }: { tables: DbTable[]; onSelect?: (t: Db
   return (
     <div class="erd">
       <div class="erd-tools">
-        <button class="btn icon" onClick={() => setZoom((z) => Math.max(0.4, z - 0.15))} aria-label="Dézoomer">−</button>
-        <button class="btn icon" onClick={() => setZoom(1)} aria-label="Taille réelle" title="100 %">
+        <button class="btn icon" onClick={() => setZoom((z) => Math.max(0.4, z - 0.15))} aria-label={tr('Dézoomer', 'Zoom out')}>−</button>
+        <button class="btn icon" onClick={() => setZoom(1)} aria-label={tr('Taille réelle', 'Actual size')} title="100 %">
           {Math.round(zoom * 100)}
         </button>
-        <button class="btn icon" onClick={() => setZoom((z) => Math.min(2, z + 0.15))} aria-label="Zoomer">+</button>
+        <button class="btn icon" onClick={() => setZoom((z) => Math.min(2, z + 0.15))} aria-label={tr('Zoomer', 'Zoom in')}>+</button>
       </div>
       <div class="erd-scroll">
-        <svg width={width * zoom} height={height * zoom} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Diagramme entité-relation des tables touchées">
+        <svg width={width * zoom} height={height * zoom} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={tr('Diagramme entité-relation des tables touchées', 'Entity-relationship diagram of the touched tables')}>
           <defs>
             <marker id="erd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
               <path d="M0,0 L10,5 L0,10 z" fill="context-stroke" />
@@ -203,7 +204,7 @@ export function Erd({ tables, onSelect }: { tables: DbTable[]; onSelect?: (t: Db
                 )}
                 {b.hidden > 0 && (
                   <text x="12" y={HEAD + b.rows.length * ROW + 15} class="erd-type">
-                    + {b.hidden} colonne{b.hidden > 1 ? 's' : ''} inchangée{b.hidden > 1 ? 's' : ''}
+                    + {tr(`${b.hidden} colonne${b.hidden > 1 ? 's' : ''} inchangée${b.hidden > 1 ? 's' : ''}`, `${b.hidden} unchanged column${b.hidden > 1 ? 's' : ''}`)}
                   </text>
                 )}
               </g>

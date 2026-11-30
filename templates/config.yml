@@ -1,5 +1,8 @@
 # DiffBoard — configuration (voir docs/configuration.md)
 
+# Langue du rapport et du commentaire de PR : fr ou en.
+# lang: fr
+
 # Branche de base par défaut quand elle n'est pas fournie par la CI.
 # base: origin/main
 

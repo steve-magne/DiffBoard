@@ -2,6 +2,32 @@
 
 Ce projet suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Corrigé
+
+- **Moins de faux positifs** (mesurés sur des dépôts open source Next.js, FastAPI, Go et Spring) :
+  - action GitHub passant d'un SHA épinglé à un tag (`@5afcf98…` → `@v2.0.0`) : n'est plus une « rétrogradation » ;
+  - pseudo-versions Go (`v0.0.0-20180306012644-bacd9c7ef1dd`) : ne sont plus des pré-publications ;
+  - signature d'un export reformatée (guillemets, espaces, virgule finale, déclaration repliée sur plusieurs lignes) :
+    n'est plus une « signature modifiée » ;
+  - méthode retirée (Go, Java, PHP) dont le nom apparaît ailleurs : avertissement à vérifier au lieu d'un constat
+    critique, le nom seul (`Update`, `save`) pouvant viser la méthode d'un autre type.
+- `diffboard init` : les prochaines étapes affichent la commande `npx` quand DiffBoard n'est pas installé, et, avec
+  `--github`, comment committer et activer GitHub Pages.
+
+### Ajouté
+
+- **Version anglaise** : rapport, constats, commentaire de PR, viewer et CLI en anglais avec `lang: en`
+  (`.diffboard/config.yml`), `--lang en` ou l'entrée `lang` de l'action ; le français reste la langue par défaut.
+  `diffboard init` choisit la langue d'après le système, l'écrit dans la configuration et copie des modèles commentés
+  dans cette langue. `README.en.md`.
+- Commentaire de PR : avertissement quand GitHub Pages n'est pas encore activé (le lien du rapport serait en 404),
+  avec le lien direct vers les réglages ; lien « Signaler un faux positif » en pied de commentaire.
+- Détection des frameworks Go (Gin, Echo, Fiber, chi) dans `diffboard init`.
+- Workflow `release.yml` : tag majeur `v1` maintenu à chaque version, publication npm avec provenance
+  (`npx diffboard`, sans compilation chez l'utilisateur) ; modèles d'issues (bug, faux positif).
+
 ## [0.1.0] — 2026-11-29
 
 Première version.

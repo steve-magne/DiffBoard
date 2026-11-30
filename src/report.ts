@@ -11,6 +11,7 @@ import { finding, sortFindings } from './analyzers/util.js';
 import { buildContext, type AnalysisContext, type BuildOptions } from './context.js';
 import { truncateHunks } from './diff.js';
 import { repoName } from './git.js';
+import { getLang, tr } from './i18n.js';
 import type { Config } from './map/project.js';
 import { buildGuide, summarize } from './summary.js';
 import { REPORT_VERSION, SPECTRA, type FileChange, type Report, type Spectrum } from './types/index.js';
@@ -70,7 +71,7 @@ async function safe<S extends Spectrum>(spectrum: S, analyze: (ctx: AnalysisCont
     const message = err instanceof Error ? err.message : String(err);
     if (process.env.DIFFBOARD_DEBUG) console.error(err);
     const result = EMPTY[spectrum]();
-    result.findings.push(finding(spectrum, 'warning', 'analyzer-error', `Analyse « ${spectrum} » impossible`, { detail: `${message}\nCe spectre est incomplet ; signalez le problème avec DIFFBOARD_DEBUG=1.` }));
+    result.findings.push(finding(spectrum, 'warning', 'analyzer-error', tr(`Analyse « ${spectrum} » impossible`, `“${spectrum}” analysis failed`), { detail: `${message}\n${tr('Ce spectre est incomplet ; signalez le problème avec DIFFBOARD_DEBUG=1.', 'This spectrum is incomplete; report the problem with DIFFBOARD_DEBUG=1.')}` }));
     return result;
   }
 }
@@ -93,6 +94,7 @@ export async function buildReport(options: BuildOptions): Promise<{ report: Repo
   const report: Report = {
     version: REPORT_VERSION,
     tool: { name: 'diffboard', version: VERSION },
+    lang: getLang(),
     generatedAt: ctx.head.date,
     repo: repoName(ctx.root),
     project: ctx.map.project,

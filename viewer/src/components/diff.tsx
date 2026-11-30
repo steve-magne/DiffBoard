@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { FileChange } from '../../../src/types/index.js';
 import { Empty } from './ui';
+import { tr } from '../../../src/i18n.js';
 
 /** Vue unifiée des hunks d'un fichier. `highlight` : numéros de ligne (head) à marquer. */
 export function DiffView({ file, highlight, focusLine }: { file: FileChange; highlight?: number[]; focusLine?: number }) {
@@ -12,9 +13,9 @@ export function DiffView({ file, highlight, focusLine }: { file: FileChange; hig
     (root?.querySelector(`[data-new="${focusLine}"]`) ?? root?.querySelector(`[data-old="${focusLine}"]`))?.scrollIntoView({ block: 'center' });
   }, [focusLine, file.path]);
 
-  if (file.binary) return <Empty icon="image" title="Fichier binaire" />;
+  if (file.binary) return <Empty icon="image" title={tr('Fichier binaire', 'Binary file')} />;
   if (!file.hunks.length) {
-    return <Empty icon="files" title={file.status === 'renamed' ? 'Renommage sans modification' : 'Aucun contenu à afficher'} />;
+    return <Empty icon="files" title={file.status === 'renamed' ? tr('Renommage sans modification', 'Rename without changes') : tr('Aucun contenu à afficher', 'No content to display')} />;
   }
   const marks = new Set(highlight ?? []);
   if (focusLine) marks.add(focusLine);
@@ -46,7 +47,7 @@ export function DiffView({ file, highlight, focusLine }: { file: FileChange; hig
           ])}
         </tbody>
       </table>
-      {file.truncated && <div class="callout info" style={{ margin: 12 }}>Diff tronqué : fichier trop volumineux pour être affiché en entier.</div>}
+      {file.truncated && <div class="callout info" style={{ margin: 12 }}>{tr('Diff tronqué : fichier trop volumineux pour être affiché en entier.', 'Truncated diff: file too large to be displayed in full.')}</div>}
     </div>
   );
 }

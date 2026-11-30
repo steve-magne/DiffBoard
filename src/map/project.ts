@@ -1,6 +1,7 @@
 import picomatch from 'picomatch';
 import YAML from 'yaml';
 import { detectMap, escapeGlob } from './detect.js';
+import { tr } from '../i18n.js';
 
 // Cartographie (`.diffboard/map.yml`) et configuration (`.diffboard/config.yml`) du projet.
 // La cartographie est initialisée une fois (`diffboard init`), enrichie par un humain ou un agent,
@@ -71,6 +72,8 @@ export interface UiCaptureConfig {
 
 export interface Config {
   base?: string;
+  /** Langue du rapport et du commentaire. */
+  lang?: 'fr' | 'en';
   /** Fichiers exclus du rapport. */
   ignore: string[];
   /** Fichiers à traiter comme générés (survolables). */
@@ -131,7 +134,7 @@ export function validateMap(raw: any): ProjectMap {
   }
   return {
     version: 1,
-    project: { name: String(raw.project?.name ?? 'projet'), description: raw.project?.description },
+    project: { name: String(raw.project?.name ?? tr('projet', 'project')), description: raw.project?.description },
     layers: (raw.layers ?? []).map((l: any) => ({ id: String(l.id), name: String(l.name ?? l.id), description: l.description })),
     modules,
     rules: (raw.rules ?? []).map((r: any) => ({ ...r, from: String(r.from), to: String(r.to) })),

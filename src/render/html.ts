@@ -26,5 +26,9 @@ export function renderHtml(report: Report, template = readFileSync(templatePath(
   const title = `${report.pr?.number ? `#${report.pr.number} ` : ''}${report.pr?.title ?? report.head.subject ?? report.repo.name} · DiffBoard`;
   // Données d'abord (le JSON ne contient aucun `<`, il ne peut donc pas fournir de <title>), puis titre.
   // Remplacements par fonction : aucun motif `$&` ou `$'` du titre ou des données n'est interprété.
-  return template.replace(DATA_TAG, () => `>${json}</script>`).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
+  // `<html lang>` : le viewer y lit la langue avant d'évaluer ses libellés (constantes de module).
+  return template
+    .replace(DATA_TAG, () => `>${json}</script>`)
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`)
+    .replace(/<html lang="[a-z]+">/, `<html lang="${report.lang ?? 'fr'}">`);
 }

@@ -5,6 +5,7 @@ import { Card, Empty, FileLink } from '../../components/ui';
 import { fmt, plural } from '../../format';
 import type { Selection } from './elements';
 import { moduleName, type ArchIndex } from './Inspector';
+import { tr } from '../../../../src/i18n.js';
 
 // Tableau « Rayon d'impact » : fichiers modifiés les plus importés (dépendants transitifs au head).
 
@@ -22,21 +23,26 @@ export function BlastRadiusCard({ idx, onSelect }: { idx: ArchIndex; onSelect: (
   const max = Math.max(1, ...items.map((b) => b.total));
 
   return (
-    <Card title="Rayon d’impact" icon="zap" flush actions={<span class="muted small">Fichiers qui dépendent, directement ou non, de chaque fichier modifié</span>}>
+    <Card
+      title={tr('Rayon d’impact', 'Blast radius')}
+      icon="zap"
+      flush
+      actions={<span class="muted small">{tr('Fichiers qui dépendent, directement ou non, de chaque fichier modifié', 'Files depending, directly or not, on each changed file')}</span>}
+    >
       {!items.length ? (
-        <Empty icon="zap" title="Aucune propagation">
-          Aucun fichier de code modifié n’est importé par d’autres fichiers : l’impact reste local.
+        <Empty icon="zap" title={tr('Aucune propagation', 'No propagation')}>
+          {tr('Aucun fichier de code modifié n’est importé par d’autres fichiers : l’impact reste local.', 'No changed code file is imported by other files: the impact stays local.')}
         </Empty>
       ) : (
         <div class="scroll">
           <table class="table arch-blast">
             <thead>
               <tr>
-                <th>Fichier modifié</th>
-                <th>Dépendants</th>
-                <th>Modules touchés</th>
+                <th>{tr('Fichier modifié', 'Changed file')}</th>
+                <th>{tr('Dépendants', 'Dependents')}</th>
+                <th>{tr('Modules touchés', 'Modules touched')}</th>
                 <th>
-                  <span class="arch-sr">Détail</span>
+                  <span class="arch-sr">{tr('Détail', 'Detail')}</span>
                 </th>
               </tr>
             </thead>
@@ -69,12 +75,12 @@ function Row(props: { b: BlastRadius; max: number; idx: ArchIndex; open: boolean
               <i style={{ width: `${Math.max(4, Math.round((b.total / props.max) * 100))}%` }} />
             </span>
           </div>
-          {b.direct !== undefined && <span class="muted small">{plural(b.direct, 'direct', 'directs')}</span>}
+          {b.direct !== undefined && <span class="muted small">{plural(b.direct, 'direct', 'direct', 'directs', 'direct')}</span>}
         </td>
         <td>
           <div class="row wrap arch-blast-mods">
             {shown.map((id) => (
-              <button type="button" key={id} class="arch-chip" onClick={() => props.onSelect({ kind: 'module', id })} title="Afficher le module dans le graphe">
+              <button type="button" key={id} class="arch-chip" onClick={() => props.onSelect({ kind: 'module', id })} title={tr('Afficher le module dans le graphe', 'Show the module in the graph')}>
                 <span class={`dot ${idx.modules.get(id)?.status ?? ''}`} />
                 {moduleName(idx, id)}
               </button>
@@ -88,8 +94,8 @@ function Row(props: { b: BlastRadius; max: number; idx: ArchIndex; open: boolean
             class="btn icon"
             aria-expanded={open}
             aria-controls={detailId}
-            aria-label={open ? 'Masquer les dépendants' : 'Afficher les dépendants'}
-            title={open ? 'Masquer les dépendants' : 'Afficher les dépendants'}
+            aria-label={open ? tr('Masquer les dépendants', 'Hide dependents') : tr('Afficher les dépendants', 'Show dependents')}
+            title={open ? tr('Masquer les dépendants', 'Hide dependents') : tr('Afficher les dépendants', 'Show dependents')}
             onClick={props.onToggle}
           >
             <Icon name="down" class={open ? 'arch-rot' : ''} />
@@ -106,7 +112,9 @@ function Row(props: { b: BlastRadius; max: number; idx: ArchIndex; open: boolean
                 </li>
               ))}
             </ul>
-            {b.total > b.dependents.length && <p class="muted small">… et {plural(b.total - b.dependents.length, 'autre fichier', 'autres fichiers')}</p>}
+            {b.total > b.dependents.length && <p class="muted small">
+                {tr('… et', '… and')} {plural(b.total - b.dependents.length, 'autre fichier', 'other file', 'autres fichiers')}
+              </p>}
           </td>
         </tr>
       )}

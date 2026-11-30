@@ -1,3 +1,4 @@
+import { tr } from '../../i18n.js';
 // Une signature exportée modifiée reste-t-elle compatible pour les appelants ? Comparaison lexicale de
 // la ligne de déclaration (voir `extractExports`) : seuls l'ajout de paramètres optionnels en fin de liste
 // et l'élargissement d'un destructuring sont jugés compatibles. ponytail: signatures multilignes,
@@ -84,15 +85,15 @@ export function signatureNote(name: string, file: string, before: string | undef
   if (!wasAsync && isAsync) {
     // Composant React (nom en PascalCase dans un .tsx/.jsx) devenu asynchrone : Server Component.
     return /^[A-Z]/.test(name) && /\.[jt]sx$/.test(file)
-      ? 'devient un composant asynchrone (Server Component) : il ne peut plus être rendu depuis un composant client'
-      : 'devient asynchrone : les appelants reçoivent désormais une Promise à attendre (await)';
+      ? tr('devient un composant asynchrone (Server Component) : il ne peut plus être rendu depuis un composant client', 'becomes an async component (Server Component): it can no longer be rendered from a client component')
+      : tr('devient asynchrone : les appelants reçoivent désormais une Promise à attendre (await)', 'becomes async: callers now receive a Promise to await');
   }
-  if (wasAsync && !isAsync) return 'n’est plus asynchrone : vérifiez les appelants qui enchaînent .then() ou .catch()';
+  if (wasAsync && !isAsync) return tr('n’est plus asynchrone : vérifiez les appelants qui enchaînent .then() ou .catch()', 'is no longer async: check callers chaining .then() or .catch()');
   const a = split(before);
   const b = split(after);
   if (!a || !b || a.head !== b.head) return undefined;
-  if (a.params !== b.params && a.tail === b.tail) return 'paramètres modifiés : vérifiez les arguments passés par les appelants';
-  if (a.params === b.params && a.tail !== b.tail) return 'type de retour modifié';
+  if (a.params !== b.params && a.tail === b.tail) return tr('paramètres modifiés : vérifiez les arguments passés par les appelants', 'parameters changed: check the arguments passed by callers');
+  if (a.params === b.params && a.tail !== b.tail) return tr('type de retour modifié', 'return type changed');
   return undefined;
 }
 

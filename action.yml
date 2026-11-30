@@ -50,6 +50,10 @@ inputs:
     description: Publier (ou mettre à jour) le commentaire de synthèse sur la PR.
     required: false
     default: 'true'
+  lang:
+    description: Langue du rapport et du commentaire (fr ou en). Défaut, `lang` de .diffboard/config.yml, sinon fr. / Report and comment language (fr or en).
+    required: false
+    default: ''
   fail-on:
     description: Fait échouer l'étape si le risque atteint ce niveau (low, medium, high ou critical). Le rapport et le commentaire sont publiés avant.
     required: false
@@ -198,6 +202,7 @@ runs:
         HEAD: ${{ inputs.head }}
         OUT: ${{ inputs.out }}
         FAIL_ON: ${{ inputs.fail-on }}
+        LANG_INPUT: ${{ inputs.lang }}
         SHOTS_BASE: ${{ inputs.shots-base }}
         SHOTS_HEAD: ${{ inputs.shots-head }}
         REPORT_URL: ${{ steps.plan.outputs.url }}
@@ -205,6 +210,8 @@ runs:
         JSON: ${{ steps.plan.outputs.json }}
         MODE: ${{ steps.plan.outputs.mode }}
         SLUG: ${{ steps.plan.outputs.slug }}
+        HAS_PAGES: ${{ github.event.repository.has_pages }}
+        PAGES_URL: ${{ inputs.pages-url }}
       run: |
         set -euo pipefail
         args=(report --out "$OUT" --json "$JSON" --markdown "$MARKDOWN")
@@ -212,6 +219,7 @@ runs:
         if [ -n "$HEAD" ]; then args+=(--head "$HEAD"); fi
         if [ -n "$REPORT_URL" ]; then args+=(--url "$REPORT_URL"); fi
         if [ -n "$FAIL_ON" ]; then args+=(--fail-on "$FAIL_ON"); fi
+        if [ -n "$LANG_INPUT" ]; then args+=(--lang "$LANG_INPUT"); fi
         if [ -n "$SHOTS_BASE" ]; then args+=(--shots-base "$SHOTS_BASE"); fi
         if [ -n "$SHOTS_HEAD" ]; then args+=(--shots-head "$SHOTS_HEAD"); fi
 
@@ -230,9 +238,24 @@ runs:
           echo "report-path=$(cd "$OUT" && pwd)"
         } >> "$GITHUB_OUTPUT"
 
+        # Première publication gh-pages : tant que Pages n'est pas activé, le lien du commentaire mène à une 404.
+        if [ "$MODE" = "gh-pages" ] && [ "$HAS_PAGES" = "false" ] && [ -z "$PAGES_URL" ]; then
+          settings="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/settings/pages"
+          echo "::warning::GitHub Pages n'est pas activé / is not enabled : $settings (Deploy from a branch → gh-pages / (root))."
+          node -e '
+            const fs = require("fs"), [f, settings, json] = process.argv.slice(1);
+            const en = JSON.parse(fs.readFileSync(json, "utf8")).lang === "en";
+            const [first, ...rest] = fs.readFileSync(f, "utf8").split("\n");
+            const note = en
+              ? `> [!WARNING]\n> **GitHub Pages is not enabled yet**: the report link will return a 404 until it is enabled, once: [Settings → Pages](${settings}) → **Deploy from a branch** → \`gh-pages\` / \`(root)\`. Already published reports then appear within one or two minutes.\n`
+              : `> [!WARNING]\n> **GitHub Pages n’est pas encore activé** : le lien du rapport restera introuvable (404) jusqu’à son activation, une seule fois : [Settings → Pages](${settings}) → **Deploy from a branch** → \`gh-pages\` / \`(root)\`. Les rapports déjà publiés apparaîtront alors en une à deux minutes.\n`;
+            fs.writeFileSync(f, [first, note, ...rest].join("\n"));
+          ' "$MARKDOWN" "$settings" "$JSON"
+        fi
+
         cat "$MARKDOWN" >> "$GITHUB_STEP_SUMMARY"
         if [ "$MODE" = "artifact" ]; then
-          printf '\n> Rapport interactif : artefact « diffboard-%s » de cette exécution (ouvrir index.html).\n' "$SLUG" >> "$GITHUB_STEP_SUMMARY"
+          printf '\n> Rapport interactif / interactive report : artefact « diffboard-%s » (index.html).\n' "$SLUG" >> "$GITHUB_STEP_SUMMARY"
         fi
 
     - name: Publier sur ${{ inputs.pages-branch }}

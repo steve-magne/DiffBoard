@@ -15,6 +15,7 @@ import { alembicRevision, parseAlembic, parseDjango } from './db/python.js';
 import { parseRails } from './db/rails.js';
 import { parseSql, sqlBody } from './db/sql.js';
 import { finding, uniqueFindings } from './util.js';
+import { tr } from '../i18n.js';
 
 // Spectre Base de données : migrations (SQL, Rails, Django, Alembic, Knex, TypeORM, Sequelize) et schémas
 // déclaratifs (Prisma, db/schema.rb, structure.sql). Les migrations d'une même racine (sous-dossiers compris) sont
@@ -159,24 +160,29 @@ function describe(op: SchemaOp): DbOperation {
     const idx = d.indexes?.[0];
     const fk = d.fks?.[0];
     const text: Partial<Record<SchemaOp['kind'], string>> = {
-      create_table: `Table ${t} créée${d.columns?.length ? ` (${d.columns.length} colonnes)` : ''}`,
-      drop_table: `Table ${t} supprimée`,
-      rename_table: `Table ${t} renommée en ${d.newName ?? '?'}`,
-      add_column: `${t}.${op.column ?? d.column?.name} ajoutée${d.column ? ` (${describeColumn(d.column)})` : ''}`,
-      drop_column: `${t}.${op.column} supprimée`,
-      alter_column: `${t}.${op.column} modifiée`,
-      rename_column: `${t}.${op.column} renommée en ${d.newName ?? '?'}`,
-      create_index: `Index ${idx?.unique ? 'unique ' : ''}${op.index ? `${op.index} ` : ''}sur ${t}(${cols(idx?.columns)})${d.concurrent ? ' — CONCURRENTLY' : ''}`,
-      drop_index: `Index ${op.index ?? cols(d.columnsRef)} supprimé`,
+      create_table: tr(`Table ${t} créée${d.columns?.length ? ` (${d.columns.length} colonnes)` : ''}`, `Table ${t} created${d.columns?.length ? ` (${d.columns.length} columns)` : ''}`),
+      drop_table: tr(`Table ${t} supprimée`, `Table ${t} dropped`),
+      rename_table: tr(`Table ${t} renommée en ${d.newName ?? '?'}`, `Table ${t} renamed to ${d.newName ?? '?'}`),
+      add_column: `${t}.${op.column ?? d.column?.name} ${tr('ajoutée', 'added')}${d.column ? ` (${describeColumn(d.column)})` : ''}`,
+      drop_column: `${t}.${op.column} ${tr('supprimée', 'dropped')}`,
+      alter_column: `${t}.${op.column} ${tr('modifiée', 'altered')}`,
+      rename_column: tr(`${t}.${op.column} renommée en ${d.newName ?? '?'}`, `${t}.${op.column} renamed to ${d.newName ?? '?'}`),
+      create_index: tr(
+        `Index ${idx?.unique ? 'unique ' : ''}${op.index ? `${op.index} ` : ''}sur ${t}(${cols(idx?.columns)})${d.concurrent ? ' — CONCURRENTLY' : ''}`,
+        `${idx?.unique ? 'Unique index' : 'Index'} ${op.index ? `${op.index} ` : ''}on ${t}(${cols(idx?.columns)})${d.concurrent ? ' — CONCURRENTLY' : ''}`,
+      ),
+      drop_index: tr(`Index ${op.index ?? cols(d.columnsRef)} supprimé`, `Index ${op.index ?? cols(d.columnsRef)} dropped`),
       add_constraint: fk
-        ? `Clé étrangère ${t}(${cols(fk.columns)}) → ${fk.refTable}`
+        ? tr(`Clé étrangère ${t}(${cols(fk.columns)}) → ${fk.refTable}`, `Foreign key ${t}(${cols(fk.columns)}) → ${fk.refTable}`)
         : d.pk
-          ? `Clé primaire ${t}(${cols(d.pk)})`
+          ? tr(`Clé primaire ${t}(${cols(d.pk)})`, `Primary key ${t}(${cols(d.pk)})`)
           : idx
-            ? `Contrainte unique ${t}(${cols(idx.columns)})`
-            : `Contrainte ajoutée sur ${t}`,
-      drop_constraint: `Contrainte ${d.constraint ?? ''} retirée de ${t}`.replace('  ', ' '),
-      data: d.unbounded ? `${d.unbounded === 'truncate' ? 'TRUNCATE' : d.unbounded === 'delete' ? 'DELETE sans WHERE' : 'UPDATE sans WHERE'} sur ${t}` : `Modification de données sur ${t}`,
+            ? tr(`Contrainte unique ${t}(${cols(idx.columns)})`, `Unique constraint ${t}(${cols(idx.columns)})`)
+            : tr(`Contrainte ajoutée sur ${t}`, `Constraint added on ${t}`),
+      drop_constraint: tr(`Contrainte ${d.constraint ?? ''} retirée de ${t}`, `Constraint ${d.constraint ?? ''} removed from ${t}`).replace('  ', ' '),
+      data: d.unbounded
+        ? `${d.unbounded === 'truncate' ? 'TRUNCATE' : d.unbounded === 'delete' ? tr('DELETE sans WHERE', 'DELETE without WHERE') : tr('UPDATE sans WHERE', 'UPDATE without WHERE')} ${tr('sur', 'on')} ${t}`
+        : tr(`Modification de données sur ${t}`, `Data change on ${t}`),
     };
     op.detail = text[op.kind] ?? op.statement ?? op.kind;
   }
@@ -284,11 +290,11 @@ function schemaOps(base: Schema, head: Schema, file: string): SchemaOp[] {
     const inFile = (t?: TableDef) => !t || t.files.has(file) || t.file === file;
     if (!inFile(h) && !inFile(b)) continue;
     if (!b && h) {
-      ops.push(makeOp('create_table', `Table ${h.name} créée`, { table: h.name, line: h.line }));
+      ops.push(makeOp('create_table', tr(`Table ${h.name} créée`, `Table ${h.name} created`), { table: h.name, line: h.line }));
       continue;
     }
     if (b && !h) {
-      ops.push(makeOp('drop_table', `Table ${b.name} supprimée`, { table: b.name, destructive: true }));
+      ops.push(makeOp('drop_table', tr(`Table ${b.name} supprimée`, `Table ${b.name} dropped`), { table: b.name, destructive: true }));
       continue;
     }
     const bt = b!;
@@ -297,22 +303,22 @@ function schemaOps(base: Schema, head: Schema, file: string): SchemaOp[] {
     const hc = new Map(ht.columns.map((c) => [colKey(c.name), c]));
     for (const [ck, c] of hc) {
       const old = bc.get(ck);
-      if (!old) ops.push(makeOp('add_column', `${ht.name}.${c.name} ajoutée (${describeColumn(c)})`, { table: ht.name, column: c.name, line: c.line, def: { column: c } }));
+      if (!old) ops.push(makeOp('add_column', `${ht.name}.${c.name} ${tr('ajoutée', 'added')} (${describeColumn(c)})`, { table: ht.name, column: c.name, line: c.line, def: { column: c } }));
       else if (!sameColumn(old, c)) {
-        const op = makeOp('alter_column', `${ht.name}.${c.name} modifiée`, { table: ht.name, column: c.name, line: c.line });
+        const op = makeOp('alter_column', `${ht.name}.${c.name} ${tr('modifiée', 'altered')}`, { table: ht.name, column: c.name, line: c.line });
         annotateAlter(op, ht.name, old, c);
         ops.push(op);
       }
     }
-    for (const [ck, c] of bc) if (!hc.has(ck)) ops.push(makeOp('drop_column', `${bt.name}.${c.name} supprimée`, { table: bt.name, column: c.name, destructive: true }));
+    for (const [ck, c] of bc) if (!hc.has(ck)) ops.push(makeOp('drop_column', `${bt.name}.${c.name} ${tr('supprimée', 'dropped')}`, { table: bt.name, column: c.name, destructive: true }));
     const bf = new Set(bt.foreignKeys.map(fkKey));
     const hf = new Set(ht.foreignKeys.map(fkKey));
-    for (const fk of ht.foreignKeys) if (!bf.has(fkKey(fk))) ops.push(makeOp('add_constraint', `Clé étrangère ${ht.name}(${fk.columns.join(', ')}) → ${fk.refTable}`, { table: ht.name, line: ht.line, def: { fks: [fk] } }));
-    for (const fk of bt.foreignKeys) if (!hf.has(fkKey(fk))) ops.push(makeOp('drop_constraint', `Clé étrangère ${bt.name}(${fk.columns.join(', ')}) → ${fk.refTable} retirée`, { table: bt.name }));
+    for (const fk of ht.foreignKeys) if (!bf.has(fkKey(fk))) ops.push(makeOp('add_constraint', `${tr('Clé étrangère', 'Foreign key')} ${ht.name}(${fk.columns.join(', ')}) → ${fk.refTable}`, { table: ht.name, line: ht.line, def: { fks: [fk] } }));
+    for (const fk of bt.foreignKeys) if (!hf.has(fkKey(fk))) ops.push(makeOp('drop_constraint', tr(`Clé étrangère ${bt.name}(${fk.columns.join(', ')}) → ${fk.refTable} retirée`, `Foreign key ${bt.name}(${fk.columns.join(', ')}) → ${fk.refTable} removed`), { table: bt.name }));
     const bi = new Set(bt.indexes.map(idxKey));
     const hi = new Set(ht.indexes.map(idxKey));
     for (const i of ht.indexes) if (!bi.has(idxKey(i))) ops.push(makeOp('create_index', `Index ${i.unique ? 'unique ' : ''}sur ${ht.name}(${i.columns.join(', ')})`, { table: ht.name, index: i.name, line: ht.line, def: { indexes: [i], concurrent: true } }));
-    for (const i of bt.indexes) if (!hi.has(idxKey(i))) ops.push(makeOp('drop_index', `Index sur ${bt.name}(${i.columns.join(', ')}) retiré`, { table: bt.name, index: i.name }));
+    for (const i of bt.indexes) if (!hi.has(idxKey(i))) ops.push(makeOp('drop_index', tr(`Index sur ${bt.name}(${i.columns.join(', ')}) retiré`, `Index on ${bt.name}(${i.columns.join(', ')}) removed`), { table: bt.name, index: i.name }));
   }
   return ops;
 }
@@ -522,27 +528,33 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
       // texte d'origine) changent ; sinon (données, corps de fonction, CHECK, format non analysé) avertissement.
       const baseText = ctx.readBase(f.oldPath ?? f.path) ?? '';
       const headText = ctx.readHead(f.path) ?? '';
-      const why = 'Une migration déjà fusionnée a peut-être été appliquée en production : la modifier ne rejouera pas le changement.';
+      const why = tr('Une migration déjà fusionnée a peut-être été appliquée en production : la modifier ne rejouera pas le changement.', 'An already merged migration may have been applied in production: changing it will not replay the change.');
       const after = parseOps(kind, f.path, headText).map(opKey);
       if (migrationBody(kind, baseText) === migrationBody(kind, headText)) {
-        findings.push(finding('database', 'info', `migration-modified:${f.path}`, `Migration existante retouchée sans changement de fond : ${path.basename(f.path)}`, {
-          detail: `Seuls des commentaires ou la mise en forme changent. ${why}`,
+        findings.push(finding('database', 'info', `migration-modified:${f.path}`, tr(`Migration existante retouchée sans changement de fond : ${path.basename(f.path)}`, `Existing migration touched without substantive change: ${path.basename(f.path)}`), {
+          detail: `${tr('Seuls des commentaires ou la mise en forme changent.', 'Only comments or formatting change.')} ${why}`,
           file: f.path,
         }));
       } else if (parseOps(kind, f.oldPath ?? f.path, baseText).map(opKey).join('\n') !== after.join('\n')) {
-        findings.push(finding('database', 'critical', `migration-modified:${f.path}`, `Migration existante modifiée : ${path.basename(f.path)}`, {
-          detail: `${why} Créez plutôt une nouvelle migration.`,
+        findings.push(finding('database', 'critical', `migration-modified:${f.path}`, tr(`Migration existante modifiée : ${path.basename(f.path)}`, `Existing migration changed: ${path.basename(f.path)}`), {
+          detail: `${why} ${tr('Créez plutôt une nouvelle migration.', 'Create a new migration instead.')}`,
           file: f.path,
         }));
       } else {
-        findings.push(finding('database', 'warning', `migration-modified:${f.path}`, `Migration existante modifiée${after.length ? ' sans changement de schéma détecté' : ' (format non analysé)'} : ${path.basename(f.path)}`, {
-          detail: `${why} ${after.length ? 'Le schéma analysé ne change pas, mais le contenu oui (données, corps de fonction, contrainte CHECK…)' : "Le contenu n'a pas pu être analysé"} : vérifiez ce qui doit encore être appliqué, dans une nouvelle migration au besoin.`,
+        findings.push(finding('database', 'warning', `migration-modified:${f.path}`, tr(
+          `Migration existante modifiée${after.length ? ' sans changement de schéma détecté' : ' (format non analysé)'} : ${path.basename(f.path)}`,
+          `Existing migration changed${after.length ? ' without detected schema change' : ' (format not analyzed)'}: ${path.basename(f.path)}`,
+        ), {
+          detail: tr(
+            `${why} ${after.length ? 'Le schéma analysé ne change pas, mais le contenu oui (données, corps de fonction, contrainte CHECK…)' : "Le contenu n'a pas pu être analysé"} : vérifiez ce qui doit encore être appliqué, dans une nouvelle migration au besoin.`,
+            `${why} ${after.length ? 'The analyzed schema does not change, but the content does (data, function body, CHECK constraint…)' : 'The content could not be analyzed'}: check what still needs to be applied, in a new migration if needed.`,
+          ),
           file: f.path,
         }));
       }
     } else if (status === 'deleted') {
-      findings.push(finding('database', 'warning', `migration-deleted:${f.path}`, `Migration supprimée : ${path.basename(f.path)}`, {
-        detail: "L'historique des migrations doit rester complet pour reconstruire une base à partir de zéro.",
+      findings.push(finding('database', 'warning', `migration-deleted:${f.path}`, tr(`Migration supprimée : ${path.basename(f.path)}`, `Migration deleted: ${path.basename(f.path)}`), {
+        detail: tr("L'historique des migrations doit rester complet pour reconstruire une base à partir de zéro.", 'The migration history must stay complete to rebuild a database from scratch.'),
         file: f.path,
       }));
     }
@@ -612,26 +624,32 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
       switch (op.kind) {
         case 'drop_table': {
           const u = usageFor(op.table ?? '');
-          findings.push(finding('database', u ? 'critical' : 'warning', `drop-table:${tKey}`, `Table supprimée : ${op.table}${u ? ` (encore référencée dans ${u.total} fichier${u.total! > 1 ? 's' : ''})` : ''}`, {
+          findings.push(finding('database', u ? 'critical' : 'warning', `drop-table:${tKey}`, tr(
+            `Table supprimée : ${op.table}${u ? ` (encore référencée dans ${u.total} fichier${u.total! > 1 ? 's' : ''})` : ''}`,
+            `Table dropped: ${op.table}${u ? ` (still referenced in ${u.total} file${u.total! > 1 ? 's' : ''})` : ''}`,
+          ), {
             ...loc,
-            detail: (u ? `Références : ${u.files.join(', ')}` : 'Les données de la table seront perdues.') + stmt,
+            detail: (u ? `${tr('Références :', 'References:')} ${u.files.join(', ')}` : tr('Les données de la table seront perdues.', 'The table’s data will be lost.')) + stmt,
           }));
           break;
         }
         case 'drop_column': {
           const u = usageFor(op.table ?? '', op.column);
-          findings.push(finding('database', u ? 'critical' : 'warning', `drop-column:${tKey}.${cKey}`, `Colonne supprimée : ${op.table}.${op.column}${u ? ` (encore référencée dans ${u.total} fichier${u.total! > 1 ? 's' : ''})` : ''}`, {
+          findings.push(finding('database', u ? 'critical' : 'warning', `drop-column:${tKey}.${cKey}`, tr(
+            `Colonne supprimée : ${op.table}.${op.column}${u ? ` (encore référencée dans ${u.total} fichier${u.total! > 1 ? 's' : ''})` : ''}`,
+            `Column dropped: ${op.table}.${op.column}${u ? ` (still referenced in ${u.total} file${u.total! > 1 ? 's' : ''})` : ''}`,
+          ), {
             ...loc,
-            detail: (u ? `Références probables : ${u.files.join(', ')}` : 'Les données de la colonne seront perdues ; vérifiez qu’aucun code déployé ne la lit encore.') + stmt,
+            detail: (u ? `${tr('Références probables :', 'Likely references:')} ${u.files.join(', ')}` : tr('Les données de la colonne seront perdues ; vérifiez qu’aucun code déployé ne la lit encore.', 'The column’s data will be lost; check that no deployed code still reads it.')) + stmt,
           }));
           break;
         }
         case 'add_column': {
           const c = op.def?.column;
           if (c && !c.nullable && c.default === undefined && !c.auto && !c.primaryKey && !newTablesInPr.has(tableKey(op.table ?? ''))) {
-            findings.push(finding('database', 'critical', `not-null-no-default:${tKey}.${cKey}`, `Colonne NOT NULL sans valeur par défaut : ${op.table}.${c.name}`, {
+            findings.push(finding('database', 'critical', `not-null-no-default:${tKey}.${cKey}`, tr(`Colonne NOT NULL sans valeur par défaut : ${op.table}.${c.name}`, `NOT NULL column without default: ${op.table}.${c.name}`), {
               ...loc,
-              detail: `La migration échouera si la table contient déjà des lignes. Ajoutez un DEFAULT ou procédez en plusieurs étapes.${stmt}`,
+              detail: `${tr('La migration échouera si la table contient déjà des lignes. Ajoutez un DEFAULT ou procédez en plusieurs étapes.', 'The migration will fail if the table already has rows. Add a DEFAULT or proceed in several steps.')}${stmt}`,
             }));
           }
           break;
@@ -639,15 +657,15 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
         case 'alter_column': {
           const d = op.def;
           if (d?.typeChange) {
-            findings.push(finding('database', d.typeChange.lossy ? 'critical' : 'warning', `type-change:${tKey}.${cKey}`, `Type modifié : ${op.table}.${op.column} (${d.typeChange.from ?? '?'} → ${d.typeChange.to})`, {
+            findings.push(finding('database', d.typeChange.lossy ? 'critical' : 'warning', `type-change:${tKey}.${cKey}`, `${tr('Type modifié :', 'Type changed:')} ${op.table}.${op.column} (${d.typeChange.from ?? '?'} → ${d.typeChange.to})`, {
               ...loc,
-              detail: (d.typeChange.lossy ? 'Conversion avec perte possible de données ou refus des valeurs existantes. ' : '') + 'Réécriture de la table et verrou pendant la migration sur un gros volume.' + stmt,
+              detail: (d.typeChange.lossy ? tr('Conversion avec perte possible de données ou refus des valeurs existantes. ', 'Conversion with possible data loss or rejection of existing values. ') : '') + tr('Réécriture de la table et verrou pendant la migration sur un gros volume.', 'Table rewrite and lock during the migration on a large volume.') + stmt,
             }));
           }
           if (d?.nullChange === 'set' && !newTablesInPr.has(tableKey(op.table ?? ''))) {
-            findings.push(finding('database', 'warning', `set-not-null:${tKey}.${cKey}`, `Colonne existante passée en NOT NULL : ${op.table}.${op.column}`, {
+            findings.push(finding('database', 'warning', `set-not-null:${tKey}.${cKey}`, tr(`Colonne existante passée en NOT NULL : ${op.table}.${op.column}`, `Existing column set to NOT NULL: ${op.table}.${op.column}`), {
               ...loc,
-              detail: `Échoue si des lignes contiennent NULL ; verrouille la table le temps de la vérification.${stmt}`,
+              detail: `${tr('Échoue si des lignes contiennent NULL ; verrouille la table le temps de la vérification.', 'Fails if rows contain NULL; locks the table during the check.')}${stmt}`,
             }));
           }
           break;
@@ -658,17 +676,17 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
           // ponytail: pour une table renommée, l'ancien et le nouveau nom se confondent dans la recherche : pas d'usage.
           const u = col ? usageFor(op.table ?? '', op.column) : undefined;
           const target = col ? `${op.table}.${op.column} → ${op.def?.newName}` : `${op.table} → ${op.def?.newName}`;
-          findings.push(finding('database', u ? 'critical' : 'warning', `rename:${tKey}.${cKey}`, `${col ? 'Colonne' : 'Table'} renommée : ${target}`, {
+          findings.push(finding('database', u ? 'critical' : 'warning', `rename:${tKey}.${cKey}`, tr(`${col ? 'Colonne' : 'Table'} renommée : ${target}`, `${col ? 'Column' : 'Table'} renamed: ${target}`), {
             ...loc,
-            detail: (u ? `L'ancien nom est encore utilisé dans : ${u.files.join(', ')}. ` : '') + "Le code déjà déployé utilisant l'ancien nom cassera pendant le déploiement." + stmt,
+            detail: (u ? tr(`L'ancien nom est encore utilisé dans : ${u.files.join(', ')}. `, `The old name is still used in: ${u.files.join(', ')}. `) : '') + tr("Le code déjà déployé utilisant l'ancien nom cassera pendant le déploiement.", 'Already deployed code using the old name will break during the deployment.') + stmt,
           }));
           break;
         }
         case 'create_index': {
           if (isSchema || op.def?.concurrent || dialect !== 'postgresql' || newTablesInPr.has(tableKey(op.table ?? ''))) break;
-          findings.push(finding('database', 'info', `index-lock:${tKey}:${op.index ?? op.detail}`, `Index créé sans CONCURRENTLY sur ${op.table}`, {
+          findings.push(finding('database', 'info', `index-lock:${tKey}:${op.index ?? op.detail}`, tr(`Index créé sans CONCURRENTLY sur ${op.table}`, `Index created without CONCURRENTLY on ${op.table}`), {
             ...loc,
-            detail: `Bloque les écritures sur la table pendant la construction de l'index. Sur une table volumineuse, préférez CREATE INDEX CONCURRENTLY.${stmt}`,
+            detail: `${tr("Bloque les écritures sur la table pendant la construction de l'index. Sur une table volumineuse, préférez CREATE INDEX CONCURRENTLY.", 'Blocks writes on the table while the index is built. On a large table, prefer CREATE INDEX CONCURRENTLY.')}${stmt}`,
           }));
           break;
         }
@@ -687,9 +705,9 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
             const t = tableByKey(op.table ?? '');
             const indexed = t?.indexes.some((i) => i.status !== 'removed' && colKey(i.columns[0] ?? '') === colKey(fk.columns[0] ?? '')) || t?.columns.some((c) => c.primaryKey && colKey(c.name) === colKey(fk.columns[0] ?? ''));
             if (!indexed && !isSchema) {
-              findings.push(finding('database', 'info', `fk-no-index:${tKey}.${fk.columns.map(colKey).join(',')}`, `Clé étrangère sans index : ${op.table}(${fk.columns.join(', ')}) → ${fk.refTable}`, {
+              findings.push(finding('database', 'info', `fk-no-index:${tKey}.${fk.columns.map(colKey).join(',')}`, `${tr('Clé étrangère sans index :', 'Foreign key without index:')} ${op.table}(${fk.columns.join(', ')}) → ${fk.refTable}`, {
                 ...loc,
-                detail: 'Les jointures et suppressions en cascade sur cette clé seront lentes sans index.',
+                detail: tr('Les jointures et suppressions en cascade sur cette clé seront lentes sans index.', 'Joins and cascading deletes on this key will be slow without an index.'),
               }));
             }
           }
@@ -707,9 +725,9 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
       if (indexed) continue;
       const src = migrations.find((m) => m.status !== 'deleted' && m.operations.some((o) => o.table && fuzzyKey(o.table) === fuzzyKey(t.name)));
       if (!src) continue;
-      findings.push(finding('database', 'info', `fk-no-index:${fuzzyKey(t.name)}.${fk.columns.map(colKey).join(',')}`, `Clé étrangère sans index : ${t.name}(${fk.columns.join(', ')}) → ${fk.refTable}`, {
+      findings.push(finding('database', 'info', `fk-no-index:${fuzzyKey(t.name)}.${fk.columns.map(colKey).join(',')}`, `${tr('Clé étrangère sans index :', 'Foreign key without index:')} ${t.name}(${fk.columns.join(', ')}) → ${fk.refTable}`, {
         file: src.file,
-        detail: 'Les jointures et suppressions en cascade sur cette clé seront lentes sans index.',
+        detail: tr('Les jointures et suppressions en cascade sur cette clé seront lentes sans index.', 'Joins and cascading deletes on this key will be slow without an index.'),
       }));
     }
   }
@@ -719,9 +737,9 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
   const addedMigration = migrations.some((m) => m.status === 'added');
   for (const s of schemas) {
     if (s.status === 'deleted' || !s.operations.length || addedMigration || !hasMigrationsInRepo) continue;
-    findings.push(finding('database', 'warning', `schema-without-migration:${s.file}`, `Schéma modifié sans nouvelle migration : ${path.basename(s.file)}`, {
+    findings.push(finding('database', 'warning', `schema-without-migration:${s.file}`, tr(`Schéma modifié sans nouvelle migration : ${path.basename(s.file)}`, `Schema changed without a new migration: ${path.basename(s.file)}`), {
       file: s.file,
-      detail: `${s.operations.length} changement(s) de schéma sans migration associée : la base de production ne suivra pas.`,
+      detail: tr(`${s.operations.length} changement(s) de schéma sans migration associée : la base de production ne suivra pas.`, `${s.operations.length} schema change(s) without a matching migration: the production database will not follow.`),
     }));
   }
 

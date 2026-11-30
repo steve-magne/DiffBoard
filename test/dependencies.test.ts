@@ -34,6 +34,9 @@ describe('versions', () => {
     ['v1.9.0', 'v1.10.0', 'upgraded', 'minor'],
     ['^1.2.3', '~1.2.3', 'changed', undefined],
     ['1.0.0', 'latest', 'changed', 'unknown'],
+    // Action épinglée par SHA puis par tag : `semver.coerce` lirait 5.0.0 dans le SHA (fausse rétrogradation).
+    ['5afcf98fcd03f1c2f92c3c83f58ae24323cc57fd', 'v2.0.0', 'changed', 'unknown'],
+    ['c18668a', 'v10.3.2', 'changed', 'unknown'],
   ])('%s → %s', (from, to, kind, bump) => {
     expect(compareVersions(from, to)).toEqual(bump === undefined ? { kind } : { kind, bump });
   });
@@ -43,6 +46,10 @@ describe('versions', () => {
     expect(isPrerelease('==1.0rc1')).toBe(true);
     expect(isPrerelease('3.1.0-SNAPSHOT')).toBe(true);
     expect(isPrerelease('^1.2.3')).toBe(false);
+    // Pseudo-version Go : commit sans tag, pas une pré-publication.
+    expect(isPrerelease('v0.0.0-20180306012644-bacd9c7ef1dd')).toBe(false);
+    expect(isPrerelease('v1.2.4-0.20230101120000-abcdef123456')).toBe(false);
+    expect(isPrerelease('v1.3.0-rc.1')).toBe(true);
     expect(isZeroMajorBreak('^0.3.1', '^0.4.0')).toBe(true);
     expect(isZeroMajorBreak('0.3.1', '0.3.2')).toBe(false);
   });

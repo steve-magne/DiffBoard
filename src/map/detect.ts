@@ -5,18 +5,19 @@ import { cmp } from '../analyzers/util.js';
 import { isBuildOutput, isCode, packageRoots } from '../classify.js';
 import { parseJsonc } from '../graph/imports.js';
 import type { MapLayer, MapModule, ProjectMap } from './project.js';
+import { tr } from '../i18n.js';
 
 // Détection déterministe d'une cartographie initiale à partir de l'arborescence et des manifestes.
 // Elle sert à `diffboard init` et de repli quand aucune `.diffboard/map.yml` n'existe.
 
-export const DEFAULT_LAYERS: MapLayer[] = [
-  { id: 'ui', name: 'Interface', description: 'Pages, composants, styles' },
-  { id: 'api', name: 'API', description: 'Routes, contrôleurs, résolveurs' },
-  { id: 'domain', name: 'Domaine', description: 'Logique métier, services' },
-  { id: 'data', name: 'Données', description: 'Modèles, accès BD, migrations' },
-  { id: 'shared', name: 'Partagé', description: 'Utilitaires, types, librairies internes' },
-  { id: 'infra', name: 'Infra & config', description: 'CI/CD, déploiement, configuration' },
-  { id: 'tests', name: 'Tests', description: 'Tests et fixtures' },
+export const defaultLayers = (): MapLayer[] => [
+  { id: 'ui', name: tr('Interface', 'UI'), description: tr('Pages, composants, styles', 'Pages, components, styles') },
+  { id: 'api', name: 'API', description: tr('Routes, contrôleurs, résolveurs', 'Routes, controllers, resolvers') },
+  { id: 'domain', name: tr('Domaine', 'Domain'), description: tr('Logique métier, services', 'Business logic, services') },
+  { id: 'data', name: tr('Données', 'Data'), description: tr('Modèles, accès BD, migrations', 'Models, database access, migrations') },
+  { id: 'shared', name: tr('Partagé', 'Shared'), description: tr('Utilitaires, types, librairies internes', 'Utilities, types, internal libraries') },
+  { id: 'infra', name: 'Infra & config', description: tr('CI/CD, déploiement, configuration', 'CI/CD, deployment, configuration') },
+  { id: 'tests', name: 'Tests', description: tr('Tests et fixtures', 'Tests and fixtures') },
   { id: 'docs', name: 'Documentation' },
 ];
 
@@ -166,7 +167,7 @@ export function detectMap(allPaths: string[], read: (p: string) => string | unde
     const unitName = c.unit ? path.basename(c.unit) : '';
     const seg = c.dir ? path.basename(c.dir) : '';
     const name = !c.dir
-      ? 'Fichiers racine'
+      ? tr('Fichiers racine', 'Root files')
       : isUnitRoot
         ? humanize(unitName)
         : c.unit
@@ -188,8 +189,8 @@ export function detectMap(allPaths: string[], read: (p: string) => string | unde
   const usedLayers = new Set(modules.map((m) => m.layer));
   return {
     version: 1,
-    project: { name: typeof pkgName === 'string' ? pkgName : 'projet' },
-    layers: DEFAULT_LAYERS.filter((l) => usedLayers.has(l.id)),
+    project: { name: typeof pkgName === 'string' ? pkgName : tr('projet', 'project') },
+    layers: defaultLayers().filter((l) => usedLayers.has(l.id)),
     modules,
     rules: [],
     critical: [],
@@ -225,6 +226,8 @@ export function detectStack(paths: string[], read: (p: string) => string | undef
   if (has(/(^|\/)Gemfile$/) && /rails/.test(text('Gemfile'))) frameworks.push('Rails');
   if (paths.some((p) => /(pom\.xml|build\.gradle(\.kts)?)$/.test(p) && /spring-boot/.test(text(p)))) frameworks.push('Spring Boot');
   if (has(/(^|\/)artisan$/)) frameworks.push('Laravel');
+  const goMods = paths.filter((p) => p.endsWith('go.mod')).map(text).join('\n');
+  for (const [mod, name] of [['gin-gonic/gin', 'Gin'], ['labstack/echo', 'Echo'], ['gofiber/fiber', 'Fiber'], ['go-chi/chi', 'chi']]) if (goMods.includes(`github.com/${mod}`)) frameworks.push(name);
 
   const databases: string[] = [];
   if (has(/\.prisma$/) || pkgDeps.has('prisma')) databases.push('Prisma');
@@ -257,23 +260,37 @@ export function detectStack(paths: string[], read: (p: string) => string | undef
 export function renderMapYaml(map: ProjectMap, stack?: StackInfo): string {
   const header = [
     '# ─────────────────────────────────────────────────────────────────────────────',
-    '# DiffBoard — cartographie du projet',
-    '#',
-    '# Générée par `diffboard init`, à enrichir puis versionner. Chaque rapport de PR la lit',
-    "# de façon déterministe (aucun appel à un LLM). Vous pouvez la compléter à la main ou",
-    '# demander à un agent de le faire une fois (voir skills/diffboard-map/SKILL.md).',
-    '#',
-    '# - modules[].paths : globs (picomatch). Le glob le plus spécifique gagne.',
-    '# - modules[].layer : id d\'une couche ci-dessous.',
-    '# - modules[].critical : zone critique (auth, paiement…) → risque accru.',
-    '# - rules : dépendances interdites entre couches ou modules, ex. :',
-    '#     - { from: ui, to: data, reason: "L\'UI passe par l\'API" }',
-    '#     - { from: domain, to: ui, reason: "Le domaine ne dépend pas de l\'interface" }',
+    ...tr(
+      `# DiffBoard — cartographie du projet
+#
+# Générée par \`diffboard init\`, à enrichir puis versionner. Chaque rapport de PR la lit
+# de façon déterministe (aucun appel à un LLM). Vous pouvez la compléter à la main ou
+# demander à un agent de le faire une fois (voir skills/diffboard-map/SKILL.md).
+#
+# - modules[].paths : globs (picomatch). Le glob le plus spécifique gagne.
+# - modules[].layer : id d'une couche ci-dessous.
+# - modules[].critical : zone critique (auth, paiement…) → risque accru.
+# - rules : dépendances interdites entre couches ou modules, ex. :
+#     - { from: ui, to: data, reason: "L'UI passe par l'API" }
+#     - { from: domain, to: ui, reason: "Le domaine ne dépend pas de l'interface" }`,
+      `# DiffBoard — project map
+#
+# Generated by \`diffboard init\`, to be enriched then committed. Every PR report reads it
+# deterministically (no LLM call). You can complete it by hand or ask an agent
+# to do it once (see skills/diffboard-map/SKILL.md).
+#
+# - modules[].paths: globs (picomatch). The most specific glob wins.
+# - modules[].layer: id of a layer below.
+# - modules[].critical: critical area (auth, payments…) → higher risk.
+# - rules: forbidden dependencies between layers or modules, e.g.:
+#     - { from: ui, to: data, reason: "The UI goes through the API" }
+#     - { from: domain, to: ui, reason: "The domain does not depend on the UI" }`,
+    ).split('\n'),
     ...(stack
       ? [
           '#',
-          `# Stack détectée : ${[...stack.frameworks, ...stack.databases, ...stack.apis].join(', ') || '—'}`,
-          `# Langages : ${stack.languages.map((l) => `${l.name} (${l.files})`).join(', ') || '—'}`,
+          `# ${tr('Stack détectée :', 'Detected stack:')} ${[...stack.frameworks, ...stack.databases, ...stack.apis].join(', ') || '—'}`,
+          `# ${tr('Langages :', 'Languages:')} ${stack.languages.map((l) => `${l.name} (${l.files})`).join(', ') || '—'}`,
         ]
       : []),
     '# ─────────────────────────────────────────────────────────────────────────────',

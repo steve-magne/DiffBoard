@@ -9,15 +9,39 @@ export interface ExportedSymbol {
   signature: string;
 }
 
+const FUNCTION_KINDS = new Set(['function', 'def', 'func', 'fn', 'method', 'fun']);
 const norm = (s: string) => s.trim().replace(/\s+/g, ' ').replace(/\s*\{$/, '').replace(/[;,]$/, '');
+
+/**
+ * Forme canonique d'une signature pour la comparaison : un reformatage (Prettier, gofmt, black) qui change
+ * les guillemets, les espaces autour de la ponctuation ou les virgules finales n'est pas une modification.
+ * ponytail: `'a'` et `"a"` sont confondus dans tous les langages ; un littéral char dans une signature est rare.
+ */
+export const sameSignature = (a: string | undefined, b: string | undefined) => {
+  const canon = (s: string) => s.replace(/['`]/g, '"').replace(/\s*([^\w\s$])\s*/g, '$1').replace(/,([)\]}>])/g, '$1');
+  return a === b || (a !== undefined && b !== undefined && canon(a) === canon(b));
+};
 
 /** Symboles publics d'un fichier, par analyse lexicale ligne à ligne. */
 export function extractExports(file: string, content: string): ExportedSymbol[] {
   const lang = languageOf(file);
   const lines = content.split('\n');
   const out: ExportedSymbol[] = [];
+  // Déclaration repliée sur plusieurs lignes (Prettier, black) : lue jusqu'à la parenthèse fermante.
+  // ponytail: parenthèses dans une chaîne non gérées, plafond de 30 lignes.
+  const declaration = (i: number) => {
+    let text = lines[i];
+    const depth = (s: string) => (s.match(/\(/g)?.length ?? 0) - (s.match(/\)/g)?.length ?? 0);
+    for (let j = i + 1, d = depth(text); d > 0 && j < lines.length && j < i + 30; j++) {
+      text += ` ${lines[j].trim()}`;
+      d += depth(lines[j]);
+    }
+    return norm(text);
+  };
+  // Seules les fonctions ont une liste de paramètres à lire : `export const h = wrap((req) => {` engloberait le corps.
+  const params = (kind: string, i: number) => FUNCTION_KINDS.has(kind) || /=\s*(?:async\s*)?\(\s*$/.test(lines[i]);
   const add = (name: string, kind: string, i: number) => {
-    if (!out.some((s) => s.name === name)) out.push({ name, kind, line: i + 1, signature: norm(lines[i]) });
+    if (!out.some((s) => s.name === name)) out.push({ name, kind, line: i + 1, signature: params(kind, i) ? declaration(i) : norm(lines[i]) });
   };
 
   lines.forEach((line, i) => {
@@ -45,7 +69,7 @@ export function extractExports(file: string, content: string): ExportedSymbol[] 
         else if ((m = line.match(/^class\s+([A-Za-z]\w*)/))) add(m[1], 'class', i);
         break;
       case 'go':
-        if ((m = line.match(/^func\s+(?:\([^)]*\)\s*)?([A-Z]\w*)\s*[[(]/))) add(m[1], 'func', i);
+        if ((m = line.match(/^func\s+(\([^)]*\)\s*)?([A-Z]\w*)\s*[[(]/))) add(m[2], m[1] ? 'method' : 'func', i);
         else if ((m = line.match(/^type\s+([A-Z]\w*)\s+(struct|interface|\w+)/))) add(m[1], m[2] === 'struct' || m[2] === 'interface' ? m[2] : 'type', i);
         else if ((m = line.match(/^(?:var|const)\s+([A-Z]\w*)/))) add(m[1], 'var', i);
         break;
@@ -79,7 +103,7 @@ export function diffSymbols(file: string, before: string | undefined, after: str
   for (const [name, s] of b) {
     const old = a.get(name);
     if (!old) changes.push({ name, kind: s.kind, change: 'added', line: s.line });
-    else if (old.signature !== s.signature) changes.push({ name, kind: s.kind, change: 'modified', line: s.line });
+    else if (!sameSignature(old.signature, s.signature)) changes.push({ name, kind: s.kind, change: 'modified', line: s.line });
   }
   for (const [name, s] of a) if (!b.has(name)) changes.push({ name, kind: s.kind, change: 'removed' });
   return changes;

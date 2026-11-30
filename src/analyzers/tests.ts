@@ -12,6 +12,7 @@ import { resolveImport } from '../graph/imports.js';
 import type { DisabledKind, DisabledTest, FileChange, FileKind, Finding, TestFileChange, TestsResult, UntestedChange } from '../types/index.js';
 import { redact } from './security.js';
 import { cmp, finding, insideLiteral, uniqueFindings } from './util.js';
+import { list, tr } from '../i18n.js';
 
 const MAX_TEXT = 120;
 
@@ -22,7 +23,7 @@ const clip = (s: string) => {
   const t = redact(s.trim());
   return t.length > MAX_TEXT ? `${t.slice(0, MAX_TEXT - 1)}…` : t;
 };
-const quoteList = (names: string[], max = 3) => `${names.slice(0, max).map((n) => `« ${n} »`).join(', ')}${names.length > max ? ` et ${names.length - max} autre(s)` : ''}`;
+const quoteList = (names: string[], max = 3) => list(names.map((n) => tr(`« ${n} »`, `“${n}”`)), max);
 
 // ───────────────────────────── familles de fichiers ─────────────────────────────
 
@@ -276,10 +277,10 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
       if (f.status === 'deleted') {
         const stillThere = covers.filter((c) => ctx.fileByPath.get(c)?.status !== 'deleted');
         findings.push(
-          finding('tests', stillThere.length || !covers.length ? 'warning' : 'info', `test-deleted:${f.path}`, 'Fichier de test supprimé', {
+          finding('tests', stillThere.length || !covers.length ? 'warning' : 'info', `test-deleted:${f.path}`, tr('Fichier de test supprimé', 'Test file deleted'), {
             detail: [
-              before.length ? `${before.length} cas de test disparaissent : ${quoteList(before)}.` : 'Aucun cas de test reconnu dans ce fichier.',
-              stillThere.length ? `Le code qu'il vérifiait existe toujours : ${stillThere.join(', ')}.` : covers.length ? "Le code qu'il vérifiait est également supprimé." : '',
+              before.length ? tr(`${before.length} cas de test disparaissent : ${quoteList(before)}.`, `${before.length} test case(s) disappear: ${quoteList(before)}.`) : tr('Aucun cas de test reconnu dans ce fichier.', 'No test case recognized in this file.'),
+              stillThere.length ? tr(`Le code qu'il vérifiait existe toujours : ${stillThere.join(', ')}.`, `The code it checked still exists: ${stillThere.join(', ')}.`) : covers.length ? tr("Le code qu'il vérifiait est également supprimé.", 'The code it checked is deleted too.') : '',
             ]
               .filter(Boolean)
               .join(' '),
@@ -289,8 +290,8 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
       } else if (removed.length > added.length) {
         const n = removed.length - added.length;
         findings.push(
-          finding('tests', 'warning', `cases-removed:${f.path}`, n > 1 ? `${n} cas de test retirés` : 'Cas de test retiré', {
-            detail: `${quoteList(removed)} — vérifier qu'ils sont devenus inutiles et n'ont pas été supprimés pour faire passer la CI.`,
+          finding('tests', 'warning', `cases-removed:${f.path}`, n > 1 ? tr(`${n} cas de test retirés`, `${n} test cases removed`) : tr('Cas de test retiré', 'Test case removed'), {
+            detail: `${quoteList(removed)} — ${tr("vérifier qu'ils sont devenus inutiles et n'ont pas été supprimés pour faire passer la CI.", 'check that they became useless and were not deleted to make CI pass.')}`,
             file: f.path,
           }),
         );
@@ -305,12 +306,12 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
       }
       disabled.push(...found);
       const byKind = (k: DisabledKind) => found.filter((d) => d.kind === k);
-      const count = (list: DisabledTest[]) => (list.length > 1 ? `\n(${list.length} occurrences dans ce fichier)` : '');
+      const count = (list: DisabledTest[]) => (list.length > 1 ? tr(`\n(${list.length} occurrences dans ce fichier)`, `\n(${list.length} occurrences in this file)`) : '');
       const only = byKind('only');
       if (only.length) {
         findings.push(
-          finding('tests', 'critical', `focused:${f.path}`, 'Test focalisé ajouté (.only)', {
-            detail: `${only[0].text}${count(only)}\nSeul ce test s'exécute : le reste de la suite est ignoré et la CI peut passer au vert sans rien vérifier. À retirer avant la fusion.`,
+          finding('tests', 'critical', `focused:${f.path}`, tr('Test focalisé ajouté (.only)', 'Focused test added (.only)'), {
+            detail: `${only[0].text}${count(only)}\n${tr("Seul ce test s'exécute : le reste de la suite est ignoré et la CI peut passer au vert sans rien vérifier. À retirer avant la fusion.", 'Only this test runs: the rest of the suite is skipped and CI can go green without checking anything. Remove before merging.')}`,
             file: f.path,
             line: only[0].line,
           }),
@@ -319,8 +320,8 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
       const skip = byKind('skip');
       if (skip.length) {
         findings.push(
-          finding('tests', 'warning', `disabled:${f.path}`, skip.length > 1 ? `${skip.length} tests désactivés` : 'Test désactivé', {
-            detail: `${skip[0].text}${count(skip)}\nCe test ne s'exécute plus : s'assurer qu'il ne masque pas une régression et prévoir sa réactivation.`,
+          finding('tests', 'warning', `disabled:${f.path}`, skip.length > 1 ? tr(`${skip.length} tests désactivés`, `${skip.length} tests disabled`) : tr('Test désactivé', 'Test disabled'), {
+            detail: `${skip[0].text}${count(skip)}\n${tr("Ce test ne s'exécute plus : s'assurer qu'il ne masque pas une régression et prévoir sa réactivation.", 'This test no longer runs: make sure it does not hide a regression and plan to re-enable it.')}`,
             file: f.path,
             line: skip[0].line,
           }),
@@ -329,7 +330,7 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
       const todo = byKind('todo');
       if (todo.length) {
         findings.push(
-          finding('tests', 'info', `todo:${f.path}`, todo.length > 1 ? `${todo.length} tests à écrire (todo)` : 'Test à écrire (todo)', {
+          finding('tests', 'info', `todo:${f.path}`, todo.length > 1 ? tr(`${todo.length} tests à écrire (todo)`, `${todo.length} tests to write (todo)`) : tr('Test à écrire (todo)', 'Test to write (todo)'), {
             detail: `${todo[0].text}${count(todo)}`,
             file: f.path,
             line: todo[0].line,
@@ -367,11 +368,18 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
       const mod = modules.get(f.module);
       const mockedBy = changedTests.filter((t) => t.mocked?.includes(f.path)).map((t) => t.file);
       findings.push(
-        finding('tests', 'warning', `critical-untested:${f.path}`, 'Code critique modifié sans test', {
+        finding('tests', 'warning', `critical-untested:${f.path}`, tr('Code critique modifié sans test', 'Critical code changed without tests'), {
           detail: [
-            `+${f.additions} lignes dans ${mod?.critical ? `le module critique ${mod.name}` : 'une zone critique'} sans test modifié qui l'exerce.`,
-            mockedBy.length ? `${mockedBy.join(', ')} le remplace par un mock : il n'y est pas réellement exécuté.` : '',
-            entry.testFile ? `Compléter ${entry.testFile}, qui le couvre déjà.` : mockedBy.length ? 'Ajouter un test qui exerce le vrai code.' : "Aucun test existant ne l'importe : en ajouter un.",
+            tr(
+              `+${f.additions} lignes dans ${mod?.critical ? `le module critique ${mod.name}` : 'une zone critique'} sans test modifié qui l'exerce.`,
+              `+${f.additions} lines in ${mod?.critical ? `critical module ${mod.name}` : 'a critical area'} without a changed test exercising it.`,
+            ),
+            mockedBy.length ? tr(`${mockedBy.join(', ')} le remplace par un mock : il n'y est pas réellement exécuté.`, `${mockedBy.join(', ')} replaces it with a mock: it is not actually executed there.`) : '',
+            entry.testFile
+              ? tr(`Compléter ${entry.testFile}, qui le couvre déjà.`, `Extend ${entry.testFile}, which already covers it.`)
+              : mockedBy.length
+                ? tr('Ajouter un test qui exerce le vrai code.', 'Add a test that exercises the real code.')
+                : tr("Aucun test existant ne l'importe : en ajouter un.", 'No existing test imports it: add one.'),
           ]
             .filter(Boolean)
             .join(' '),
@@ -386,8 +394,8 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
   const snapshots = ctx.files.filter((f) => SNAPSHOT.test(f.path)).map((f) => f.path).sort();
   if (snapshots.length) {
     findings.push(
-      finding('tests', 'info', 'snapshots', snapshots.length > 1 ? `${snapshots.length} fichiers de snapshots régénérés` : 'Snapshot régénéré', {
-        detail: 'Une mise à jour en bloc (--update) accepte toutes les différences : vérifier dans le diff que les changements de rendu sont voulus.',
+      finding('tests', 'info', 'snapshots', snapshots.length > 1 ? tr(`${snapshots.length} fichiers de snapshots régénérés`, `${snapshots.length} snapshot files regenerated`) : tr('Snapshot régénéré', 'Snapshot regenerated'), {
+        detail: tr('Une mise à jour en bloc (--update) accepte toutes les différences : vérifier dans le diff que les changements de rendu sont voulus.', 'A bulk update (--update) accepts every difference: check in the diff that the rendering changes are intended.'),
         file: snapshots[0],
       }),
     );

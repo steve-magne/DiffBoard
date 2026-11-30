@@ -2,6 +2,7 @@ import type { ElementDefinition } from 'cytoscape';
 import type { ArchEdge, ArchitectureResult, ArchModule } from '../../../../src/types/index.js';
 import { fmt, plural, STATUS_LABEL } from '../../format';
 import { laneLayout, routeKey, segmentStyle, type Point } from './layout';
+import { tr } from '../../../../src/i18n.js';
 
 // Construction des éléments Cytoscape des deux vues (Modules, Fichiers) à partir du rapport.
 
@@ -47,8 +48,8 @@ export function laneOf(m: ArchModule, layers: Set<string>): string {
 }
 
 export function laneName(arch: ArchitectureResult, lane: string): string {
-  if (lane === UNMAPPED_LANE) return 'Hors cartographie';
-  if (lane === NONE_LANE) return 'Sans couche';
+  if (lane === UNMAPPED_LANE) return tr('Hors cartographie', 'Outside the map');
+  if (lane === NONE_LANE) return tr('Sans couche', 'No layer');
   return arch.layers.find((l) => l.id === lane)?.name ?? lane;
 }
 
@@ -80,7 +81,7 @@ export function cycleEdges(arch: ArchitectureResult): Set<string> {
   return out;
 }
 
-export const edgeLabel = (e: ArchEdge) => `${plural(e.weight, 'import')}${e.newImports && e.status !== 'added' ? ` · +${fmt(e.newImports)}` : ''}`;
+export const edgeLabel = (e: ArchEdge) => `${plural(e.weight, 'import', 'import')}${e.newImports && e.status !== 'added' ? ` · +${fmt(e.newImports)}` : ''}`;
 
 const edgeWidth = (weight: number) => 1.3 + Math.min(2.7, Math.log2(Math.max(1, weight)));
 // ponytail: largeur de texte estimée (≈ 7 px par caractère à 12,5 px) ; mesurer via canvas si besoin.
@@ -181,7 +182,7 @@ export function moduleElements(arch: ArchitectureResult, visible: Set<string>): 
       group: 'edges',
       data: {
         id, source: moduleCyId(e.from), target: moduleCyId(e.to), w, vw: Math.max(w + 1.2, 3.6), label: edgeLabel(e), sw: seg?.weights, sd: seg?.distances, cpd,
-        tip: `${name.get(e.from)} → ${name.get(e.to)} · ${edgeLabel(e)}${e.violation && e.status !== 'removed' ? ' · règle enfreinte' : ''}`,
+        tip: `${name.get(e.from)} → ${name.get(e.to)} · ${edgeLabel(e)}${e.violation && e.status !== 'removed' ? tr(' · règle enfreinte', ' · rule broken') : ''}`,
       },
       classes: classes.filter(Boolean).join(' '),
     });
@@ -216,7 +217,7 @@ export function fileElements(arch: ArchitectureResult, moduleName: (id: string) 
     const label = labels.get(n.id)!;
     out.push({
       group: 'nodes',
-      data: { id: fileCyId(n.id), parent: `g:${n.module}`, label, w: Math.round(Math.max(70, textWidth(label, 6.8) + 22)), tip: `${n.id} — ouvrir dans l'onglet Fichiers` },
+      data: { id: fileCyId(n.id), parent: `g:${n.module}`, label, w: Math.round(Math.max(70, textWidth(label, 6.8) + 22)), tip: `${n.id} — ${tr("ouvrir dans l'onglet Fichiers", 'open in the Files tab')}` },
       classes: `file st-${n.status}${n.change ? ` ch-${n.change}` : ''}`,
     });
   }

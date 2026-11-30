@@ -8,33 +8,41 @@ import type { TabProps } from './types';
 import { Compare, isMode, Regions, SHOT_BADGE, SHOT_LABEL, ShotImg, type Mode } from './ui/Compare';
 import { fmtMismatch, isColor, isDifferent, ROUTE_FILTERS, routeMatches, routeTree, thumbAspect, thumbOffset, treeRowKey, viewportsOf, type RouteFilter } from './ui/model';
 import './Ui.css';
+import { tr } from '../../../src/i18n.js';
 
-const ROUTE_LABEL: Record<UiRoute['status'], string> = { added: 'Ajoutée', modified: 'Modifiée', deleted: 'Supprimée', impacted: 'Impactée' };
+const ROUTE_LABEL: Record<UiRoute['status'], string> = { added: tr('Ajoutée', 'Added'), modified: tr('Modifiée', 'Changed'), deleted: tr('Supprimée', 'Deleted'), impacted: tr('Impactée', 'Impacted') };
 
 // ───────────────────────────── Chiffres clés ─────────────────────────────
 
 function KeyFigures({ ui }: { ui: UiResult }) {
   const count = (s: UiRoute['status'][]) => ui.routes.filter((r) => s.includes(r.status)).length;
   const routeHint = [
-    count(['modified', 'added']) && plural(count(['modified', 'added']), 'modifiée'),
-    count(['impacted']) && plural(count(['impacted']), 'indirecte'),
-    count(['deleted']) && plural(count(['deleted']), 'supprimée'),
+    count(['modified', 'added']) && plural(count(['modified', 'added']), 'modifiée', 'changed', 'modifiées', 'changed'),
+    count(['impacted']) && plural(count(['impacted']), 'indirecte', 'indirect', 'indirectes', 'indirect'),
+    count(['deleted']) && plural(count(['deleted']), 'supprimée', 'deleted', 'supprimées', 'deleted'),
   ].filter(Boolean);
   const propsChanged = ui.components.filter((c) => c.propsAdded.length || c.propsRemoved.length).length;
   const added = ui.components.filter((c) => c.status === 'added').length;
-  const compHint = [added && plural(added, 'nouveau', 'nouveaux'), propsChanged && `${fmt(propsChanged)} API de props modifiée${propsChanged > 1 ? 's' : ''}`].filter(Boolean);
+  const compHint = [
+    added && plural(added, 'nouveau', 'new', 'nouveaux', 'new'),
+    propsChanged && tr(`${fmt(propsChanged)} API de props modifiée${propsChanged > 1 ? 's' : ''}`, `${fmt(propsChanged)} props API${propsChanged > 1 ? 's' : ''} changed`),
+  ].filter(Boolean);
   const tokens = ui.styles.reduce((n, s) => n + s.tokens.length, 0);
   const diff = ui.screenshots.filter(isDifferent);
   const worst = Math.max(0, ...diff.map((s) => s.mismatch));
   return (
     <div class="grid grid-4">
-      <Stat label="Pages concernées" value={fmt(ui.routes.length)} hint={routeHint.join(' · ') || 'aucune page détectée'} />
-      <Stat label="Composants" value={fmt(ui.components.length)} hint={compHint.join(' · ') || (ui.components.length ? 'modifiés' : '—')} />
-      <Stat label="Feuilles de style" value={fmt(ui.styles.length)} hint={tokens ? plural(tokens, 'variable modifiée', 'variables modifiées') : ui.styles.length ? 'sélecteurs touchés' : '—'} />
+      <Stat label={tr('Pages concernées', 'Affected pages')} value={fmt(ui.routes.length)} hint={routeHint.join(' · ') || tr('aucune page détectée', 'no page detected')} />
+      <Stat label={tr('Composants', 'Components')} value={fmt(ui.components.length)} hint={compHint.join(' · ') || (ui.components.length ? tr('modifiés', 'changed') : '—')} />
       <Stat
-        label="Captures différentes"
+        label={tr('Feuilles de style', 'Stylesheets')}
+        value={fmt(ui.styles.length)}
+        hint={tokens ? plural(tokens, 'variable modifiée', 'variable changed', 'variables modifiées', 'variables changed') : ui.styles.length ? tr('sélecteurs touchés', 'selectors touched') : '—'}
+      />
+      <Stat
+        label={tr('Captures différentes', 'Different screenshots')}
         value={ui.screenshots.length ? `${fmt(diff.length)} / ${fmt(ui.screenshots.length)}` : '—'}
-        hint={ui.screenshots.length ? (worst ? `écart max ${fmtMismatch(worst)}` : 'rendu identique') : 'captures non fournies'}
+        hint={ui.screenshots.length ? (worst ? tr(`écart max ${fmtMismatch(worst)}`, `max difference ${fmtMismatch(worst)}`) : tr('rendu identique', 'identical rendering')) : tr('captures non fournies', 'screenshots not provided')}
       />
     </div>
   );
@@ -47,14 +55,14 @@ function ShotCard({ shot, aspect, onOpen }: { shot: Screenshot; aspect: number; 
   const sized = shot.width > 0 && shot.height > 0;
   const sub =
     shot.status === 'changed'
-      ? `${fmtMismatch(shot.mismatch)} des pixels · ${plural(shot.regions.length, 'zone')}`
+      ? tr(`${fmtMismatch(shot.mismatch)} des pixels · ${plural(shot.regions.length, 'zone', 'area')}`, `${fmtMismatch(shot.mismatch)} of pixels · ${plural(shot.regions.length, 'zone', 'area')}`)
       : shot.status === 'added'
-        ? 'Nouvelle page'
+        ? tr('Nouvelle page', 'New page')
         : shot.status === 'removed'
-          ? (shot.error ?? 'Absente du head')
-          : 'Rendu identique';
+          ? (shot.error ?? tr('Absente du head', 'Missing from head'))
+          : tr('Rendu identique', 'Identical rendering');
   return (
-    <button type="button" class={`ui-shot ${shot.status}`} onClick={onOpen} aria-label={`Comparer ${shot.route} (${shot.viewport}) : ${SHOT_LABEL[shot.status]}`}>
+    <button type="button" class={`ui-shot ${shot.status}`} onClick={onOpen} aria-label={tr(`Comparer ${shot.route} (${shot.viewport}) : ${SHOT_LABEL[shot.status]}`, `Compare ${shot.route} (${shot.viewport}): ${SHOT_LABEL[shot.status]}`)}>
       <span class="ui-thumb" style={{ aspectRatio: String(aspect) }}>
         {src ? (
           <span
@@ -67,7 +75,7 @@ function ShotCard({ shot, aspect, onOpen }: { shot: Screenshot; aspect: number; 
         ) : (
           <span class="ui-missing">
             <Icon name="image" size={22} />
-            Aucune image
+            {tr('Aucune image', 'No image')}
           </span>
         )}
       </span>
@@ -92,17 +100,17 @@ function Gallery(props: { shots: Screenshot[]; viewport: string; viewports: stri
   const aspect = thumbAspect(inViewport);
   return (
     <Card
-      title="Captures d’écran"
+      title={tr('Captures d’écran', 'Screenshots')}
       icon="image"
       actions={
         <>
           {different.length > 0 && different.length < inViewport.length && (
-            <div class="seg" role="group" aria-label="Captures affichées">
+            <div class="seg" role="group" aria-label={tr('Captures affichées', 'Displayed screenshots')}>
               <button type="button" aria-pressed={showDiff} onClick={() => setOnlyDiff(true)}>
-                Différentes <span class="count">{different.length}</span>
+                {tr('Différentes', 'Different')} <span class="count">{different.length}</span>
               </button>
               <button type="button" aria-pressed={!showDiff} onClick={() => setOnlyDiff(false)}>
-                Toutes <span class="count">{inViewport.length}</span>
+                {tr('Toutes', 'All')} <span class="count">{inViewport.length}</span>
               </button>
             </div>
           )}
@@ -125,9 +133,9 @@ function Gallery(props: { shots: Screenshot[]; viewport: string; viewports: stri
           ))}
         </div>
       ) : (
-        <Empty title="Aucune capture pour ce viewport" />
+        <Empty title={tr('Aucune capture pour ce viewport', 'No screenshot for this viewport')} />
       )}
-      {!different.length && inViewport.length > 0 && <p class="muted small ui-note">Toutes les pages capturées s’affichent à l’identique entre la base et la PR.</p>}
+      {!different.length && inViewport.length > 0 && <p class="muted small ui-note">{tr('Toutes les pages capturées s’affichent à l’identique entre la base et la PR.', 'Every captured page renders identically between the base and the PR.')}</p>}
     </Card>
   );
 }
@@ -135,19 +143,24 @@ function Gallery(props: { shots: Screenshot[]; viewport: string; viewports: stri
 function HowToCapture() {
   return (
     <Callout>
-      <strong>Aucune capture d’écran dans ce rapport.</strong> Pour comparer visuellement les pages avant / après, démarrez l’application sur chaque
-      version puis :
+      <strong>{tr('Aucune capture d’écran dans ce rapport.', 'No screenshot in this report.')}</strong>{' '}
+      {tr('Pour comparer visuellement les pages avant / après, démarrez l’application sur chaque version puis :', 'To visually compare pages before / after, start the application on each version then:')}
       <pre class="ui-cmd">
         <code>
           {[
-            'diffboard report --json pr.json                    # repère les pages impactées',
-            'diffboard capture --url http://localhost:3000 --out shots/base --from pr.json   # sur la base',
-            'diffboard capture --url http://localhost:3000 --out shots/head --from pr.json   # sur la PR',
+            `diffboard report --json pr.json                    # ${tr('repère les pages impactées', 'finds the impacted pages')}`,
+            `diffboard capture --url http://localhost:3000 --out shots/base --from pr.json   # ${tr('sur la base', 'on the base')}`,
+            `diffboard capture --url http://localhost:3000 --out shots/head --from pr.json   # ${tr('sur la PR', 'on the PR')}`,
             'diffboard report --shots-base shots/base --shots-head shots/head',
           ].join('\n')}
         </code>
       </pre>
-      <span class="small muted">Viewports, délai, éléments masqués et paramètres des routes dynamiques se règlent dans « ui » de .diffboard/config.yml.</span>
+      <span class="small muted">
+        {tr(
+          'Viewports, délai, éléments masqués et paramètres des routes dynamiques se règlent dans « ui » de .diffboard/config.yml.',
+          'Viewports, delay, masked elements and dynamic route parameters are set in “ui” of .diffboard/config.yml.',
+        )}
+      </span>
     </Callout>
   );
 }
@@ -181,9 +194,11 @@ function Pages(props: { ui: UiResult; shotFor: (route: string) => Screenshot | u
   if (!routes.length) {
     return (
       <Card title="Pages" icon="ui">
-        <Empty icon="ui" title="Aucune page détectée">
-          DiffBoard reconnaît les conventions de Next.js (app/ et pages/), Nuxt, SvelteKit, Remix, Astro, les routes déclarées avec React Router ou Vue
-          Router et les pages HTML statiques.
+        <Empty icon="ui" title={tr('Aucune page détectée', 'No page detected')}>
+          {tr(
+            'DiffBoard reconnaît les conventions de Next.js (app/ et pages/), Nuxt, SvelteKit, Remix, Astro, les routes déclarées avec React Router ou Vue Router et les pages HTML statiques.',
+            'DiffBoard recognizes the conventions of Next.js (app/ and pages/), Nuxt, SvelteKit, Remix, Astro, routes declared with React Router or Vue Router and static HTML pages.',
+          )}
         </Empty>
       </Card>
     );
@@ -199,7 +214,7 @@ function Pages(props: { ui: UiResult; shotFor: (route: string) => Screenshot | u
       flush
       actions={
         filters.length > 2 && (
-          <div class="seg" role="group" aria-label="Filtrer les pages">
+          <div class="seg" role="group" aria-label={tr('Filtrer les pages', 'Filter pages')}>
             {filters.map((f) => (
               <button type="button" key={f.id} aria-pressed={f.id === active.id} onClick={() => setFilter(f.id)}>
                 {f.label} <span class="count">{f.n}</span>
@@ -214,11 +229,11 @@ function Pages(props: { ui: UiResult; shotFor: (route: string) => Screenshot | u
           <thead>
             <tr>
               <th>Page</th>
-              <th>Statut</th>
-              <th>Fichier</th>
-              <th>À l’origine</th>
+              <th>{tr('Statut', 'Status')}</th>
+              <th>{tr('Fichier', 'File')}</th>
+              <th>{tr('À l’origine', 'Caused by')}</th>
               <th>
-                <span class="ui-sr">Capture</span>
+                <span class="ui-sr">{tr('Capture', 'Screenshot')}</span>
               </th>
             </tr>
           </thead>
@@ -244,7 +259,7 @@ function Pages(props: { ui: UiResult; shotFor: (route: string) => Screenshot | u
                   <td>{r && <Via route={r} />}</td>
                   <td class="ui-cell-shot">
                     {shot && (
-                      <button type="button" class="btn icon" onClick={() => props.onOpen(shot)} aria-label={`Voir la capture de ${r!.route}`} title="Voir la capture">
+                      <button type="button" class="btn icon" onClick={() => props.onOpen(shot)} aria-label={tr(`Voir la capture de ${r!.route}`, `View the screenshot of ${r!.route}`)} title={tr('Voir la capture', 'View the screenshot')}>
                         <Icon name="image" size={15} />
                       </button>
                     )}
@@ -262,7 +277,7 @@ function Pages(props: { ui: UiResult; shotFor: (route: string) => Screenshot | u
 // ───────────────────────────── Composants ─────────────────────────────
 
 function RouteChips({ routes, max = 4 }: { routes: string[]; max?: number }) {
-  if (!routes.length) return <span class="muted small">aucune page détectée</span>;
+  if (!routes.length) return <span class="muted small">{tr('aucune page détectée', 'no page detected')}</span>;
   return (
     <span class="ui-chips">
       {routes.slice(0, max).map((r) => (
@@ -285,7 +300,7 @@ function Components({ components }: { components: UiComponent[] }) {
     <Card
       title={
         <>
-          Composants <Count n={components.length} />
+          {tr('Composants', 'Components')} <Count n={components.length} />
         </>
       }
       icon="layers"
@@ -295,10 +310,10 @@ function Components({ components }: { components: UiComponent[] }) {
         <table class="table">
           <thead>
             <tr>
-              <th>Composant</th>
-              <th>Statut</th>
+              <th>{tr('Composant', 'Component')}</th>
+              <th>{tr('Statut', 'Status')}</th>
               <th>Props</th>
-              <th>Utilisé par</th>
+              <th>{tr('Utilisé par', 'Used by')}</th>
             </tr>
           </thead>
           <tbody>
@@ -308,7 +323,7 @@ function Components({ components }: { components: UiComponent[] }) {
                   <div class="ui-comp">
                     <strong>{c.name}</strong>
                     <FileLink path={c.file} />
-                    {c.oldFile && <span class="muted small">renommé depuis {c.oldFile}</span>}
+                    {c.oldFile && <span class="muted small">{tr('renommé depuis', 'renamed from')} {c.oldFile}</span>}
                   </div>
                 </td>
                 <td>
@@ -318,12 +333,12 @@ function Components({ components }: { components: UiComponent[] }) {
                   {c.propsAdded.length || c.propsRemoved.length ? (
                     <span class="ui-chips">
                       {c.propsRemoved.map((p) => (
-                        <span class="ui-prop del" key={`-${p}`} title="Prop retirée">
+                        <span class="ui-prop del" key={`-${p}`} title={tr('Prop retirée', 'Prop removed')}>
                           −{p}
                         </span>
                       ))}
                       {c.propsAdded.map((p) => (
-                        <span class="ui-prop add" key={`+${p}`} title={c.status === 'added' ? 'Prop du nouveau composant' : 'Prop ajoutée'}>
+                        <span class="ui-prop add" key={`+${p}`} title={c.status === 'added' ? tr('Prop du nouveau composant', 'Prop of the new component') : tr('Prop ajoutée', 'Prop added')}>
                           +{p}
                         </span>
                       ))}
@@ -362,9 +377,9 @@ function TokenRow({ t }: { t: UiToken }) {
     <tr>
       <td>
         <code class="ui-token">{t.name}</code>
-        {state && <StatusBadge status={state} label={state === 'added' ? 'Ajoutée' : 'Supprimée'} />}
+        {state && <StatusBadge status={state} label={state === 'added' ? tr('Ajoutée', 'Added') : tr('Supprimée', 'Removed')} />}
       </td>
-      <td>{t.scope ? <code class="tag">{t.scope}</code> : <span class="muted small">racine</span>}</td>
+      <td>{t.scope ? <code class="tag">{t.scope}</code> : <span class="muted small">{tr('racine', 'root')}</span>}</td>
       <td>
         <TokenValue value={t.before} />
       </td>
@@ -387,7 +402,7 @@ function StyleBlock({ s }: { s: UiStyleChange }) {
         <span class="spacer" />
         {s.usedBy?.length ? (
           <span class="muted small" title={s.usedBy.join('\n')}>
-            chargée par {plural(s.usedBy.length, 'page')}
+            {tr('chargée par', 'loaded by')} {plural(s.usedBy.length, 'page', 'page')}
           </span>
         ) : null}
       </header>
@@ -397,10 +412,10 @@ function StyleBlock({ s }: { s: UiStyleChange }) {
             <thead>
               <tr>
                 <th>Variable</th>
-                <th>Portée</th>
-                <th>Avant</th>
+                <th>{tr('Portée', 'Scope')}</th>
+                <th>{tr('Avant', 'Before')}</th>
                 <th aria-hidden="true" />
-                <th>Après</th>
+                <th>{tr('Après', 'After')}</th>
               </tr>
             </thead>
             <tbody>
@@ -413,7 +428,7 @@ function StyleBlock({ s }: { s: UiStyleChange }) {
       )}
       {s.selectors.length > 0 ? (
         <div class="ui-selectors">
-          <span class="ui-label">Sélecteurs touchés</span>
+          <span class="ui-label">{tr('Sélecteurs touchés', 'Selectors touched')}</span>
           {s.selectors.map((sel) => (
             <code class="tag" key={sel}>
               {sel}
@@ -421,7 +436,9 @@ function StyleBlock({ s }: { s: UiStyleChange }) {
           ))}
         </div>
       ) : (
-        !s.tokens.length && <p class="muted small">Aucun sélecteur identifiable (fichier ajouté vide, supprimé ou syntaxe non reconnue).</p>
+        !s.tokens.length && (
+          <p class="muted small">{tr('Aucun sélecteur identifiable (fichier ajouté vide, supprimé ou syntaxe non reconnue).', 'No identifiable selector (empty added file, deleted file or unrecognized syntax).')}</p>
+        )
       )}
     </section>
   );
@@ -489,7 +506,7 @@ export function UiTab({ report, route }: TabProps) {
     <Card
       title={
         <>
-          Points d’attention <Count n={ui.findings.length} severity={ui.findings.some((f) => f.severity === 'critical') ? 'critical' : ui.findings.some((f) => f.severity === 'warning') ? 'warning' : 'none'} />
+          {tr('Points d’attention', 'Points of attention')} <Count n={ui.findings.length} severity={ui.findings.some((f) => f.severity === 'critical') ? 'critical' : ui.findings.some((f) => f.severity === 'warning') ? 'warning' : 'none'} />
         </>
       }
       icon="warning"
@@ -502,8 +519,11 @@ export function UiTab({ report, route }: TabProps) {
   return (
     <div class="page ui-page">
       <PageHead
-        title="Interface"
-        description="Pages, composants et styles touchés par la PR — directement ou via le graphe d’imports — et comparaison visuelle avant / après des captures d’écran."
+        title={tr('Interface', 'UI')}
+        description={tr(
+          'Pages, composants et styles touchés par la PR — directement ou via le graphe d’imports — et comparaison visuelle avant / après des captures d’écran.',
+          'Pages, components and styles touched by the PR — directly or through the import graph — and visual before / after comparison of screenshots.',
+        )}
         actions={ui.frameworks.map((f) => (
           <span class="tag" key={f}>
             {f}
@@ -515,9 +535,9 @@ export function UiTab({ report, route }: TabProps) {
         <>
           {attention}
           <Card>
-            <Empty icon="ui" title="Aucun impact sur l’interface">
-              Aucune page, aucun composant ni aucune feuille de style n’est touché par cette PR.
-              {ui.frameworks.length ? ` Frameworks détectés : ${ui.frameworks.join(', ')}.` : ''}
+            <Empty icon="ui" title={tr('Aucun impact sur l’interface', 'No UI impact')}>
+              {tr('Aucune page, aucun composant ni aucune feuille de style n’est touché par cette PR.', 'No page, component or stylesheet is touched by this PR.')}
+              {ui.frameworks.length ? tr(` Frameworks détectés : ${ui.frameworks.join(', ')}.`, ` Detected frameworks: ${ui.frameworks.join(', ')}.`) : ''}
             </Empty>
           </Card>
         </>

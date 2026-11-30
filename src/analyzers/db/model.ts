@@ -1,4 +1,5 @@
 import type { DbOperation, DbOperationKind } from '../../types/index.js';
+import { tr } from '../../i18n.js';
 
 // Modèle de schéma en mémoire, commun à tous les moteurs : les parseurs produisent des opérations
 // (SchemaOp) que l'on rejoue pour reconstruire le schéma à la base et au head.
@@ -458,11 +459,11 @@ export function annotateAlter(op: SchemaOp, table: string, before: ColumnDef, af
   }
   if (before.nullable !== after.nullable) {
     d.nullChange = after.nullable ? 'drop' : 'set';
-    changes.push(after.nullable ? 'accepte NULL' : 'devient NOT NULL');
+    changes.push(after.nullable ? tr('accepte NULL', 'accepts NULL') : tr('devient NOT NULL', 'becomes NOT NULL'));
     if (!after.nullable) op.locking = true;
   }
   if (!sameDefault(before.default, after.default)) {
-    changes.push(after.default === undefined ? 'valeur par défaut retirée' : `valeur par défaut ${after.default}`);
+    changes.push(after.default === undefined ? tr('valeur par défaut retirée', 'default value removed') : `${tr('valeur par défaut', 'default value')} ${after.default}`);
   }
   if (changes.length) op.detail = `${table}.${after.name} : ${changes.join(', ')}`;
 }

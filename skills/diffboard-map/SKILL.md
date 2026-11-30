@@ -37,7 +37,7 @@ Ce que la cartographie change dans les rapports :
 
 ## Commande DiffBoard
 
-Utilise `npx diffboard` si DiffBoard est installé dans le projet, sinon `npx --yes github:steve-magne/DiffBoard`.
+Utilise `npx diffboard` si DiffBoard est installé dans le projet, sinon `npx --yes diffboard`.
 Les exemples ci-dessous écrivent `npx diffboard`.
 
 ## Étapes

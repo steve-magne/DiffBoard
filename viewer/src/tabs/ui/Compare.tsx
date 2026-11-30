@@ -4,22 +4,28 @@ import type { Screenshot } from '../../../../src/types/index.js';
 import { Icon } from '../../components/icons';
 import { StatusBadge } from '../../components/ui';
 import { fmtMismatch, regionStyle, zoomFor } from './model';
+import { tr } from '../../../../src/i18n.js';
 
 // Comparateur plein écran : côte à côte, curseur, superposition, différences, zones.
 
 export type Mode = 'side' | 'slider' | 'overlay' | 'diff' | 'zones';
 
 export const MODES: { id: Mode; label: string }[] = [
-  { id: 'side', label: 'Côte à côte' },
-  { id: 'slider', label: 'Curseur' },
-  { id: 'overlay', label: 'Superposition' },
-  { id: 'diff', label: 'Différences' },
-  { id: 'zones', label: 'Zones' },
+  { id: 'side', label: tr('Côte à côte', 'Side by side') },
+  { id: 'slider', label: tr('Curseur', 'Slider') },
+  { id: 'overlay', label: tr('Superposition', 'Overlay') },
+  { id: 'diff', label: tr('Différences', 'Differences') },
+  { id: 'zones', label: tr('Zones', 'Areas') },
 ];
 
 export const isMode = (m: string | null | undefined): m is Mode => MODES.some((x) => x.id === m);
 
-export const SHOT_LABEL: Record<Screenshot['status'], string> = { changed: 'Différente', unchanged: 'Identique', added: 'Nouvelle', removed: 'Disparue' };
+export const SHOT_LABEL: Record<Screenshot['status'], string> = {
+  changed: tr('Différente', 'Different'),
+  unchanged: tr('Identique', 'Identical'),
+  added: tr('Nouvelle', 'New'),
+  removed: tr('Disparue', 'Gone'),
+};
 export const SHOT_BADGE: Record<Screenshot['status'], string> = { changed: 'modified', unchanged: 'unchanged', added: 'added', removed: 'deleted' };
 
 /** Image de capture : se cale sur la largeur commune et signale proprement un fichier manquant. */
@@ -30,9 +36,9 @@ export function ShotImg(props: { src: string; shot: Screenshot; alt: string; cla
     return (
       <span class="ui-missing">
         <Icon name="image" size={22} />
-        <span>Image introuvable</span>
+        <span>{tr('Image introuvable', 'Image not found')}</span>
         <code>{props.src}</code>
-        <span class="small">Le dossier « shots/ » doit accompagner index.html.</span>
+        <span class="small">{tr('Le dossier « shots/ » doit accompagner index.html.', 'The “shots/” folder must sit next to index.html.')}</span>
       </span>
     );
   }
@@ -219,8 +225,8 @@ export function Compare(props: {
     if (rect.width) setPos(clamp(((e.clientX - rect.left) / rect.width) * 100, 0, 100));
   };
 
-  const base = shot.base ? <ShotImg src={shot.base} shot={shot} alt={`Avant : ${shot.route} (${shot.viewport})`} /> : null;
-  const head = shot.head ? <ShotImg src={shot.head} shot={shot} alt={`Après : ${shot.route} (${shot.viewport})`} /> : null;
+  const base = shot.base ? <ShotImg src={shot.base} shot={shot} alt={`${tr('Avant :', 'Before:')} ${shot.route} (${shot.viewport})`} /> : null;
+  const head = shot.head ? <ShotImg src={shot.head} shot={shot} alt={`${tr('Après :', 'After:')} ${shot.route} (${shot.viewport})`} /> : null;
   const zonesLayer = showZones && <Regions shot={shot} />;
 
   let body: ComponentChildren;
@@ -228,7 +234,9 @@ export function Compare(props: {
     body = (
       <div class="ui-cmp-single">
         <p class="muted small">
-          {shot.status === 'added' ? 'Nouvelle page : aucune capture de la base à comparer.' : 'Cette page n’a pas pu être capturée sur le head : seule la version de base est disponible.'}
+          {shot.status === 'added'
+            ? tr('Nouvelle page : aucune capture de la base à comparer.', 'New page: no base screenshot to compare.')
+            : tr('Cette page n’a pas pu être capturée sur le head : seule la version de base est disponible.', 'This page could not be captured on the head: only the base version is available.')}
         </p>
         <Frame shot={shot}>{head ?? base}</Frame>
       </div>
@@ -240,7 +248,7 @@ export function Compare(props: {
           <figure key={side}>
             <figcaption>
               <span class={`dot ${side === 'base' ? '' : 'modified'}`} />
-              {side === 'base' ? 'Avant' : 'Après'} <span class="muted">· {side}</span>
+              {side === 'base' ? tr('Avant', 'Before') : tr('Après', 'After')} <span class="muted">· {side}</span>
             </figcaption>
             <Frame shot={shot}>
               {side === 'base' ? base : head}
@@ -265,35 +273,35 @@ export function Compare(props: {
         onPointerCancel={() => (dragging.current = false)}
       >
         {base}
-        {shot.head && <ShotImg src={shot.head} shot={shot} alt={`Après : ${shot.route}`} style={{ clipPath: `inset(0 0 0 ${pos}%)` }} />}
+        {shot.head && <ShotImg src={shot.head} shot={shot} alt={`${tr('Après :', 'After:')} ${shot.route}`} style={{ clipPath: `inset(0 0 0 ${pos}%)` }} />}
         {zonesLayer}
         <div class="ui-handle" style={{ left: `${pos}%` }} aria-hidden="true">
           <span />
         </div>
-        <span class="ui-corner l">Avant</span>
-        <span class="ui-corner r">Après</span>
+        <span class="ui-corner l">{tr('Avant', 'Before')}</span>
+        <span class="ui-corner r">{tr('Après', 'After')}</span>
       </Frame>
     );
   } else if (mode === 'overlay') {
     body = (
       <Frame shot={shot}>
         {base}
-        {shot.head && <ShotImg src={shot.head} shot={shot} alt={`Après : ${shot.route}`} style={{ opacity: opacity / 100 }} />}
+        {shot.head && <ShotImg src={shot.head} shot={shot} alt={`${tr('Après :', 'After:')} ${shot.route}`} style={{ opacity: opacity / 100 }} />}
         {zonesLayer}
-        <span class="ui-corner l">Avant {100 - opacity} %</span>
-        <span class="ui-corner r">Après {opacity} %</span>
+        <span class="ui-corner l">{tr(`Avant ${100 - opacity} %`, `Before ${100 - opacity}%`)}</span>
+        <span class="ui-corner r">{tr(`Après ${opacity} %`, `After ${opacity}%`)}</span>
       </Frame>
     );
   } else if (mode === 'diff') {
     body = shot.diff ? (
       <Frame shot={shot}>
-        <ShotImg src={shot.diff} shot={shot} alt={`Différences : ${shot.route}`} />
+        <ShotImg src={shot.diff} shot={shot} alt={`${tr('Différences :', 'Differences:')} ${shot.route}`} />
       </Frame>
     ) : (
       <div class="ui-cmp-none">
         <Icon name="ok" size={28} />
-        <strong>Aucun pixel différent</strong>
-        <span class="muted small">Les deux captures sont identiques au seuil de comparaison près.</span>
+        <strong>{tr('Aucun pixel différent', 'No different pixel')}</strong>
+        <span class="muted small">{tr('Les deux captures sont identiques au seuil de comparaison près.', 'Both screenshots are identical within the comparison threshold.')}</span>
       </div>
     );
   } else {
@@ -310,7 +318,7 @@ export function Compare(props: {
       class="ui-cmp"
       role="dialog"
       aria-modal="true"
-      aria-label={`Comparaison visuelle de ${shot.route} (${shot.viewport})`}
+      aria-label={tr(`Comparaison visuelle de ${shot.route} (${shot.viewport})`, `Visual comparison of ${shot.route} (${shot.viewport})`)}
       tabIndex={-1}
       ref={dialog}
       onKeyDown={trapTab}
@@ -321,7 +329,7 @@ export function Compare(props: {
             {shot.route}
           </code>
           <StatusBadge status={SHOT_BADGE[shot.status]} label={SHOT_LABEL[shot.status]} />
-          {shot.status === 'changed' && <span class="ui-cmp-pct num">{fmtMismatch(shot.mismatch)} des pixels</span>}
+          {shot.status === 'changed' && <span class="ui-cmp-pct num">{tr(`${fmtMismatch(shot.mismatch)} des pixels`, `${fmtMismatch(shot.mismatch)} of pixels`)}</span>}
           {siblings.length > 1 && (
             <div class="seg" role="group" aria-label="Viewport">
               {siblings.map((s) => (
@@ -335,24 +343,24 @@ export function Compare(props: {
         </div>
         <div class="ui-cmp-actions">
           {both && (
-            <div class="seg" role="group" aria-label="Mode de comparaison">
+            <div class="seg" role="group" aria-label={tr('Mode de comparaison', 'Comparison mode')}>
               {MODES.map((m, i) => (
-                <button type="button" key={m.id} aria-pressed={mode === m.id} onClick={() => props.onMode(m.id)} title={`${m.label} (touche ${i + 1})`}>
+                <button type="button" key={m.id} aria-pressed={mode === m.id} onClick={() => props.onMode(m.id)} title={`${m.label} (${tr('touche', 'key')} ${i + 1})`}>
                   {m.label}
                 </button>
               ))}
             </div>
           )}
           <div class="row ui-cmp-nav">
-            <button type="button" class="btn icon" disabled={!prev} onClick={() => prev && props.onOpen(prev)} aria-label="Capture précédente" title="Capture précédente (←)">
+            <button type="button" class="btn icon" disabled={!prev} onClick={() => prev && props.onOpen(prev)} aria-label={tr('Capture précédente', 'Previous screenshot')} title={tr('Capture précédente (←)', 'Previous screenshot (←)')}>
               <Icon name="chevron" size={15} class="ui-flip" />
             </button>
             <span class="muted small num">{idx >= 0 ? `${idx + 1} / ${list.length}` : '—'}</span>
-            <button type="button" class="btn icon" disabled={!next} onClick={() => next && props.onOpen(next)} aria-label="Capture suivante" title="Capture suivante (→)">
+            <button type="button" class="btn icon" disabled={!next} onClick={() => next && props.onOpen(next)} aria-label={tr('Capture suivante', 'Next screenshot')} title={tr('Capture suivante (→)', 'Next screenshot (→)')}>
               <Icon name="chevron" size={15} />
             </button>
           </div>
-          <button type="button" class="btn icon" onClick={props.onClose} aria-label="Fermer le comparateur" title="Fermer (Échap)">
+          <button type="button" class="btn icon" onClick={props.onClose} aria-label={tr('Fermer le comparateur', 'Close the comparator')} title={tr('Fermer (Échap)', 'Close (Esc)')}>
             <Icon name="plus" size={17} class="ui-x" />
           </button>
         </div>
@@ -361,50 +369,57 @@ export function Compare(props: {
       <div class="ui-cmp-tools">
         {shot.error && (
           <span class="badge warning" title={shot.error}>
-            Capture en échec : {shot.error}
+            {tr('Capture en échec :', 'Screenshot failed:')} {shot.error}
           </span>
         )}
         {both && mode === 'slider' && (
           <label class="ui-range">
-            <span>Avant</span>
-            <input type="range" min={0} max={100} value={Math.round(pos)} onInput={(e) => setPos(Number(e.currentTarget.value))} aria-label="Position du curseur avant / après" />
-            <span>Après</span>
+            <span>{tr('Avant', 'Before')}</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(pos)}
+              onInput={(e) => setPos(Number(e.currentTarget.value))}
+              aria-label={tr('Position du curseur avant / après', 'Before / after slider position')}
+            />
+            <span>{tr('Après', 'After')}</span>
           </label>
         )}
         {both && mode === 'overlay' && (
           <label class="ui-range">
-            <span>Opacité de l’après</span>
-            <input type="range" min={0} max={100} value={opacity} onInput={(e) => setOpacity(Number(e.currentTarget.value))} aria-label="Opacité de la capture après" />
-            <span class="num">{opacity} %</span>
+            <span>{tr('Opacité de l’après', 'After opacity')}</span>
+            <input type="range" min={0} max={100} value={opacity} onInput={(e) => setOpacity(Number(e.currentTarget.value))} aria-label={tr('Opacité de la capture après', 'Opacity of the after screenshot')} />
+            <span class="num">{tr(`${opacity} %`, `${opacity}%`)}</span>
           </label>
         )}
         {both && (mode === 'side' || mode === 'slider' || mode === 'overlay') && shot.regions.length > 0 && (
           <button type="button" class="btn" aria-pressed={showZones} onClick={() => setShowZones(!showZones)}>
             <Icon name="eye" size={14} />
-            Zones changées
+            {tr('Zones changées', 'Changed areas')}
           </button>
         )}
         {both && mode === 'diff' && shot.diff && (
           <div class="legend">
             <span>
-              <i class="ui-key red" /> pixels différents
+              <i class="ui-key red" /> {tr('pixels différents', 'different pixels')}
             </span>
             <span>
-              <i class="ui-key yellow" /> anticrénelage (ignoré)
+              <i class="ui-key yellow" /> {tr('anticrénelage (ignoré)', 'anti-aliasing (ignored)')}
             </span>
             <span>
-              <i class="ui-key gray" /> contenu identique, estompé
+              <i class="ui-key gray" /> {tr('contenu identique, estompé', 'identical content, faded')}
             </span>
           </div>
         )}
         {both && mode === 'zones' && (
           <>
-            <div class="seg" role="group" aria-label="Image affichée">
+            <div class="seg" role="group" aria-label={tr('Image affichée', 'Displayed image')}>
               <button type="button" aria-pressed={zoneSide === 'head'} onClick={() => setZoneSide('head')}>
-                Après
+                {tr('Après', 'After')}
               </button>
               <button type="button" aria-pressed={zoneSide === 'base'} onClick={() => setZoneSide('base')}>
-                Avant
+                {tr('Avant', 'Before')}
               </button>
             </div>
             <button
@@ -418,12 +433,12 @@ export function Compare(props: {
               }}
             >
               <Icon name="fit" size={14} />
-              Ajuster à l’écran
+              {tr('Ajuster à l’écran', 'Fit to screen')}
             </button>
           </>
         )}
         <span class="spacer" />
-        <span class="muted small ui-cmp-hint">← → captures · 1–5 modes · Échap fermer</span>
+        <span class="muted small ui-cmp-hint">{tr('← → captures · 1–5 modes · Échap fermer', '← → screenshots · 1–5 modes · Esc close')}</span>
       </div>
 
       <div class="ui-cmp-body">
@@ -431,9 +446,9 @@ export function Compare(props: {
           {body}
         </div>
         {both && mode === 'zones' && (
-          <aside class="ui-cmp-zones" aria-label="Zones changées">
+          <aside class="ui-cmp-zones" aria-label={tr('Zones changées', 'Changed areas')}>
             <h3>
-              Zones changées <span class="count">{shot.regions.length}</span>
+              {tr('Zones changées', 'Changed areas')} <span class="count">{shot.regions.length}</span>
             </h3>
             {shot.regions.length ? (
               <ol>
@@ -445,7 +460,7 @@ export function Compare(props: {
                         <span class="num">
                           {r.w} × {r.h} px
                         </span>
-                        <span class="muted small num"> à {r.x}, {r.y}</span>
+                        <span class="muted small num"> {tr('à', 'at')} {r.x}, {r.y}</span>
                       </span>
                       <Icon name="search" size={14} />
                     </button>
@@ -453,7 +468,7 @@ export function Compare(props: {
                 ))}
               </ol>
             ) : (
-              <p class="muted small">Aucune zone : les captures sont identiques au seuil de comparaison près.</p>
+              <p class="muted small">{tr('Aucune zone : les captures sont identiques au seuil de comparaison près.', 'No area: the screenshots are identical within the comparison threshold.')}</p>
             )}
           </aside>
         )}

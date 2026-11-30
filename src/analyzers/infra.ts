@@ -11,6 +11,7 @@ import { parseJsonc } from '../graph/imports.js';
 import type { EnvVarChange, FileChange, Finding, InfraCategory, InfraItem, InfraResult } from '../types/index.js';
 import { isEnvFile, isEnvTemplate, redact } from './security.js';
 import { cmp, finding, uniqueFindings } from './util.js';
+import { tr } from '../i18n.js';
 
 export { isEnvFile, isEnvTemplate };
 
@@ -46,9 +47,9 @@ function change(label: string, before: unknown, after: unknown): string | undefi
   const b = blank(before) ? undefined : short(before);
   const a = blank(after) ? undefined : short(after);
   if (b === a) return undefined;
-  if (b === undefined) return `${label} : ${a} (ajouté)`;
-  if (a === undefined) return `${label} : ${b} → (retiré)`;
-  return `${label} : ${b} → ${a}`;
+  if (b === undefined) return tr(`${label} : ${a} (ajouté)`, `${label}: ${a} (added)`);
+  if (a === undefined) return tr(`${label} : ${b} → (retiré)`, `${label}: ${b} → (removed)`);
+  return tr(`${label} : ${b} → ${a}`, `${label}: ${b} → ${a}`);
 }
 
 /** Différence d'ensembles en conservant l'ordre d'apparition (déterministe). */
@@ -119,19 +120,19 @@ function mapFacts(
       if (b !== undefined) b = '••••';
       if (a !== undefined) a = '••••';
     }
-    if (b === undefined) facts.push(`${label(k)} : ${short(a)} (ajouté)`);
-    else if (a === undefined) facts.push(`${label(k)} : ${short(b)} (retiré)`);
-    else facts.push(`${label(k)} : ${short(b)} → ${short(a)}`);
+    if (b === undefined) facts.push(tr(`${label(k)} : ${short(a)} (ajouté)`, `${label(k)}: ${short(a)} (added)`));
+    else if (a === undefined) facts.push(tr(`${label(k)} : ${short(b)} (retiré)`, `${label(k)}: ${short(b)} (removed)`));
+    else facts.push(tr(`${label(k)} : ${short(b)} → ${short(a)}`, `${label(k)}: ${short(b)} → ${short(a)}`));
   }
   return facts;
 }
 
 /** Repli : lignes ajoutées / retirées (fichiers ligne à ligne : .gitignore, CODEOWNERS…). */
-function lineFacts(before: string | undefined, after: string | undefined, noun = 'Ligne', max = 10): string[] {
+function lineFacts(before: string | undefined, after: string | undefined, noun: [string, string] = ['Ligne', 'Line'], max = 10): string[] {
   const norm = (t?: string) => (t ?? '').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   const { added, removed } = setDiff(norm(before), norm(after));
-  const facts = [...added.map((l) => `${noun} ajoutée : ${short(l)}`), ...removed.map((l) => `${noun} retirée : ${short(l)}`)];
-  return facts.length > max ? [...facts.slice(0, max - 1), `… et ${facts.length - max + 1} autres lignes`] : facts;
+  const facts = [...added.map((l) => tr(`${noun[0]} ajoutée : ${short(l)}`, `${noun[1]} added: ${short(l)}`)), ...removed.map((l) => tr(`${noun[0]} retirée : ${short(l)}`, `${noun[1]} removed: ${short(l)}`))];
+  return facts.length > max ? [...facts.slice(0, max - 1), tr(`… et ${facts.length - max + 1} autres lignes`, `… and ${facts.length - max + 1} more lines`)] : facts;
 }
 
 function parseYaml(text: string | undefined): unknown {
@@ -333,15 +334,18 @@ function dockerFacts(file: string, beforeText: string | undefined, afterText: st
   const bf = b?.from ?? [];
   if (!b || bf.length === a.from.length) {
     a.from.forEach((img, i) => {
-      const label = a.from.length > 1 ? `Image (étape ${a.stages[i] ?? i + 1})` : 'Image de base';
+      const label = a.from.length > 1 ? tr(`Image (étape ${a.stages[i] ?? i + 1})`, `Image (stage ${a.stages[i] ?? i + 1})`) : tr('Image de base', 'Base image');
       facts.push(change(label, bf[i], img));
       if (!bf[i] || bf[i] === img) return;
       const before = imageVersion(bf[i]);
       const after = imageVersion(img);
       if (before.name === after.name && before.major !== undefined && after.major !== undefined && before.major !== after.major) {
         findings.push(
-          finding('infra', 'info', `base-image-major:${file}:${i}`, `Version majeure de l'image de base : ${after.name} ${before.major} → ${after.major}`, {
-            detail: `${bf[i]} → ${img} : vérifier la compatibilité du runtime (modules natifs, API retirées) et aligner la version utilisée en CI.`,
+          finding('infra', 'info', `base-image-major:${file}:${i}`, tr(`Version majeure de l'image de base : ${after.name} ${before.major} → ${after.major}`, `Base image major version: ${after.name} ${before.major} → ${after.major}`), {
+            detail: tr(
+              `${bf[i]} → ${img} : vérifier la compatibilité du runtime (modules natifs, API retirées) et aligner la version utilisée en CI.`,
+              `${bf[i]} → ${img}: check runtime compatibility (native modules, removed APIs) and align the version used in CI.`,
+            ),
             file,
             line: lineOf(afterText, new RegExp(`^\\s*FROM\\s+(--\\S+\\s+)*${img.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i')),
           }),
@@ -350,21 +354,21 @@ function dockerFacts(file: string, beforeText: string | undefined, afterText: st
     });
   } else {
     const d = setDiff(bf, a.from);
-    facts.push(...d.added.map((x) => `Image ajoutée : ${x}`), ...d.removed.map((x) => `Image retirée : ${x}`));
+    facts.push(...d.added.map((x) => tr(`Image ajoutée : ${x}`, `Image added: ${x}`)), ...d.removed.map((x) => tr(`Image retirée : ${x}`, `Image removed: ${x}`)));
   }
   const ports = setDiff(b?.expose ?? [], a.expose);
-  facts.push(...ports.added.map((p) => `Port exposé ajouté : ${p}`), ...ports.removed.map((p) => `Port exposé retiré : ${p}`));
+  facts.push(...ports.added.map((p) => tr(`Port exposé ajouté : ${p}`, `Exposed port added: ${p}`)), ...ports.removed.map((p) => tr(`Port exposé retiré : ${p}`, `Exposed port removed: ${p}`)));
   if (a.user !== b?.user) {
-    facts.push(a.user && !b?.user ? `Utilisateur d'exécution défini : ${a.user}` : change("Utilisateur d'exécution", b?.user, a.user ?? 'root (par défaut)'));
+    facts.push(a.user && !b?.user ? tr(`Utilisateur d'exécution défini : ${a.user}`, `Runtime user set: ${a.user}`) : change(tr("Utilisateur d'exécution", 'Runtime user'), b?.user, a.user ?? tr('root (par défaut)', 'root (default)')));
   }
   const env = setDiff(b?.env.keys() ?? [], a.env.keys());
-  facts.push(...env.added.map((k) => `ENV ajoutée : ${k}`), ...env.removed.map((k) => `ENV retirée : ${k}`));
-  for (const [k, v] of a.env) if (b?.env.has(k) && b.env.get(k) !== v) facts.push(`ENV modifiée : ${k}`);
+  facts.push(...env.added.map((k) => tr(`ENV ajoutée : ${k}`, `ENV added: ${k}`)), ...env.removed.map((k) => tr(`ENV retirée : ${k}`, `ENV removed: ${k}`)));
+  for (const [k, v] of a.env) if (b?.env.has(k) && b.env.get(k) !== v) facts.push(tr(`ENV modifiée : ${k}`, `ENV changed: ${k}`));
   const args = setDiff(b?.args ?? [], a.args);
-  facts.push(...args.added.map((k) => `ARG ajouté : ${k}`), ...args.removed.map((k) => `ARG retiré : ${k}`));
-  facts.push(change('Commande de démarrage (CMD)', b?.cmd, a.cmd), change("Point d'entrée (ENTRYPOINT)", b?.entrypoint, a.entrypoint));
+  facts.push(...args.added.map((k) => tr(`ARG ajouté : ${k}`, `ARG added: ${k}`)), ...args.removed.map((k) => tr(`ARG retiré : ${k}`, `ARG removed: ${k}`)));
+  facts.push(change(tr('Commande de démarrage (CMD)', 'Start command (CMD)'), b?.cmd, a.cmd), change(tr("Point d'entrée (ENTRYPOINT)", 'Entry point (ENTRYPOINT)'), b?.entrypoint, a.entrypoint));
   if (a.healthcheck !== b?.healthcheck) {
-    facts.push(!a.healthcheck ? 'HEALTHCHECK retiré' : !b?.healthcheck ? `HEALTHCHECK ajouté : ${short(a.healthcheck)}` : change('HEALTHCHECK', b.healthcheck, a.healthcheck));
+    facts.push(!a.healthcheck ? tr('HEALTHCHECK retiré', 'HEALTHCHECK removed') : !b?.healthcheck ? tr(`HEALTHCHECK ajouté : ${short(a.healthcheck)}`, `HEALTHCHECK added: ${short(a.healthcheck)}`) : change('HEALTHCHECK', b.healthcheck, a.healthcheck));
   }
   return facts.filter((x): x is string => !!x);
 }
@@ -384,21 +388,21 @@ function composeFacts(before: unknown, after: unknown): string[] {
     const b = obj(bs[name]);
     const a = obj(as[name]);
     if (!(name in bs)) {
-      facts.push(`Service ajouté : ${name}${image(a) ? ` (${short(image(a))})` : ''}`);
+      facts.push(`${tr('Service ajouté :', 'Service added:')} ${name}${image(a) ? ` (${short(image(a))})` : ''}`);
       continue;
     }
     if (!(name in as)) {
-      facts.push(`Service retiré : ${name}`);
+      facts.push(`${tr('Service retiré :', 'Service removed:')} ${name}`);
       continue;
     }
     facts.push(change(`Image (${name})`, image(b), image(a)));
     const p = setDiff(ports(b), ports(a));
-    facts.push(...p.added.map((x) => `Port ajouté (${name}) : ${x}`), ...p.removed.map((x) => `Port retiré (${name}) : ${x}`));
+    facts.push(...p.added.map((x) => tr(`Port ajouté (${name}) : ${x}`, `Port added (${name}): ${x}`)), ...p.removed.map((x) => tr(`Port retiré (${name}) : ${x}`, `Port removed (${name}): ${x}`)));
     const v = setDiff(volumes(b), volumes(a));
-    facts.push(...v.added.map((x) => `Volume ajouté (${name}) : ${short(x)}`), ...v.removed.map((x) => `Volume retiré (${name}) : ${short(x)}`));
+    facts.push(...v.added.map((x) => tr(`Volume ajouté (${name}) : ${short(x)}`, `Volume added (${name}): ${short(x)}`)), ...v.removed.map((x) => tr(`Volume retiré (${name}) : ${short(x)}`, `Volume removed (${name}): ${short(x)}`)));
     const e = setDiff(envKeys(b), envKeys(a));
-    facts.push(...e.added.map((x) => `Variable ajoutée (${name}) : ${x}`), ...e.removed.map((x) => `Variable retirée (${name}) : ${x}`));
-    facts.push(change(`Commande (${name})`, b.command, a.command));
+    facts.push(...e.added.map((x) => tr(`Variable ajoutée (${name}) : ${x}`, `Variable added (${name}): ${x}`)), ...e.removed.map((x) => tr(`Variable retirée (${name}) : ${x}`, `Variable removed (${name}): ${x}`)));
+    facts.push(change(`${tr('Commande', 'Command')} (${name})`, b.command, a.command));
   }
   return facts.filter((x): x is string => !!x);
 }
@@ -432,7 +436,7 @@ function stepText(s: unknown): string {
 
 function stepsDiff(job: string, before: unknown[], after: unknown[], facts: (string | undefined)[], newSteps: CiStep[]) {
   const d = bagDiff(before.map(stepLabel), after.map(stepLabel));
-  facts.push(...d.added.map((l) => `Étape ajoutée (${job}) : ${short(l)}`), ...d.removed.map((l) => `Étape retirée (${job}) : ${short(l)}`));
+  facts.push(...d.added.map((l) => tr(`Étape ajoutée (${job}) : ${short(l)}`, `Step added (${job}): ${short(l)}`)), ...d.removed.map((l) => tr(`Étape retirée (${job}) : ${short(l)}`, `Step removed (${job}): ${short(l)}`)));
   const added = new Set(d.added);
   for (const s of after) if (added.has(stepLabel(s))) newSteps.push({ job, label: stepLabel(s), text: stepText(s) });
 }
@@ -455,7 +459,7 @@ const runsOn = (job: Obj) => (job['runs-on'] === undefined ? undefined : arr(job
 function ghaFacts(beforeText: string | undefined, afterText: string | undefined, before: Obj | undefined, after: Obj, newSteps: CiStep[]): string[] {
   const facts: (string | undefined)[] = [];
   const b = before ?? {};
-  facts.push(change('Déclencheurs', ghaTriggers(b), ghaTriggers(after)));
+  facts.push(change(tr('Déclencheurs', 'Triggers'), ghaTriggers(b), ghaTriggers(after)));
   facts.push(change('Permissions', ghaPermissions(b.permissions), ghaPermissions(after.permissions)));
   const bj = obj(b.jobs);
   const aj = obj(after.jobs);
@@ -482,12 +486,12 @@ function ghaFacts(beforeText: string | undefined, afterText: string | undefined,
     const a = obj(aj[name]);
     const o = obj(bj[name]);
     if (!(name in bj)) {
-      facts.push(`Job ajouté : ${name}${runsOn(a) ? ` (${runsOn(a)})` : ''}`);
+      facts.push(`${tr('Job ajouté :', 'Job added:')} ${name}${runsOn(a) ? ` (${runsOn(a)})` : ''}`);
       for (const s of arr(a.steps)) newSteps.push({ job: name, label: stepLabel(s), text: stepText(s) });
       continue;
     }
     if (!(name in aj)) {
-      facts.push(`Job retiré : ${name}`);
+      facts.push(`${tr('Job retiré :', 'Job removed:')} ${name}`);
       continue;
     }
     facts.push(change(`runs-on (${name})`, runsOn(o), runsOn(a)));
@@ -511,10 +515,10 @@ function ghaFacts(beforeText: string | undefined, afterText: string | undefined,
   const ba = actions(bj);
   for (const [name, versions] of actions(aj)) {
     const old = ba.get(name);
-    if (old && [...old].sort().join(', ') !== [...versions].sort().join(', ')) facts.push(`Action ${name} : ${[...old].sort().join(', ')} → ${[...versions].sort().join(', ')}`);
+    if (old && [...old].sort().join(', ') !== [...versions].sort().join(', ')) facts.push(`Action ${name}${tr(' : ', ': ')}${[...old].sort().join(', ')} → ${[...versions].sort().join(', ')}`);
   }
   const secrets = (t?: string) => [...(t ?? '').matchAll(/\bsecrets\.([A-Za-z_]\w*)/g)].map((m) => m[1]);
-  facts.push(...setDiff(secrets(beforeText), secrets(afterText)).added.map((s) => `Secret utilisé : ${s}`));
+  facts.push(...setDiff(secrets(beforeText), secrets(afterText)).added.map((s) => tr(`Secret utilisé : ${s}`, `Secret used: ${s}`)));
   return facts.filter((x): x is string => !!x);
 }
 
@@ -526,19 +530,19 @@ function gitlabFacts(before: Obj | undefined, after: Obj, newSteps: CiStep[]): s
   const jobs = (doc: Obj) => Object.fromEntries(Object.entries(doc).filter(([k, v]) => !GITLAB_RESERVED.has(k) && v && typeof v === 'object' && !Array.isArray(v)));
   const script = (j: Obj) => [...arr(j.before_script), ...arr(j.script), ...arr(j.after_script)].map(String);
   facts.push(change('Stages', arr(b.stages).join(', '), arr(after.stages).join(', ')));
-  facts.push(change('Image par défaut', obj(b.default).image ?? b.image, obj(after.default).image ?? after.image));
+  facts.push(change(tr('Image par défaut', 'Default image'), obj(b.default).image ?? b.image, obj(after.default).image ?? after.image));
   const bj = jobs(b);
   const aj = jobs(after);
   for (const name of [...new Set([...Object.keys(aj), ...Object.keys(bj)])]) {
     const a = obj(aj[name]);
     const o = obj(bj[name]);
     if (!(name in bj)) {
-      facts.push(`Job ajouté : ${name}${a.stage ? ` (stage ${a.stage})` : ''}`);
+      facts.push(`${tr('Job ajouté :', 'Job added:')} ${name}${a.stage ? ` (stage ${a.stage})` : ''}`);
       for (const s of script(a)) newSteps.push({ job: name, label: s, text: `${name} ${a.stage ?? ''} ${s}` });
       continue;
     }
     if (!(name in aj)) {
-      facts.push(`Job retiré : ${name}`);
+      facts.push(`${tr('Job retiré :', 'Job removed:')} ${name}`);
       continue;
     }
     facts.push(change(`Stage (${name})`, o.stage, a.stage), change(`Image (${name})`, o.image, a.image));
@@ -556,9 +560,9 @@ function circleFacts(before: Obj | undefined, after: Obj, newSteps: CiStep[]): s
     const a = obj(aj[name]);
     const o = obj(bj[name]);
     if (!(name in bj)) {
-      facts.push(`Job ajouté : ${name}`);
+      facts.push(`${tr('Job ajouté :', 'Job added:')} ${name}`);
       for (const s of arr(a.steps)) newSteps.push({ job: name, label: stepLabel(s), text: stepText(s) });
-    } else if (!(name in aj)) facts.push(`Job retiré : ${name}`);
+    } else if (!(name in aj)) facts.push(`${tr('Job retiré :', 'Job removed:')} ${name}`);
     else {
       facts.push(change(`Image (${name})`, obj(arr(o.docker)[0]).image, obj(arr(a.docker)[0]).image));
       stepsDiff(name, arr(o.steps), arr(a.steps), facts, newSteps);
@@ -566,7 +570,7 @@ function circleFacts(before: Obj | undefined, after: Obj, newSteps: CiStep[]): s
   }
   const workflows = (doc: Obj) => Object.keys(obj(doc.workflows)).filter((k) => k !== 'version');
   const w = setDiff(workflows(b), workflows(after));
-  facts.push(...w.added.map((x) => `Workflow ajouté : ${x}`), ...w.removed.map((x) => `Workflow retiré : ${x}`));
+  facts.push(...w.added.map((x) => tr(`Workflow ajouté : ${x}`, `Workflow added: ${x}`)), ...w.removed.map((x) => tr(`Workflow retiré : ${x}`, `Workflow removed: ${x}`)));
   facts.push(...mapFacts(flatten(obj(b.orbs)), flatten(obj(after.orbs)), (k) => `Orb ${k}`));
   return facts.filter((x): x is string => !!x);
 }
@@ -575,7 +579,7 @@ function jenkinsFacts(before: string | undefined, after: string | undefined, new
   const stages = (t?: string) => [...(t ?? '').matchAll(/\bstage\s*\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
   const d = setDiff(stages(before), stages(after));
   for (const s of d.added) newSteps.push({ job: s, label: s, text: s });
-  return [...d.added.map((s) => `Stage ajouté : ${s}`), ...d.removed.map((s) => `Stage retiré : ${s}`)];
+  return [...d.added.map((s) => tr(`Stage ajouté : ${s}`, `Stage added: ${s}`)), ...d.removed.map((s) => tr(`Stage retiré : ${s}`, `Stage removed: ${s}`))];
 }
 
 // ───────────────────────────── Kubernetes ─────────────────────────────
@@ -615,8 +619,8 @@ function k8sFacts(file: string, beforeText: string | undefined, afterText: strin
   const replicasZero = (key: string, before: unknown, after: unknown) => {
     if (after !== 0 || before === 0) return;
     findings.push(
-      finding('infra', 'warning', `replicas-zero:${file}:${key}`, `Replicas à 0 : ${key} ne sera plus servi`, {
-        detail: 'Aucun pod ne tournera après le déploiement. Vérifier que la mise à l’arrêt est voulue (et pas un réglage de test).',
+      finding('infra', 'warning', `replicas-zero:${file}:${key}`, tr(`Replicas à 0 : ${key} ne sera plus servi`, `Replicas at 0: ${key} will no longer be served`), {
+        detail: tr('Aucun pod ne tournera après le déploiement. Vérifier que la mise à l’arrêt est voulue (et pas un réglage de test).', 'No pod will run after the deployment. Check that the shutdown is intended (and not a test setting).'),
         file,
         line: lineOf(afterText, /^\s*replicas\s*:\s*0\b/),
       }),
@@ -626,12 +630,12 @@ function k8sFacts(file: string, beforeText: string | undefined, afterText: strin
     const after = a.get(key);
     const before = b.get(key);
     if (!before) {
-      facts.push(`Ressource ajoutée : ${key}`);
+      facts.push(tr(`Ressource ajoutée : ${key}`, `Resource added: ${key}`));
       replicasZero(key, undefined, obj(after!.spec).replicas);
       continue;
     }
     if (!after) {
-      facts.push(`Ressource retirée : ${key}`);
+      facts.push(tr(`Ressource retirée : ${key}`, `Resource removed: ${key}`));
       continue;
     }
     if (podSpec(after) || podSpec(before)) {
@@ -641,7 +645,7 @@ function k8sFacts(file: string, beforeText: string | undefined, afterText: strin
       for (const [name, c] of containersOf(after)) {
         const o = bc.get(name);
         if (!o) {
-          facts.push(`${key} — conteneur ajouté : ${name}${c.image ? ` (${short(c.image)})` : ''}`);
+          facts.push(`${key} — ${tr('conteneur ajouté :', 'container added:')} ${name}${c.image ? ` (${short(c.image)})` : ''}`);
           continue;
         }
         facts.push(change(`${key} — image (${name})`, o.image, c.image));
@@ -650,19 +654,19 @@ function k8sFacts(file: string, beforeText: string | undefined, afterText: strin
         const hasLimits = Object.keys(obj(obj(c.resources).limits)).length > 0;
         if (hadResources && Object.keys(obj(obj(o.resources).limits)).length > 0 && !hasLimits) {
           findings.push(
-            finding('infra', 'warning', `resources-removed:${file}:${key}:${name}`, `Limites de ressources retirées : ${key} (${name})`, {
-              detail: 'Sans limites CPU/mémoire, le conteneur peut saturer le nœud et perturber les autres pods.',
+            finding('infra', 'warning', `resources-removed:${file}:${key}:${name}`, tr(`Limites de ressources retirées : ${key} (${name})`, `Resource limits removed: ${key} (${name})`), {
+              detail: tr('Sans limites CPU/mémoire, le conteneur peut saturer le nœud et perturber les autres pods.', 'Without CPU/memory limits, the container can saturate the node and disrupt other pods.'),
               file,
             }),
           );
         }
         const env = setDiff(arr(o.env).map((e) => String(obj(e).name)), arr(c.env).map((e) => String(obj(e).name)));
-        facts.push(...env.added.map((x) => `${key} — variable ajoutée (${name}) : ${x}`), ...env.removed.map((x) => `${key} — variable retirée (${name}) : ${x}`));
+        facts.push(...env.added.map((x) => tr(`${key} — variable ajoutée (${name}) : ${x}`, `${key} — variable added (${name}): ${x}`)), ...env.removed.map((x) => tr(`${key} — variable retirée (${name}) : ${x}`, `${key} — variable removed (${name}): ${x}`)));
         const port = (p: unknown) => String(obj(p).containerPort ?? p);
         const ports = setDiff(arr(o.ports).map(port), arr(c.ports).map(port));
-        facts.push(...ports.added.map((x) => `${key} — port ajouté (${name}) : ${x}`), ...ports.removed.map((x) => `${key} — port retiré (${name}) : ${x}`));
+        facts.push(...ports.added.map((x) => tr(`${key} — port ajouté (${name}) : ${x}`, `${key} — port added (${name}): ${x}`)), ...ports.removed.map((x) => tr(`${key} — port retiré (${name}) : ${x}`, `${key} — port removed (${name}): ${x}`)));
       }
-      for (const name of bc.keys()) if (!containersOf(after).has(name)) facts.push(`${key} — conteneur retiré : ${name}`);
+      for (const name of bc.keys()) if (!containersOf(after).has(name)) facts.push(`${key} — ${tr('conteneur retiré :', 'container removed:')} ${name}`);
     } else {
       // Service, Ingress, ConfigMap… : chemins modifiés hors métadonnées volatiles.
       const strip = (r: Obj) => ({ ...r, metadata: { ...obj(r.metadata), annotations: undefined, labels: obj(r.metadata).labels } });
@@ -683,13 +687,14 @@ interface TfBlock {
   body: string;
 }
 
-const TF_LABEL: Record<string, [string, string]> = {
-  resource: ['Ressource', 'e'],
-  data: ['Source de données', 'e'],
-  module: ['Module', ''],
-  variable: ['Variable', 'e'],
-  output: ['Sortie', 'e'],
-  provider: ['Provider', ''],
+/** Nom français, accord féminin (« e »), nom anglais. */
+const TF_LABEL: Record<string, [string, string, string]> = {
+  resource: ['Ressource', 'e', 'Resource'],
+  data: ['Source de données', 'e', 'Data source'],
+  module: ['Module', '', 'Module'],
+  variable: ['Variable', 'e', 'Variable'],
+  output: ['Sortie', 'e', 'Output'],
+  provider: ['Provider', '', 'Provider'],
 };
 
 /** ponytail: blocs de premier niveau repérés par regex + comptage d'accolades (pas de parseur HCL). */
@@ -744,36 +749,36 @@ function terraformFacts(ctx: AnalysisContext, f: FileChange, before: string | un
   }
   const facts: string[] = [];
   for (const blk of a.blocks) {
-    const [noun, e] = TF_LABEL[blk.type];
+    const [noun, e, nounEn] = TF_LABEL[blk.type];
     const old = bMap.get(blk.key);
-    if (!old) facts.push(`${noun} ajouté${e} : ${blk.label}`);
+    if (!old) facts.push(tr(`${noun} ajouté${e} : ${blk.label}`, `${nounEn} added: ${blk.label}`));
     else if (old.body !== blk.body) {
       const ver = (s: string) => /\bversion\s*=\s*"([^"]+)"/.exec(s)?.[1];
       const source = (s: string) => /\bsource\s*=\s*"([^"]+)"/.exec(s)?.[1];
       const detail = blk.type === 'module' ? change(`Module ${blk.label} — version`, ver(old.body), ver(blk.body)) ?? change(`Module ${blk.label} — source`, source(old.body), source(blk.body)) : undefined;
-      facts.push(detail ?? `${noun} modifié${e} : ${blk.label}`);
+      facts.push(detail ?? tr(`${noun} modifié${e} : ${blk.label}`, `${nounEn} changed: ${blk.label}`));
     }
   }
   for (const blk of b.blocks) {
     if (aMap.has(blk.key)) continue;
-    const [noun, e] = TF_LABEL[blk.type];
+    const [noun, e, nounEn] = TF_LABEL[blk.type];
     const target = elsewhere.get(blk.key);
     if (target) {
-      facts.push(`${noun} déplacé${e} vers ${target} : ${blk.label}`);
+      facts.push(tr(`${noun} déplacé${e} vers ${target} : ${blk.label}`, `${nounEn} moved to ${target}: ${blk.label}`));
       continue;
     }
     if (allMoved.has(blk.label) || allMoved.has(`module.${blk.label}`)) {
-      facts.push(`${noun} renommé${e} (bloc moved) : ${blk.label}`);
+      facts.push(tr(`${noun} renommé${e} (bloc moved) : ${blk.label}`, `${nounEn} renamed (moved block): ${blk.label}`));
       continue;
     }
-    facts.push(`${noun} retiré${e} : ${blk.label}`);
+    facts.push(tr(`${noun} retiré${e} : ${blk.label}`, `${nounEn} removed: ${blk.label}`));
     if (blk.type === 'resource' || blk.type === 'module') {
       findings.push(
-        finding('infra', 'warning', `tf-destroy:${f.path}:${blk.key}`, `${blk.type === 'module' ? 'Module' : 'Ressource'} Terraform supprimé${e} : ${blk.label}`, {
+        finding('infra', 'warning', `tf-destroy:${f.path}:${blk.key}`, tr(`${blk.type === 'module' ? 'Module' : 'Ressource'} Terraform supprimé${e} : ${blk.label}`, `Terraform ${blk.type === 'module' ? 'module' : 'resource'} deleted: ${blk.label}`), {
           detail:
             blk.type === 'module'
-              ? 'Toutes les ressources du module seront détruites au prochain terraform apply. Si c’est un renommage, ajouter un bloc moved.'
-              : 'Elle sera détruite au prochain terraform apply, avec ses données éventuelles. Si c’est un renommage, ajouter un bloc moved.',
+              ? tr('Toutes les ressources du module seront détruites au prochain terraform apply. Si c’est un renommage, ajouter un bloc moved.', 'All the module’s resources will be destroyed on the next terraform apply. If it is a rename, add a moved block.')
+              : tr('Elle sera détruite au prochain terraform apply, avec ses données éventuelles. Si c’est un renommage, ajouter un bloc moved.', 'It will be destroyed on the next terraform apply, along with any data. If it is a rename, add a moved block.'),
           file: f.path,
         }),
       );
@@ -793,10 +798,10 @@ function packageJsonFacts(before: string | undefined, after: string | undefined)
   const bs = obj(b.scripts);
   const as = obj(a.scripts);
   for (const k of Object.keys(as)) {
-    if (!(k in bs)) facts.push(`Script ajouté : ${k} (${short(as[k])})`);
-    else if (bs[k] !== as[k]) facts.push(`Script modifié : ${k} (${short(bs[k])} → ${short(as[k])})`);
+    if (!(k in bs)) facts.push(tr(`Script ajouté : ${k} (${short(as[k])})`, `Script added: ${k} (${short(as[k])})`));
+    else if (bs[k] !== as[k]) facts.push(tr(`Script modifié : ${k} (${short(bs[k])} → ${short(as[k])})`, `Script changed: ${k} (${short(bs[k])} → ${short(as[k])})`));
   }
-  for (const k of Object.keys(bs)) if (!(k in as)) facts.push(`Script retiré : ${k}`);
+  for (const k of Object.keys(bs)) if (!(k in as)) facts.push(tr(`Script retiré : ${k}`, `Script removed: ${k}`));
   facts.push(...mapFacts(flatten(obj(b.engines)), flatten(obj(a.engines)), (k) => `engines.${k}`));
   const rest = (o: Obj) => Object.fromEntries(Object.entries(o).filter(([k]) => !DEP_FIELDS.has(k) && k !== 'scripts' && k !== 'engines'));
   facts.push(...mapFacts(flatten(rest(b)), flatten(rest(a))));
@@ -826,10 +831,10 @@ function structuredFacts(p: string, before: string | undefined, after: string | 
   if (/(^|\/)Makefile$|\.mk$/.test(p)) {
     const targets = (t?: string) => [...(t ?? '').matchAll(/^([A-Za-z0-9_.\-/]+)\s*:(?!=)/gm)].map((m) => m[1]);
     const d = setDiff(targets(before), targets(after));
-    return [...d.added.map((x) => `Cible ajoutée : ${x}`), ...d.removed.map((x) => `Cible retirée : ${x}`)];
+    return [...d.added.map((x) => tr(`Cible ajoutée : ${x}`, `Target added: ${x}`)), ...d.removed.map((x) => tr(`Cible retirée : ${x}`, `Target removed: ${x}`))];
   }
-  if (/(^|\/)\.[\w-]*ignore$/.test(p)) return lineFacts(before, after, 'Règle');
-  if (/(^|\/)CODEOWNERS$/.test(p)) return lineFacts(before, after, 'Règle');
+  if (/(^|\/)\.[\w-]*ignore$/.test(p)) return lineFacts(before, after, ['Règle', 'Rule']);
+  if (/(^|\/)CODEOWNERS$/.test(p)) return lineFacts(before, after, ['Règle', 'Rule']);
   if (/(^|\/)\.(nvmrc|node-version|python-version|ruby-version|tool-versions)$/.test(p)) {
     const v = change('Version', before?.trim(), after?.trim());
     return v ? [v] : [];
@@ -885,7 +890,7 @@ function describe(ctx: AnalysisContext, f: FileChange, findings: Finding[]): Des
     const a = parseYaml(after);
     return done('docker', a === undefined && after !== undefined ? undefined : composeFacts(b, a));
   }
-  if (/(^|\/)\.dockerignore$/.test(p)) return done('docker', lineFacts(before, after, 'Règle'));
+  if (/(^|\/)\.dockerignore$/.test(p)) return done('docker', lineFacts(before, after, ['Règle', 'Rule']));
   if (TERRAFORM.test(p)) return done('terraform', terraformFacts(ctx, f, before, after, findings));
   if (!isCode(p) && (HELM.test(p) || K8S_PATH.test(p) || (/\.ya?ml$/i.test(p) && (isK8s(after) || isK8s(before))))) {
     const helm = HELM.test(p);
@@ -899,8 +904,8 @@ function describe(ctx: AnalysisContext, f: FileChange, findings: Finding[]): Des
         for (const [k, v] of fa) {
           if (/(^|\.)(replicaCount|replicas)$/.test(k) && v === '0' && fb.get(k) !== '0') {
             findings.push(
-              finding('infra', 'warning', `replicas-zero:${p}:${k}`, `Replicas à 0 : ${k}`, {
-                detail: 'Aucun pod ne tournera après le déploiement. Vérifier que la mise à l’arrêt est voulue.',
+              finding('infra', 'warning', `replicas-zero:${p}:${k}`, `Replicas ${tr('à 0 :', 'at 0:')} ${k}`, {
+                detail: tr('Aucun pod ne tournera après le déploiement. Vérifier que la mise à l’arrêt est voulue.', 'No pod will run after the deployment. Check that the shutdown is intended.'),
                 file: p,
                 line: lineOf(after, new RegExp(`^\\s*${k.split('.').pop()}\\s*:\\s*0\\b`)),
               }),
@@ -913,17 +918,17 @@ function describe(ctx: AnalysisContext, f: FileChange, findings: Finding[]): Des
     return done(helm ? 'helm' : 'kubernetes', undefined);
   }
   if (SERVERLESS.test(p)) return done('serverless', structuredFacts(p, before, after));
-  if (IAC.test(p)) return done('iac', isCode(p) ? [`Script d'infrastructure : +${f.additions} −${f.deletions} lignes`] : structuredFacts(p, before, after));
+  if (IAC.test(p)) return done('iac', isCode(p) ? [tr(`Script d'infrastructure : +${f.additions} −${f.deletions} lignes`, `Infrastructure script: +${f.additions} −${f.deletions} lines`)] : structuredFacts(p, before, after));
   if (/(^|\/)package\.json$/.test(p)) return done('build', packageJsonFacts(before, after));
   if (/(^|\/)[tj]sconfig[^/]*\.json$/.test(p)) return done('build', mapFacts(flatten(parseJsonc(before)), flatten(parseJsonc(after))));
   if (BUILD.test(p)) return done('build', structuredFacts(p, before, after));
-  if (f.kind === 'infra') return done('iac', isCode(p) ? [`Script d'infrastructure : +${f.additions} −${f.deletions} lignes`] : structuredFacts(p, before, after));
+  if (f.kind === 'infra') return done('iac', isCode(p) ? [tr(`Script d'infrastructure : +${f.additions} −${f.deletions} lignes`, `Infrastructure script: +${f.additions} −${f.deletions} lines`)] : structuredFacts(p, before, after));
   return done('config', structuredFacts(p, before, after));
 }
 
 function capFacts(facts: string[]): string[] {
   if (facts.length <= MAX_FACTS) return facts;
-  return [...facts.slice(0, MAX_FACTS - 1), `… et ${facts.length - MAX_FACTS + 1} autres changements`];
+  return [...facts.slice(0, MAX_FACTS - 1), tr(`… et ${facts.length - MAX_FACTS + 1} autres changements`, `… and ${facts.length - MAX_FACTS + 1} more changes`)];
 }
 
 // ───────────────────────────── analyse ─────────────────────────────
@@ -951,17 +956,19 @@ export async function analyzeInfra(ctx: AnalysisContext): Promise<InfraResult> {
           category: 'env',
           status: f.status,
           facts: capFacts([
-            ...d.added.map((k) => `Variable ajoutée : ${k}`),
-            ...d.removed.map((k) => `Variable retirée : ${k}`),
-            ...changed.map((k) => `${template ? 'Valeur par défaut modifiée' : 'Valeur modifiée'} : ${k}`),
+            ...d.added.map((k) => tr(`Variable ajoutée : ${k}`, `Variable added: ${k}`)),
+            ...d.removed.map((k) => tr(`Variable retirée : ${k}`, `Variable removed: ${k}`)),
+            ...changed.map((k) => (template ? tr(`Valeur par défaut modifiée : ${k}`, `Default value changed: ${k}`) : tr(`Valeur modifiée : ${k}`, `Value changed: ${k}`))),
           ]),
         });
         for (const k of d.added) envVars.push({ name: k, status: 'added', file: f.path, source: 'env', line: after.get(k)!.line });
         for (const k of d.removed) envVars.push({ name: k, status: 'removed', file: f.path, source: 'env' });
         if (template && d.added.length) {
           findings.push(
-            finding('infra', 'info', `env-new:${f.path}`, d.added.length > 1 ? `${d.added.length} nouvelles variables d'environnement à configurer` : `Nouvelle variable d'environnement à configurer : ${d.added[0]}`, {
-              detail: `${d.added.join(', ')} — à définir dans chaque environnement (CI, staging, production) avant le déploiement.`,
+            finding('infra', 'info', `env-new:${f.path}`, d.added.length > 1
+                ? tr(`${d.added.length} nouvelles variables d'environnement à configurer`, `${d.added.length} new environment variables to configure`)
+                : tr(`Nouvelle variable d'environnement à configurer : ${d.added[0]}`, `New environment variable to configure: ${d.added[0]}`), {
+              detail: `${d.added.join(', ')} — ${tr('à définir dans chaque environnement (CI, staging, production) avant le déploiement.', 'to define in every environment (CI, staging, production) before deploying.')}`,
               file: f.path,
               line: after.get(d.added[0])!.line,
             }),
@@ -981,8 +988,8 @@ export async function analyzeInfra(ctx: AnalysisContext): Promise<InfraResult> {
             }
             if (!user) continue;
             findings.push(
-              finding('infra', 'warning', `env-removed-used:${k}`, `Variable retirée de ${basename(f.path)} mais encore lue par le code : ${k}`, {
-                detail: `${user} la lit toujours : la documenter à nouveau ou retirer son usage.`,
+              finding('infra', 'warning', `env-removed-used:${k}`, tr(`Variable retirée de ${basename(f.path)} mais encore lue par le code : ${k}`, `Variable removed from ${basename(f.path)} but still read by the code: ${k}`), {
+                detail: tr(`${user} la lit toujours : la documenter à nouveau ou retirer son usage.`, `${user} still reads it: document it again or remove its use.`),
                 file: user,
                 line,
               }),
@@ -1012,10 +1019,12 @@ export async function analyzeInfra(ctx: AnalysisContext): Promise<InfraResult> {
   const byFile = new Map<string, typeof deploySteps>();
   for (const d of deploySteps) byFile.set(d.file, [...(byFile.get(d.file) ?? []), d]);
   for (const [file, list] of byFile) {
-    const shown = list.slice(0, 3).map((d) => `« ${short(d.step.label)} » (job ${d.step.job})`);
+    const shown = list.slice(0, 3).map((d) => tr(`« ${short(d.step.label)} » (job ${d.step.job})`, `“${short(d.step.label)}” (job ${d.step.job})`));
     findings.push(
-      finding('infra', 'info', `ci-deploy:${file}`, list.length > 1 ? `${list.length} étapes de déploiement ou de migration ajoutées en CI` : 'Étape de déploiement ou de migration ajoutée en CI', {
-        detail: `${shown.join(', ')}${list.length > 3 ? '…' : ''} — vérifier l'environnement ciblé, les secrets utilisés et les déclencheurs du workflow.`,
+      finding('infra', 'info', `ci-deploy:${file}`, list.length > 1
+          ? tr(`${list.length} étapes de déploiement ou de migration ajoutées en CI`, `${list.length} deployment or migration steps added in CI`)
+          : tr('Étape de déploiement ou de migration ajoutée en CI', 'Deployment or migration step added in CI'), {
+        detail: `${shown.join(', ')}${list.length > 3 ? '…' : ''} — ${tr("vérifier l'environnement ciblé, les secrets utilisés et les déclencheurs du workflow.", 'check the target environment, the secrets used and the workflow triggers.')}`,
         file,
         line: list[0].line,
       }),
@@ -1041,8 +1050,11 @@ export async function analyzeInfra(ctx: AnalysisContext): Promise<InfraResult> {
       if (v.source !== 'code' || v.documented || reported.has(v.name)) continue;
       reported.add(v.name);
       findings.push(
-        finding('infra', 'warning', `env-undocumented:${v.name}`, `Variable d'environnement non documentée : ${v.name}`, {
-          detail: `Lue par le code mais absente de ${templates.join(', ')} : l'y ajouter pour que la CI et les environnements de déploiement la définissent.`,
+        finding('infra', 'warning', `env-undocumented:${v.name}`, tr(`Variable d'environnement non documentée : ${v.name}`, `Undocumented environment variable: ${v.name}`), {
+          detail: tr(
+            `Lue par le code mais absente de ${templates.join(', ')} : l'y ajouter pour que la CI et les environnements de déploiement la définissent.`,
+            `Read by the code but missing from ${templates.join(', ')}: add it so that CI and deployment environments define it.`,
+          ),
           file: v.file,
           line: v.line,
         }),

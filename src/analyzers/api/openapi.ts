@@ -1,6 +1,7 @@
 import YAML from 'yaml';
 import type { ApiSpecChange } from '../../types/index.js';
 import { cmp } from '../util.js';
+import { tr } from '../../i18n.js';
 
 // Diff structurel de contrats OpenAPI 3 / Swagger 2. Le sens compte : ce qui est cassant pour une
 // requête (champ obligatoire ajouté) ne l'est pas pour une réponse, et inversement.
@@ -141,17 +142,17 @@ class SchemaDiff {
     if (ea && eb) {
       const removed = ea.filter((v: string) => !eb.includes(v));
       const added = eb.filter((v: string) => !ea.includes(v));
-      if (removed.length) out.push({ kind: 'modified', sub: '', detail: `Valeur(s) d'énumération retirée(s) : ${removed.join(', ')}`, breaking: dir === 'request' });
+      if (removed.length) out.push({ kind: 'modified', sub: '', detail: tr(`Valeur(s) d'énumération retirée(s) : ${removed.join(', ')}`, `Enum value(s) removed: ${removed.join(', ')}`), breaking: dir === 'request' });
       if (added.length) {
         out.push({
           kind: 'modified',
           sub: '',
-          detail: `Valeur(s) d'énumération ajoutée(s) : ${added.join(', ')}${dir === 'response' ? ' (les clients exhaustifs doivent les gérer)' : ''}`,
+          detail: tr(`Valeur(s) d'énumération ajoutée(s) : ${added.join(', ')}${dir === 'response' ? ' (les clients exhaustifs doivent les gérer)' : ''}`, `Enum value(s) added: ${added.join(', ')}${dir === 'response' ? ' (exhaustive clients must handle them)' : ''}`),
           breaking: false,
         });
       }
     } else if (!ea && eb && dir === 'request') {
-      out.push({ kind: 'modified', sub: '', detail: `Valeurs désormais limitées à : ${eb.join(', ')}`, breaking: true });
+      out.push({ kind: 'modified', sub: '', detail: tr(`Valeurs désormais limitées à : ${eb.join(', ')}`, `Values now restricted to: ${eb.join(', ')}`), breaking: true });
     }
 
     const pa = sa.properties && typeof sa.properties === 'object' ? sa.properties : {};
@@ -163,8 +164,8 @@ class SchemaDiff {
       if (!(name in pb)) {
         out.push(
           dir === 'response'
-            ? { kind: 'removed', sub, detail: 'Propriété retirée de la réponse', breaking: true }
-            : { kind: 'removed', sub, detail: 'Propriété retirée (désormais ignorée)', breaking: false },
+            ? { kind: 'removed', sub, detail: tr('Propriété retirée de la réponse', 'Property removed from the response'), breaking: true }
+            : { kind: 'removed', sub, detail: tr('Propriété retirée (désormais ignorée)', 'Property removed (now ignored)'), breaking: false },
         );
         continue;
       }
@@ -174,13 +175,13 @@ class SchemaDiff {
         out.push({
           kind: 'added',
           sub,
-          detail: required ? (hasDefault ? 'Nouvelle propriété obligatoire (avec valeur par défaut)' : 'Nouvelle propriété obligatoire') : 'Nouvelle propriété optionnelle',
+          detail: required ? (hasDefault ? tr('Nouvelle propriété obligatoire (avec valeur par défaut)', 'New required property (with default value)') : tr('Nouvelle propriété obligatoire', 'New required property')) : tr('Nouvelle propriété optionnelle', 'New optional property'),
           breaking: dir === 'request' && required && !hasDefault,
         });
         continue;
       }
-      if (dir === 'request' && !reqA.has(name) && reqB.has(name)) out.push({ kind: 'modified', sub, detail: 'Propriété devenue obligatoire', breaking: true });
-      if (dir === 'response' && reqA.has(name) && !reqB.has(name)) out.push({ kind: 'modified', sub, detail: 'Propriété devenue optionnelle (peut être absente)', breaking: true });
+      if (dir === 'request' && !reqA.has(name) && reqB.has(name)) out.push({ kind: 'modified', sub, detail: tr('Propriété devenue obligatoire', 'Property became required'), breaking: true });
+      if (dir === 'response' && reqA.has(name) && !reqB.has(name)) out.push({ kind: 'modified', sub, detail: tr('Propriété devenue optionnelle (peut être absente)', 'Property became optional (may be missing)'), breaking: true });
       for (const r of this.diff(pa[name], pb[name], dir, depth + 1)) out.push({ ...r, sub: sub + r.sub });
     }
     if (sa.items && sb.items) for (const r of this.diff(sa.items, sb.items, dir, depth + 1)) out.push({ ...r, sub: '[]' + r.sub });
@@ -280,16 +281,16 @@ export function diffOpenApi(a: Json | undefined, b: Json | undefined): OpenApiDi
     const oa = opsA.get(key);
     const ob = opsB.get(key);
     if (!ob) {
-      push('removed', oa!.label, 'Opération retirée : les clients qui l’appellent échoueront', true);
+      push('removed', oa!.label, tr('Opération retirée : les clients qui l’appellent échoueront', 'Operation removed: clients calling it will fail'), true);
       continue;
     }
     if (!oa) {
-      push('added', ob.label, `Nouvelle opération${typeof ob.op.summary === 'string' ? ` : ${ob.op.summary}` : ''}`, false);
+      push('added', ob.label, `${tr('Nouvelle opération', 'New operation')}${typeof ob.op.summary === 'string' ? `${tr(' : ', ': ')}${ob.op.summary}` : ''}`, false);
       continue;
     }
     const label = ob.label;
-    if (oa.label !== ob.label) push('modified', label, `Paramètre de chemin renommé (${oa.label})`, false);
-    if (!oa.op.deprecated && ob.op.deprecated) push('modified', label, 'Opération dépréciée', false);
+    if (oa.label !== ob.label) push('modified', label, tr(`Paramètre de chemin renommé (${oa.label})`, `Path parameter renamed (${oa.label})`), false);
+    if (!oa.op.deprecated && ob.op.deprecated) push('modified', label, tr('Opération dépréciée', 'Operation deprecated'), false);
 
     // Paramètres (les paramètres de chemin sont couverts par l'appariement des chemins).
     for (const k of [...new Set([...oa.params.keys(), ...ob.params.keys()])].sort()) {
@@ -299,25 +300,25 @@ export function diffOpenApi(a: Json | undefined, b: Json | undefined): OpenApiDi
       const pa = oa.params.get(k);
       const pb = ob.params.get(k);
       if (!pb) {
-        push('removed', target, 'Paramètre retiré (désormais ignoré)', false);
+        push('removed', target, tr('Paramètre retiré (désormais ignoré)', 'Parameter removed (now ignored)'), false);
         continue;
       }
       if (!pa) {
         const breaking = !!pb.required && paramSchema(pb)?.default === undefined;
-        push('added', target, pb.required ? 'Nouveau paramètre obligatoire' : 'Nouveau paramètre optionnel', breaking);
+        push('added', target, pb.required ? tr('Nouveau paramètre obligatoire', 'New required parameter') : tr('Nouveau paramètre optionnel', 'New optional parameter'), breaking);
         continue;
       }
-      if (!pa.required && pb.required) push('modified', target, 'Paramètre devenu obligatoire', true);
+      if (!pa.required && pb.required) push('modified', target, tr('Paramètre devenu obligatoire', 'Parameter became required'), true);
       for (const r of sd.diff(paramSchema(pa), paramSchema(pb), 'request')) push(r.kind, target + r.sub, r.detail, r.breaking);
     }
 
     // Corps de requête.
     const ba = requestBody(docA, oa);
     const bb = requestBody(docB, ob);
-    if (!ba && bb) push('added', `${label} · body`, bb.required ? 'Corps de requête obligatoire ajouté' : 'Corps de requête optionnel ajouté', bb.required);
-    else if (ba && !bb) push('removed', `${label} · body`, 'Corps de requête retiré', false);
+    if (!ba && bb) push('added', `${label} · body`, bb.required ? tr('Corps de requête obligatoire ajouté', 'Required request body added') : tr('Corps de requête optionnel ajouté', 'Optional request body added'), bb.required);
+    else if (ba && !bb) push('removed', `${label} · body`, tr('Corps de requête retiré', 'Request body removed'), false);
     else if (ba && bb) {
-      if (!ba.required && bb.required) push('modified', `${label} · body`, 'Corps de requête devenu obligatoire', true);
+      if (!ba.required && bb.required) push('modified', `${label} · body`, tr('Corps de requête devenu obligatoire', 'Request body became required'), true);
       for (const r of sd.diff(ba.schema, bb.schema, 'request')) push(r.kind, `${label} · body${r.sub}`, r.detail, r.breaking);
     }
 
@@ -326,15 +327,15 @@ export function diffOpenApi(a: Json | undefined, b: Json | undefined): OpenApiDi
     const rb = responses(docB, ob.op);
     for (const code of [...new Set([...ra.keys(), ...rb.keys()])].sort()) {
       const target = `${label} · réponse ${code}`;
-      if (!rb.has(code)) push('removed', target, `Code de réponse ${code} retiré`, /^2/.test(code));
-      else if (!ra.has(code)) push('added', target, `Nouveau code de réponse ${code}`, false);
+      if (!rb.has(code)) push('removed', target, tr(`Code de réponse ${code} retiré`, `Response code ${code} removed`), /^2/.test(code));
+      else if (!ra.has(code)) push('added', target, tr(`Nouveau code de réponse ${code}`, `New response code ${code}`), false);
       else for (const r of sd.diff(ra.get(code), rb.get(code), 'response')) push(r.kind, target + r.sub, r.detail, r.breaking);
     }
 
     // Sécurité effective (opération ou globale).
     const sa = security(docA, oa.op);
     const sb = security(docB, ob.op);
-    if (sa !== sb) push('modified', `${label} · sécurité`, `Sécurité : ${sa || 'aucune'} → ${sb || 'aucune'}`, !sa && !!sb);
+    if (sa !== sb) push('modified', `${label} · ${tr('sécurité', 'security')}`, `${tr('Sécurité :', 'Security:')} ${sa || tr('aucune', 'none')} → ${sb || tr('aucune', 'none')}`, !sa && !!sb);
   }
 
   // Schémas nommés ajoutés / retirés (leurs modifications apparaissent via les opérations qui les utilisent).
@@ -343,8 +344,8 @@ export function diffOpenApi(a: Json | undefined, b: Json | undefined): OpenApiDi
   const sa = schemas(docA);
   const sb = schemas(docB);
   for (const name of [...new Set([...Object.keys(sa), ...Object.keys(sb)])].sort()) {
-    if (!(name in sb)) push('removed', `${prefix}.${name}`, 'Schéma retiré', false);
-    else if (!(name in sa)) push('added', `${prefix}.${name}`, 'Nouveau schéma', false);
+    if (!(name in sb)) push('removed', `${prefix}.${name}`, tr('Schéma retiré', 'Schema removed'), false);
+    else if (!(name in sa)) push('added', `${prefix}.${name}`, tr('Nouveau schéma', 'New schema'), false);
   }
 
   const v = (d: Json) => (d.info?.version === undefined ? undefined : String(d.info.version));

@@ -169,6 +169,7 @@ review:
 
 | Clé | Type | Défaut | Description |
 |---|---|---|---|
+| `lang` | `fr` \| `en` | `fr` | Langue du rapport, du commentaire de PR et du viewer (après `--lang` et l'entrée `lang` de l'action). `diffboard init` l'écrit d'après la langue du système |
 | `base` | réf git | — | Base par défaut de `diffboard report` hors CI (après `--base` et la base de la PR) |
 | `ignore` | globs | `[]` | Fichiers exclus du rapport : ni listés, ni analysés comme modifiés |
 | `generated` | globs | `[]` | Fichiers à traiter comme générés, donc « à survoler » |

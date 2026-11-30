@@ -14,11 +14,12 @@ import {
 import { useReviewed } from './files/reviewed';
 import type { TabProps } from './types';
 import './Files.css';
+import { tr } from '../../../src/i18n.js';
 
 type GroupBy = 'dir' | 'module';
 
 const SYMBOL_SIGN: Record<SymbolChange['change'], string> = { added: '+', removed: '−', modified: '~' };
-const SYMBOL_LABEL: Record<SymbolChange['change'], string> = { added: 'ajouté', removed: 'retiré', modified: 'modifié' };
+const SYMBOL_LABEL: Record<SymbolChange['change'], string> = { added: tr('ajouté', 'added'), removed: tr('retiré', 'removed'), modified: tr('modifié', 'changed') };
 
 /** Paramètres d'URL courants de l'onglet, pour naviguer sans perdre le filtre de module. */
 function filesHref(route: Route, patch: Record<string, string | undefined>): string {
@@ -46,8 +47,8 @@ function FileRow(props: { file: FileChange; findings: Finding[]; selected: boole
         type="button"
         class="fl-check"
         aria-pressed={done}
-        aria-label={done ? `Marquer ${file.path} comme non relu` : `Marquer ${file.path} comme relu`}
-        title={done ? 'Relu' : 'Marquer comme relu'}
+        aria-label={done ? tr(`Marquer ${file.path} comme non relu`, `Mark ${file.path} as not reviewed`) : tr(`Marquer ${file.path} comme relu`, `Mark ${file.path} as reviewed`)}
+        title={done ? tr('Relu', 'Reviewed') : tr('Marquer comme relu', 'Mark as reviewed')}
         onClick={props.onToggleDone}
       >
         <Icon name="check" size={13} />
@@ -61,7 +62,7 @@ function Symbols({ symbols, path }: { symbols: SymbolChange[]; path: string }) {
   const sorted = [...symbols].sort((a, b) => order[a.change] - order[b.change] || a.name.localeCompare(b.name));
   return (
     <div class="fl-syms">
-      <span class="fl-label">Symboles exportés</span>
+      <span class="fl-label">{tr('Symboles exportés', 'Exported symbols')}</span>
       {sorted.map((s) => {
         const content = (
           <>
@@ -70,7 +71,7 @@ function Symbols({ symbols, path }: { symbols: SymbolChange[]; path: string }) {
             <i>{s.kind}</i>
           </>
         );
-        const title = `${s.kind} ${s.name} : ${SYMBOL_LABEL[s.change]}`;
+        const title = `${s.kind} ${s.name}${tr(' : ', ': ')}${SYMBOL_LABEL[s.change]}`;
         return s.line ? (
           <a key={`${s.change}:${s.name}`} class={`fl-sym ${s.change}`} href={href('files', { f: path, l: String(s.line) })} title={title}>
             {content}
@@ -100,16 +101,16 @@ function FileDetail(props: {
     <>
       <button type="button" class="btn" aria-pressed={done} onClick={props.onToggleDone}>
         <Icon name="check" size={14} />
-        {done ? 'Relu' : 'Marquer comme relu'}
+        {done ? tr('Relu', 'Reviewed') : tr('Marquer comme relu', 'Mark as reviewed')}
       </button>
       {props.nextLink ? (
         <a class="btn" href={props.nextLink}>
-          Fichier suivant
+          {tr('Fichier suivant', 'Next file')}
           <Icon name="chevron" size={14} />
         </a>
       ) : (
         <button type="button" class="btn" disabled>
-          Dernier fichier
+          {tr('Dernier fichier', 'Last file')}
         </button>
       )}
     </>
@@ -129,20 +130,20 @@ function FileDetail(props: {
           <span class="tag">{KIND_LABEL[file.kind] ?? file.kind}</span>
           <span>
             <span class="muted">Module </span>
-            <a href={href('files', { m: file.module, f: file.path })} title="Filtrer la liste sur ce module">
+            <a href={href('files', { m: file.module, f: file.path })} title={tr('Filtrer la liste sur ce module', 'Filter the list on this module')}>
               {props.moduleName(file.module)}
             </a>
           </span>
           {file.language && (
             <span>
-              <span class="muted">Langage </span>
+              <span class="muted">{tr('Langage', 'Language')} </span>
               {file.language}
             </span>
           )}
           <Delta additions={file.additions} deletions={file.deletions} />
           {file.oldPath && (
             <span class="fl-old">
-              <span class="muted">Renommé depuis </span>
+              <span class="muted">{tr('Renommé depuis', 'Renamed from')} </span>
               <code>{file.oldPath}</code>
             </span>
           )}
@@ -152,12 +153,12 @@ function FileDetail(props: {
 
       {file.skippable && (
         <Callout>
-          <strong>À survoler :</strong> {file.skippable}. Rien à relire ligne à ligne, un coup d’œil suffit.
+          <strong>{tr('À survoler :', 'To skim:')}</strong> {file.skippable}. {tr('Rien à relire ligne à ligne, un coup d’œil suffit.', 'Nothing to review line by line, a glance is enough.')}
         </Callout>
       )}
 
       {findings.length > 0 && (
-        <Card title="Constats sur ce fichier" icon="warning" flush actions={<Count n={findings.length} severity={maxSeverity(findings)} />}>
+        <Card title={tr('Constats sur ce fichier', 'Findings on this file')} icon="warning" flush actions={<Count n={findings.length} severity={maxSeverity(findings)} />}>
           <SpectrumFindingList findings={findings} showFile={false} />
         </Card>
       )}
@@ -240,9 +241,9 @@ export function FilesTab({ report, route }: TabProps) {
   if (!report.files.length) {
     return (
       <div class="page">
-        <PageHead title="Fichiers" description="Tous les fichiers modifiés par la PR, avec leur diff et les constats associés." />
+        <PageHead title={tr('Fichiers', 'Files')} description={tr('Tous les fichiers modifiés par la PR, avec leur diff et les constats associés.', 'Every file changed by the PR, with its diff and the related findings.')} />
         <Card>
-          <Empty icon="files" title="Aucun fichier modifié" />
+          <Empty icon="files" title={tr('Aucun fichier modifié', 'No file changed')} />
         </Card>
       </div>
     );
@@ -251,39 +252,42 @@ export function FilesTab({ report, route }: TabProps) {
   return (
     <div class="page fl">
       <PageHead
-        title="Fichiers"
-        description="Tous les fichiers modifiés, filtrables par type, statut ou module ; à droite le diff du fichier choisi, annoté des constats de tous les spectres."
+        title={tr('Fichiers', 'Files')}
+        description={tr(
+          'Tous les fichiers modifiés, filtrables par type, statut ou module ; à droite le diff du fichier choisi, annoté des constats de tous les spectres.',
+          'Every changed file, filterable by type, status or module; on the right the diff of the chosen file, annotated with the findings of every spectrum.',
+        )}
         actions={
           <span class="muted small num">
-            {fmt(reviewedCount)} / {plural(report.files.length, 'fichier relu', 'fichiers relus')}
+            {fmt(reviewedCount)} / {plural(report.files.length, 'fichier relu', 'file reviewed', 'fichiers relus', 'files reviewed')}
           </span>
         }
       />
       <div class="fl-layout">
-        <aside class="card fl-side" aria-label="Liste des fichiers">
+        <aside class="card fl-side" aria-label={tr('Liste des fichiers', 'File list')}>
           <div class="fl-tools">
             <label class="fl-search">
               <Icon name="search" size={14} />
               <input
                 type="search"
                 class="input"
-                placeholder="Rechercher un chemin…"
+                placeholder={tr('Rechercher un chemin…', 'Search a path…')}
                 value={filter.query}
                 onInput={(e) => set('query', (e.currentTarget as HTMLInputElement).value)}
-                aria-label="Rechercher un fichier"
+                aria-label={tr('Rechercher un fichier', 'Search a file')}
               />
             </label>
             <div class="fl-selects">
-              <select class="input" value={filter.kind} onChange={(e) => set('kind', (e.currentTarget as HTMLSelectElement).value as FileKind | '')} aria-label="Type de fichier">
-                <option value="">Tous les types</option>
+              <select class="input" value={filter.kind} onChange={(e) => set('kind', (e.currentTarget as HTMLSelectElement).value as FileKind | '')} aria-label={tr('Type de fichier', 'File type')}>
+                <option value="">{tr('Tous les types', 'All types')}</option>
                 {kinds.map(([k, n]) => (
                   <option key={k} value={k}>
                     {KIND_LABEL[k] ?? k} ({n})
                   </option>
                 ))}
               </select>
-              <select class="input" value={filter.status} onChange={(e) => set('status', (e.currentTarget as HTMLSelectElement).value as ChangeStatus | '')} aria-label="Statut">
-                <option value="">Tous les statuts</option>
+              <select class="input" value={filter.status} onChange={(e) => set('status', (e.currentTarget as HTMLSelectElement).value as ChangeStatus | '')} aria-label={tr('Statut', 'Status')}>
+                <option value="">{tr('Tous les statuts', 'All statuses')}</option>
                 {statuses.map(([s, n]) => (
                   <option key={s} value={s}>
                     {STATUS_LABEL[s] ?? s} ({n})
@@ -293,15 +297,15 @@ export function FilesTab({ report, route }: TabProps) {
             </div>
             <div class="fl-toggles">
               <button type="button" class="btn" aria-pressed={filter.hideSkim} onClick={() => set('hideSkim', !filter.hideSkim)}>
-                Masquer à survoler
+                {tr('Masquer à survoler', 'Hide to skim')}
               </button>
               <button type="button" class="btn" aria-pressed={filter.withFindings} onClick={() => set('withFindings', !filter.withFindings)}>
-                Avec constats
+                {tr('Avec constats', 'With findings')}
               </button>
               <span class="spacer" />
-              <div class="seg" role="group" aria-label="Regrouper par">
+              <div class="seg" role="group" aria-label={tr('Regrouper par', 'Group by')}>
                 <button type="button" aria-pressed={by === 'dir'} onClick={() => setGroupBy('dir')}>
-                  Dossier
+                  {tr('Dossier', 'Folder')}
                 </button>
                 <button type="button" aria-pressed={by === 'module'} onClick={() => setGroupBy('module')}>
                   Module
@@ -312,16 +316,16 @@ export function FilesTab({ report, route }: TabProps) {
               <div class="fl-chip">
                 <Icon name="architecture" size={13} />
                 <span class="truncate">
-                  Module : <strong>{moduleName(moduleParam)}</strong>
+                  Module{tr(' : ', ': ')}<strong>{moduleName(moduleParam)}</strong>
                 </span>
-                <a class="fl-chip-x" href={filesHref(route, { m: undefined })} aria-label="Retirer le filtre de module" title="Retirer le filtre">
+                <a class="fl-chip-x" href={filesHref(route, { m: undefined })} aria-label={tr('Retirer le filtre de module', 'Remove the module filter')} title={tr('Retirer le filtre', 'Remove the filter')}>
                   ×
                 </a>
               </div>
             )}
             <div class="fl-count small muted">
               <span class="num">
-                {filtering ? `${fmt(filtered.length)} / ${plural(report.files.length, 'fichier')}` : plural(report.files.length, 'fichier')}
+                {filtering ? `${fmt(filtered.length)} / ${plural(report.files.length, 'fichier', 'file')}` : plural(report.files.length, 'fichier', 'file')}
               </span>
               {filtering && (
                 <button
@@ -332,7 +336,7 @@ export function FilesTab({ report, route }: TabProps) {
                     if (moduleParam) navigate('files', { f: route.params.get('f') ?? undefined });
                   }}
                 >
-                  Réinitialiser
+                  {tr('Réinitialiser', 'Reset')}
                 </button>
               )}
             </div>
@@ -362,14 +366,14 @@ export function FilesTab({ report, route }: TabProps) {
                 </section>
               ))
             ) : (
-              <Empty icon="search" title="Aucun fichier ne correspond">
-                Modifiez la recherche ou les filtres.
+              <Empty icon="search" title={tr('Aucun fichier ne correspond', 'No matching file')}>
+                {tr('Modifiez la recherche ou les filtres.', 'Change the search or the filters.')}
               </Empty>
             )}
           </div>
-          <div class="fl-keys" aria-label="Raccourcis clavier">
+          <div class="fl-keys" aria-label={tr('Raccourcis clavier', 'Keyboard shortcuts')}>
             <kbd>j</kbd>
-            <kbd>k</kbd> fichier suivant / précédent · <kbd>x</kbd> relu
+            <kbd>k</kbd> {tr('fichier suivant / précédent', 'next / previous file')} · <kbd>x</kbd> {tr('relu', 'reviewed')}
           </div>
         </aside>
 
@@ -387,13 +391,13 @@ export function FilesTab({ report, route }: TabProps) {
             />
           ) : (
             <Card>
-              <Empty icon="files" title="Fichier introuvable">
+              <Empty icon="files" title={tr('Fichier introuvable', 'File not found')}>
                 {selectedPath ? (
                   <>
-                    <code>{selectedPath}</code> ne fait pas partie de cette PR.
+                    <code>{selectedPath}</code> {tr('ne fait pas partie de cette PR.', 'is not part of this PR.')}
                   </>
                 ) : (
-                  'Sélectionnez un fichier dans la liste.'
+                  tr('Sélectionnez un fichier dans la liste.', 'Select a file in the list.')
                 )}
               </Empty>
             </Card>

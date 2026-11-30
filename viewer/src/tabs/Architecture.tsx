@@ -12,6 +12,7 @@ import { Graph, type GraphApi } from './architecture/Graph';
 import { EdgePanel, FilePanel, isNewViolation, ModulePanel, moduleName, TouchedList, type ArchIndex } from './architecture/Inspector';
 import type { TabProps } from './types';
 import './Architecture.css';
+import { tr } from '../../../src/i18n.js';
 
 type View = 'modules' | 'files';
 
@@ -33,7 +34,7 @@ function Alerts({ idx, onSelect }: { idx: ArchIndex; onSelect: (s: Selection) =>
   const items: { key: string; tone: 'critical' | 'warning' | 'info'; label: string; sel: Selection }[] = [];
   for (const e of arch.edges.filter(isNewViolation)) {
     const critical = idx.modules.get(e.to)?.critical;
-    items.push({ key: `v:${e.from}>${e.to}`, tone: critical ? 'critical' : 'warning', label: `Règle enfreinte : ${moduleName(idx, e.from)} → ${moduleName(idx, e.to)}`, sel: { kind: 'edge', from: e.from, to: e.to } });
+    items.push({ key: `v:${e.from}>${e.to}`, tone: critical ? 'critical' : 'warning', label: `${tr('Règle enfreinte :', 'Rule broken:')} ${moduleName(idx, e.from)} → ${moduleName(idx, e.to)}`, sel: { kind: 'edge', from: e.from, to: e.to } });
   }
   for (const cycle of arch.newCycles) {
     const members = new Set(cycle);
@@ -42,17 +43,17 @@ function Alerts({ idx, onSelect }: { idx: ArchIndex; onSelect: (s: Selection) =>
     items.push({
       key: `c:${cycle.join(',')}`,
       tone: 'warning',
-      label: `Cycle introduit : ${names.length === 2 ? names.join(' ⇄ ') : `${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}`}`,
+      label: `${tr('Cycle introduit :', 'Cycle introduced:')} ${names.length === 2 ? names.join(' ⇄ ') : `${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}`}`,
       sel: closing ? { kind: 'edge', from: closing.from, to: closing.to } : { kind: 'module', id: cycle[0] },
     });
   }
   for (const m of arch.modules.filter((x) => x.critical && CHANGED_STATUSES.has(x.status))) {
-    items.push({ key: `k:${m.id}`, tone: 'info', label: `Zone critique modifiée : ${m.name}`, sel: { kind: 'module', id: m.id } });
+    items.push({ key: `k:${m.id}`, tone: 'info', label: `${tr('Zone critique modifiée :', 'Critical area changed:')} ${m.name}`, sel: { kind: 'module', id: m.id } });
   }
   if (!items.length) return null;
   const hidden = all ? 0 : Math.max(0, items.length - MAX_ALERTS);
   return (
-    <ul class="arch-alerts" aria-label="Points d’attention">
+    <ul class="arch-alerts" aria-label={tr('Points d’attention', 'Points of attention')}>
       {items.slice(0, items.length - hidden).map((it) => (
         <li key={it.key}>
           <button type="button" class={`arch-alert ${it.tone}`} onClick={() => onSelect(it.sel)}>
@@ -64,7 +65,7 @@ function Alerts({ idx, onSelect }: { idx: ArchIndex; onSelect: (s: Selection) =>
       {items.length > MAX_ALERTS && (
         <li>
           <button type="button" class="arch-alert" aria-expanded={all} onClick={() => setAll(!all)}>
-            {all ? 'Réduire' : `+${fmt(hidden)} autres`}
+            {all ? tr('Réduire', 'Collapse') : tr(`+${fmt(hidden)} autres`, `+${fmt(hidden)} more`)}
           </button>
         </li>
       )}
@@ -81,29 +82,44 @@ function Legend({ view, cycles }: { view: View; cycles: boolean }) {
   );
   const nodes =
     view === 'modules'
-      ? [item('node', 'modified', 'Modifié'), item('node', 'added', 'Ajouté'), item('node', 'deleted', 'Supprimé'), item('node', 'impacted', 'Impacté'), item('node', 'unchanged', 'Inchangé')]
-      : [item('node', 'modified', 'Modifié'), item('node', 'added', 'Ajouté'), item('node', 'deleted', 'Supprimé'), item('node', 'renamed', 'Renommé'), item('node', 'impacted', 'Importe un fichier modifié'), item('node', 'unchanged', 'Contexte')];
+      ? [
+          item('node', 'modified', tr('Modifié', 'Changed')),
+          item('node', 'added', tr('Ajouté', 'Added')),
+          item('node', 'deleted', tr('Supprimé', 'Deleted')),
+          item('node', 'impacted', tr('Impacté', 'Impacted')),
+          item('node', 'unchanged', tr('Inchangé', 'Unchanged')),
+        ]
+      : [
+          item('node', 'modified', tr('Modifié', 'Changed')),
+          item('node', 'added', tr('Ajouté', 'Added')),
+          item('node', 'deleted', tr('Supprimé', 'Deleted')),
+          item('node', 'renamed', tr('Renommé', 'Renamed')),
+          item('node', 'impacted', tr('Importe un fichier modifié', 'Imports a changed file')),
+          item('node', 'unchanged', tr('Contexte', 'Context')),
+        ];
   return (
-    <div class="arch-legend" aria-label="Légende">
+    <div class="arch-legend" aria-label={tr('Légende', 'Legend')}>
       <div class="legend">
-        <strong>{view === 'modules' ? 'Modules' : 'Fichiers'}</strong>
+        <strong>{view === 'modules' ? 'Modules' : tr('Fichiers', 'Files')}</strong>
         {nodes}
         {view === 'modules' && (
           <span>
             <i class="arch-sw crit">!</i>
-            Zone critique
+            {tr('Zone critique', 'Critical area')}
           </span>
         )}
       </div>
       <div class="legend">
-        <strong>Dépendances</strong>
-        {item('edge', 'added', 'Nouvelle')}
-        {item('edge', 'removed', 'Supprimée')}
-        {item('edge', 'violation', 'Règle enfreinte')}
-        {view === 'modules' && cycles && item('edge', 'cycle', 'Cycle introduit')}
-        {item('edge', 'unchanged', 'Existante')}
+        <strong>{tr('Dépendances', 'Dependencies')}</strong>
+        {item('edge', 'added', tr('Nouvelle', 'New'))}
+        {item('edge', 'removed', tr('Supprimée', 'Removed'))}
+        {item('edge', 'violation', tr('Règle enfreinte', 'Rule broken'))}
+        {view === 'modules' && cycles && item('edge', 'cycle', tr('Cycle introduit', 'Cycle introduced'))}
+        {item('edge', 'unchanged', tr('Existante', 'Existing'))}
       </div>
-      <span class="muted arch-legend-help">Survol : voisinage · Clic : détail · Molette après un clic : zoom · Échap : désélectionner</span>
+      <span class="muted arch-legend-help">
+        {tr('Survol : voisinage · Clic : détail · Molette après un clic : zoom · Échap : désélectionner', 'Hover: neighborhood · Click: details · Wheel after a click: zoom · Esc: deselect')}
+      </span>
     </div>
   );
 }
@@ -189,11 +205,14 @@ export function ArchitectureTab({ report, route }: TabProps) {
   const head = (
     <PageHead
       title="Architecture"
-      description="Les modules de la cartographie et leurs dépendances, avant et après la PR : ce qui est modifié, ce qui est impacté par ricochet, les nouvelles dépendances et les règles d’architecture enfreintes."
+      description={tr(
+        'Les modules de la cartographie et leurs dépendances, avant et après la PR : ce qui est modifié, ce qui est impacté par ricochet, les nouvelles dépendances et les règles d’architecture enfreintes.',
+        'The map’s modules and their dependencies, before and after the PR: what is changed, what is impacted indirectly, the new dependencies and the broken architecture rules.',
+      )}
       actions={
-        <span class={`badge ${report.map?.source === 'file' ? 'ok' : ''}`} title="Origine de la cartographie">
+        <span class={`badge ${report.map?.source === 'file' ? 'ok' : ''}`} title={tr('Origine de la cartographie', 'Map origin')}>
           <Icon name="layers" size={13} />
-          {report.map?.source === 'file' ? 'Cartographie versionnée' : 'Cartographie détectée'}
+          {report.map?.source === 'file' ? tr('Cartographie versionnée', 'Committed map') : tr('Cartographie détectée', 'Detected map')}
         </span>
       }
     />
@@ -205,13 +224,16 @@ export function ArchitectureTab({ report, route }: TabProps) {
         {head}
         {/* Constats sans module affichable : erreur d'analyseur notamment. */}
         {arch.findings.length > 0 && (
-          <Card title="Constats d’architecture" icon="architecture" flush actions={<span class="count">{fmt(arch.findings.length)}</span>}>
+          <Card title={tr('Constats d’architecture', 'Architecture findings')} icon="architecture" flush actions={<span class="count">{fmt(arch.findings.length)}</span>}>
             <Findings findings={arch.findings} />
           </Card>
         )}
         <Card>
-          <Empty icon="architecture" title="Aucun module à afficher">
-            La cartographie ne contient aucun module avec des fichiers. Lancez « diffboard init » pour la générer, puis « diffboard map --update » quand le projet évolue.
+          <Empty icon="architecture" title={tr('Aucun module à afficher', 'No module to display')}>
+            {tr(
+              'La cartographie ne contient aucun module avec des fichiers. Lancez « diffboard init » pour la générer, puis « diffboard map --update » quand le projet évolue.',
+              'The map contains no module with files. Run “diffboard init” to generate it, then “diffboard map --update” as the project evolves.',
+            )}
           </Empty>
         </Card>
       </div>
@@ -227,24 +249,34 @@ export function ArchitectureTab({ report, route }: TabProps) {
 
       {report.map?.source === 'auto' && (
         <Callout>
-          Cartographie détectée automatiquement à partir de l’arborescence. Versionnez-la avec « diffboard init » pour nommer les modules, ordonner les couches, déclarer les
-          règles de dépendance (ex. l’interface n’accède pas à la base) et les zones critiques avec leurs responsables.
+          {tr(
+            'Cartographie détectée automatiquement à partir de l’arborescence. Versionnez-la avec « diffboard init » pour nommer les modules, ordonner les couches, déclarer les règles de dépendance (ex. l’interface n’accède pas à la base) et les zones critiques avec leurs responsables.',
+            'Map detected automatically from the directory tree. Commit it with “diffboard init” to name modules, order layers, declare dependency rules (e.g. the UI does not access the database) and critical areas with their owners.',
+          )}
         </Callout>
       )}
 
       <div class="grid grid-4">
         <Stat
-          label="Modules modifiés"
+          label={tr('Modules modifiés', 'Modules changed')}
           value={
             <>
               {fmt(changed.length)} <small class="arch-stat-of">/ {fmt(displayable.length)}</small>
             </>
           }
-          hint={criticalChanged ? <span class="arch-crit-text">dont {plural(criticalChanged, 'zone critique', 'zones critiques')}</span> : 'aucune zone critique'}
+          hint={
+            criticalChanged ? (
+              <span class="arch-crit-text">
+                {tr('dont', 'including')} {plural(criticalChanged, 'zone critique', 'critical area', 'zones critiques')}
+              </span>
+            ) : (
+              tr('aucune zone critique', 'no critical area')
+            )
+          }
         />
-        <Stat label="Impactés par ricochet" value={fmt(impacted.length)} hint="importent du code modifié, sans être modifiés" />
+        <Stat label={tr('Impactés par ricochet', 'Impacted indirectly')} value={fmt(impacted.length)} hint={tr('importent du code modifié, sans être modifiés', 'import changed code, without being changed')} />
         <Stat
-          label="Dépendances entre modules"
+          label={tr('Dépendances entre modules', 'Dependencies between modules')}
           value={
             <span class="arch-stat-deps">
               <span class="arch-plus">+{fmt(added)}</span> <span class="arch-minus">−{fmt(removed)}</span>
@@ -253,35 +285,43 @@ export function ArchitectureTab({ report, route }: TabProps) {
           hint={
             violations || arch.newCycles.length ? (
               <span class="arch-warn-text">
-                {[violations ? plural(violations, 'règle enfreinte', 'règles enfreintes') : '', arch.newCycles.length ? plural(arch.newCycles.length, 'cycle introduit', 'cycles introduits') : '']
+                {[
+                  violations ? plural(violations, 'règle enfreinte', 'rule broken', 'règles enfreintes', 'rules broken') : '',
+                  arch.newCycles.length ? plural(arch.newCycles.length, 'cycle introduit', 'cycle introduced', 'cycles introduits', 'cycles introduced') : '',
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </span>
             ) : (
-              'aucune règle enfreinte'
+              tr('aucune règle enfreinte', 'no rule broken')
             )
           }
         />
         <Stat
-          label="Rayon d’impact max."
-          value={top ? plural(top.total, 'fichier') : '—'}
-          hint={top ? <span class="mono truncate arch-stat-file" title={top.file}>{splitPath(top.file).name}</span> : 'aucun fichier modifié n’est importé'}
+          label={tr('Rayon d’impact max.', 'Max. blast radius')}
+          value={top ? plural(top.total, 'fichier', 'file') : '—'}
+          hint={top ? <span class="mono truncate arch-stat-file" title={top.file}>{splitPath(top.file).name}</span> : tr('aucun fichier modifié n’est importé', 'no changed file is imported')}
         />
       </div>
 
       {!touched.length && (
-        <Callout>Aucun module n’est modifié ni impacté : la PR ne touche pas de code rattaché à la cartographie (documentation, configuration…). Le graphe montre l’architecture actuelle.</Callout>
+        <Callout>
+          {tr(
+            'Aucun module n’est modifié ni impacté : la PR ne touche pas de code rattaché à la cartographie (documentation, configuration…). Le graphe montre l’architecture actuelle.',
+            'No module is changed or impacted: the PR touches no code attached to the map (documentation, configuration…). The graph shows the current architecture.',
+          )}
+        </Callout>
       )}
 
       <div ref={graphRef} class="arch-graph-anchor">
         <Card
-          title={view === 'modules' ? 'Carte des modules' : 'Fichiers modifiés et voisins'}
+          title={view === 'modules' ? tr('Carte des modules', 'Module map') : tr('Fichiers modifiés et voisins', 'Changed files and neighbors')}
           icon={view === 'modules' ? 'architecture' : 'files'}
           class="arch-graph-card"
           flush
           actions={
             <>
-              <div class="seg" role="group" aria-label="Niveau de détail">
+              <div class="seg" role="group" aria-label={tr('Niveau de détail', 'Level of detail')}>
                 <button type="button" aria-pressed={view === 'modules'} onClick={() => setView('modules')}>
                   Modules
                 </button>
@@ -289,13 +329,13 @@ export function ArchitectureTab({ report, route }: TabProps) {
                   type="button"
                   aria-pressed={view === 'files'}
                   disabled={!hasFiles}
-                  title={hasFiles ? 'Fichiers de code modifiés et leurs voisins directs' : 'Aucun fichier de code modifié'}
+                  title={hasFiles ? tr('Fichiers de code modifiés et leurs voisins directs', 'Changed code files and their direct neighbors') : tr('Aucun fichier de code modifié', 'No code file changed')}
                   onClick={() => {
                     setView('files');
                     if (sel?.kind !== 'file') setSel(undefined);
                   }}
                 >
-                  Fichiers
+                  {tr('Fichiers', 'Files')}
                 </button>
               </div>
               {view === 'modules' && (
@@ -305,20 +345,20 @@ export function ArchitectureTab({ report, route }: TabProps) {
                   aria-pressed={impactOnly}
                   disabled={!touched.length}
                   onClick={() => setImpactPref(!impactOnly)}
-                  title="Modules modifiés et impactés, et leurs voisins directs"
+                  title={tr('Modules modifiés et impactés, et leurs voisins directs', 'Changed and impacted modules, and their direct neighbors')}
                 >
                   <Icon name="eye" size={14} />
-                  Seulement l’impact
+                  {tr('Seulement l’impact', 'Impact only')}
                 </button>
               )}
               <div class="row arch-zoom" role="group" aria-label="Zoom">
-                <button type="button" class="btn icon" onClick={() => api.current?.zoomBy(0.8)} aria-label="Dézoomer" title="Dézoomer (−)">
+                <button type="button" class="btn icon" onClick={() => api.current?.zoomBy(0.8)} aria-label={tr('Dézoomer', 'Zoom out')} title={tr('Dézoomer (−)', 'Zoom out (−)')}>
                   <Icon name="minus" />
                 </button>
-                <button type="button" class="btn icon" onClick={() => api.current?.zoomBy(1.25)} aria-label="Zoomer" title="Zoomer (+)">
+                <button type="button" class="btn icon" onClick={() => api.current?.zoomBy(1.25)} aria-label={tr('Zoomer', 'Zoom in')} title={tr('Zoomer (+)', 'Zoom in (+)')}>
                   <Icon name="plus" />
                 </button>
-                <button type="button" class="btn icon" onClick={() => api.current?.fit()} aria-label="Ajuster à la fenêtre" title="Ajuster (0)">
+                <button type="button" class="btn icon" onClick={() => api.current?.fit()} aria-label={tr('Ajuster à la fenêtre', 'Fit to window')} title={tr('Ajuster (0)', 'Fit (0)')}>
                   <Icon name="fit" />
                 </button>
               </div>
@@ -329,7 +369,7 @@ export function ArchitectureTab({ report, route }: TabProps) {
           <div class={`arch-stage${showPanel ? '' : ' wide'}`} style={{ '--arch-h': stageHeight }}>
             <div class="arch-canvas-wrap">
               {view === 'files' && !hasFiles ? (
-                <Empty icon="files" title="Aucun fichier de code modifié" />
+                <Empty icon="files" title={tr('Aucun fichier de code modifié', 'No code file changed')} />
               ) : (
                 <Graph
                   elements={graph.elements}
@@ -339,18 +379,26 @@ export function ArchitectureTab({ report, route }: TabProps) {
                   apiRef={api}
                   label={
                     view === 'modules'
-                      ? `Graphe de ${plural(visible.size, 'module')} et de leurs dépendances. Le détail est accessible au clavier depuis le panneau latéral.`
-                      : `Graphe de ${plural(arch.fileGraph.nodes.length, 'fichier')} : fichiers modifiés et voisins directs.`
+                      ? tr(
+                          `Graphe de ${plural(visible.size, 'module', 'module')} et de leurs dépendances. Le détail est accessible au clavier depuis le panneau latéral.`,
+                          `Graph of ${plural(visible.size, 'module', 'module')} and their dependencies. Details are keyboard-accessible from the side panel.`,
+                        )
+                      : tr(
+                          `Graphe de ${plural(arch.fileGraph.nodes.length, 'fichier', 'file')} : fichiers modifiés et voisins directs.`,
+                          `Graph of ${plural(arch.fileGraph.nodes.length, 'fichier', 'file')}: changed files and direct neighbors.`,
+                        )
                   }
                 />
               )}
               <div class="arch-canvas-note small">
-                {view === 'modules' && impactOnly && visible.size < displayable.length && <span>{fmt(visible.size)} modules affichés sur {fmt(displayable.length)}</span>}
-                {view === 'files' && arch.fileGraph.omitted ? <span>{plural(arch.fileGraph.omitted, 'fichier voisin masqué', 'fichiers voisins masqués')} (plafond d’affichage)</span> : null}
+                {view === 'modules' && impactOnly && visible.size < displayable.length && <span>{tr(`${fmt(visible.size)} modules affichés sur ${fmt(displayable.length)}`, `${fmt(visible.size)} of ${fmt(displayable.length)} modules shown`)}</span>}
+                {view === 'files' && arch.fileGraph.omitted ? <span>
+                    {plural(arch.fileGraph.omitted, 'fichier voisin masqué', 'hidden neighbor file', 'fichiers voisins masqués')} {tr('(plafond d’affichage)', '(display cap)')}
+                  </span> : null}
               </div>
             </div>
             {showPanel && (
-            <aside class="arch-panel" aria-label="Détail de la sélection" aria-live="polite">
+            <aside class="arch-panel" aria-label={tr('Détail de la sélection', 'Selection details')} aria-live="polite">
               {panelSel ? (
                 <ModulePanel idx={idx} m={panelSel} onSelect={select} />
               ) : panelEdge ? (
@@ -369,8 +417,8 @@ export function ArchitectureTab({ report, route }: TabProps) {
 
       <BlastRadiusCard idx={idx} onSelect={selectAndShow} />
 
-      <Card title="Constats d’architecture" icon="architecture" flush actions={arch.findings.length ? <span class="count">{fmt(arch.findings.length)}</span> : undefined}>
-        <Findings findings={arch.findings} empty="Aucune règle enfreinte, aucun cycle introduit" />
+      <Card title={tr('Constats d’architecture', 'Architecture findings')} icon="architecture" flush actions={arch.findings.length ? <span class="count">{fmt(arch.findings.length)}</span> : undefined}>
+        <Findings findings={arch.findings} empty={tr('Aucune règle enfreinte, aucun cycle introduit', 'No rule broken, no cycle introduced')} />
       </Card>
     </div>
   );

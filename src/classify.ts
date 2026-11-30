@@ -1,5 +1,6 @@
 import picomatch from 'picomatch';
 import type { FileKind } from './types/index.js';
+import { tr } from './i18n.js';
 
 const LANGUAGES: Record<string, string> = {
   ts: 'typescript', tsx: 'typescript', mts: 'typescript', cts: 'typescript',
@@ -177,9 +178,10 @@ export function parseGitattributes(content: string | undefined): { generated: st
   return { generated, vendored };
 }
 
+// Accesseurs : la langue est fixée après le chargement du module.
 export const SKIP_REASONS = {
-  lockfile: 'Lockfile régénéré automatiquement',
-  generated: 'Fichier généré',
-  whitespace: 'Formatage uniquement (espaces)',
-  rename: 'Renommage sans modification du contenu',
-} as const;
+  get lockfile() { return tr('Lockfile régénéré automatiquement', 'Lockfile regenerated automatically'); },
+  get generated() { return tr('Fichier généré', 'Generated file'); },
+  get whitespace() { return tr('Formatage uniquement (espaces)', 'Formatting only (whitespace)'); },
+  get rename() { return tr('Renommage sans modification du contenu', 'Rename without content change'); },
+};

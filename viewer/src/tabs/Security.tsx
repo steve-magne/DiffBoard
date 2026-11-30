@@ -5,19 +5,20 @@ import { Card, Count, Empty, FileLink, PageHead, SeverityBadge, SeverityIcon, St
 import { fmt, plural } from '../format';
 import type { TabProps } from './types';
 import './Security.css';
+import { tr } from '../../../src/i18n.js';
 
 const CATEGORIES: { id: SecurityCategory; label: string; icon: string; hint: string }[] = [
-  { id: 'secrets', label: 'Secrets', icon: 'key', hint: 'Clés, jetons et mots de passe ajoutés en clair.' },
-  { id: 'code', label: 'Code dangereux', icon: 'search', hint: 'Injection, XSS, désérialisation, TLS désactivé, crypto faible.' },
-  { id: 'ci', label: 'CI/CD', icon: 'zap', hint: 'Déclencheurs, permissions et scripts des pipelines.' },
-  { id: 'container', label: 'Conteneurs', icon: 'layers', hint: 'Privilèges et isolation des conteneurs.' },
-  { id: 'access', label: 'Contrôle d’accès', icon: 'security', hint: 'Vérifications d’authentification ou de permission retirées.' },
+  { id: 'secrets', label: 'Secrets', icon: 'key', hint: tr('Clés, jetons et mots de passe ajoutés en clair.', 'Keys, tokens and passwords added in clear text.') },
+  { id: 'code', label: tr('Code dangereux', 'Dangerous code'), icon: 'search', hint: tr('Injection, XSS, désérialisation, TLS désactivé, crypto faible.', 'Injection, XSS, deserialization, disabled TLS, weak crypto.') },
+  { id: 'ci', label: 'CI/CD', icon: 'zap', hint: tr('Déclencheurs, permissions et scripts des pipelines.', 'Pipeline triggers, permissions and scripts.') },
+  { id: 'container', label: tr('Conteneurs', 'Containers'), icon: 'layers', hint: tr('Privilèges et isolation des conteneurs.', 'Container privileges and isolation.') },
+  { id: 'access', label: tr('Contrôle d’accès', 'Access control'), icon: 'security', hint: tr('Vérifications d’authentification ou de permission retirées.', 'Removed authentication or permission checks.') },
 ];
 
 const SEVERITIES: { id: Severity; label: string }[] = [
-  { id: 'critical', label: 'Critiques' },
-  { id: 'warning', label: 'À vérifier' },
-  { id: 'info', label: 'Informations' },
+  { id: 'critical', label: tr('Critiques', 'Critical') },
+  { id: 'warning', label: tr('À vérifier', 'To check') },
+  { id: 'info', label: tr('Informations', 'Information') },
 ];
 
 interface Entry {
@@ -36,7 +37,7 @@ function SignalRow({ finding, signal }: Entry) {
           <span class="sec-title">{finding.title}</span>
           <SeverityBadge severity={finding.severity} />
           {n > 1 && (
-            <span class="tag" title="Occurrences du même motif dans ce fichier">
+            <span class="tag" title={tr('Occurrences du même motif dans ce fichier', 'Occurrences of the same pattern in this file')}>
               ×{fmt(n)}
             </span>
           )}
@@ -48,7 +49,7 @@ function SignalRow({ finding, signal }: Entry) {
           )}
         </div>
         {signal?.snippet ? (
-          <div class={`sec-snippet ${removed ? 'del' : 'add'}`} title={removed ? 'Ligne supprimée' : 'Ligne ajoutée'}>
+          <div class={`sec-snippet ${removed ? 'del' : 'add'}`} title={removed ? tr('Ligne supprimée', 'Removed line') : tr('Ligne ajoutée', 'Added line')}>
             <span class="sec-sign" aria-hidden="true">
               {removed ? '−' : '+'}
             </span>
@@ -89,8 +90,11 @@ export function SecurityTab({ report }: TabProps) {
   return (
     <div class="page sec">
       <PageHead
-        title="Sécurité"
-        description="Signaux repérés dans les lignes ajoutées (secrets, code dangereux, CI/CD, conteneurs) et contrôles d’accès retirés. Chaque signal pointe la ligne exacte et dit quoi vérifier ; les secrets ne sont jamais recopiés, seulement masqués."
+        title={tr('Sécurité', 'Security')}
+        description={tr(
+          'Signaux repérés dans les lignes ajoutées (secrets, code dangereux, CI/CD, conteneurs) et contrôles d’accès retirés. Chaque signal pointe la ligne exacte et dit quoi vérifier ; les secrets ne sont jamais recopiés, seulement masqués.',
+          'Signals found in added lines (secrets, dangerous code, CI/CD, containers) and removed access checks. Each signal points to the exact line and says what to check; secrets are never copied, only masked.',
+        )}
       />
 
       <div class="sec-summary">
@@ -108,12 +112,12 @@ export function SecurityTab({ report }: TabProps) {
           type="button"
           class={`card sec-tile sensitive ${sensitiveFiles.length ? 'on' : ''}`}
           onClick={() => document.getElementById('sec-sensitive')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-          title="Aller à la liste des fichiers sensibles"
+          title={tr('Aller à la liste des fichiers sensibles', 'Go to the list of sensitive files')}
         >
           <Icon name="security" size={18} />
           <div>
             <div class="sec-tile-v num">{fmt(sensitiveFiles.length)}</div>
-            <div class="sec-tile-k">{sensitiveFiles.length > 1 ? 'Fichiers sensibles' : 'Fichier sensible'}</div>
+            <div class="sec-tile-k">{sensitiveFiles.length > 1 ? tr('Fichiers sensibles', 'Sensitive files') : tr('Fichier sensible', 'Sensitive file')}</div>
           </div>
         </button>
       </div>
@@ -142,27 +146,30 @@ export function SecurityTab({ report }: TabProps) {
         ))
       ) : (
         <Card>
-          <Empty icon="ok" title="Aucun signal de sécurité détecté">
-            Aucun secret, motif dangereux, réglage CI/CD ou conteneur à risque ni contrôle d’accès retiré dans les lignes modifiées.
+          <Empty icon="ok" title={tr('Aucun signal de sécurité détecté', 'No security signal detected')}>
+            {tr(
+              'Aucun secret, motif dangereux, réglage CI/CD ou conteneur à risque ni contrôle d’accès retiré dans les lignes modifiées.',
+              'No secret, dangerous pattern, risky CI/CD or container setting, nor removed access check in the changed lines.',
+            )}
           </Empty>
         </Card>
       )}
 
       <Card
         id="sec-sensitive"
-        title="Fichiers sensibles touchés"
+        title={tr('Fichiers sensibles touchés', 'Sensitive files touched')}
         icon="security"
         flush
-        actions={<span class="muted small">à relire avec attention, même sans signal</span>}
+        actions={<span class="muted small">{tr('à relire avec attention, même sans signal', 'to review carefully, even without a signal')}</span>}
       >
         {sensitiveFiles.length ? (
           <div class="scroll">
             <table class="table sec-sensitive">
               <thead>
                 <tr>
-                  <th>Fichier</th>
-                  <th>Pourquoi</th>
-                  <th class="sec-num">Signaux</th>
+                  <th>{tr('Fichier', 'File')}</th>
+                  <th>{tr('Pourquoi', 'Why')}</th>
+                  <th class="sec-num">{tr('Signaux', 'Signals')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -194,8 +201,8 @@ export function SecurityTab({ report }: TabProps) {
             </table>
           </div>
         ) : (
-          <Empty icon="ok" title="Aucun fichier sensible touché">
-            Ni authentification, ni paiement, ni secrets, ni pipeline CI/CD, ni zone critique de la cartographie.
+          <Empty icon="ok" title={tr('Aucun fichier sensible touché', 'No sensitive file touched')}>
+            {tr('Ni authentification, ni paiement, ni secrets, ni pipeline CI/CD, ni zone critique de la cartographie.', 'No authentication, payments, secrets, CI/CD pipeline or critical area of the map.')}
           </Empty>
         )}
       </Card>
@@ -203,8 +210,10 @@ export function SecurityTab({ report }: TabProps) {
       <p class="sec-note muted small">
         <Icon name="info" size={14} />
         <span>
-          Détection déterministe par motifs sur le diff : {plural(findings.length, 'signal', 'signaux')} relevé{findings.length > 1 ? 's' : ''}. Ce n’est pas un audit de
-          sécurité : l’absence de signal ne garantit pas l’absence de faille, et un outil SAST (CodeQL, Semgrep) reste recommandé.
+          {tr(
+            `Détection déterministe par motifs sur le diff : ${plural(findings.length, 'signal relevé', 'signal found', 'signaux relevés')}. Ce n’est pas un audit de sécurité : l’absence de signal ne garantit pas l’absence de faille, et un outil SAST (CodeQL, Semgrep) reste recommandé.`,
+            `Deterministic pattern detection on the diff: ${plural(findings.length, 'signal relevé', 'signal found', 'signaux relevés', 'signals found')}. This is not a security audit: no signal does not mean no vulnerability, and a SAST tool (CodeQL, Semgrep) is still recommended.`,
+          )}
         </span>
       </p>
     </div>
