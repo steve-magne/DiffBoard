@@ -25,6 +25,7 @@ const PATHS: Record<string, string> = {
   chevron: 'M9 6l6 6-6 6',
   down: 'M6 9l6 6 6-6',
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z',
+  panel: 'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 4v16',
   layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
   zap: 'M13 2L4 14h7l-1 8 9-12h-7z',
   clock: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v5l3 2',
