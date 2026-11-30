@@ -1,5 +1,6 @@
 import YAML from 'yaml';
 import type { ApiSpecChange } from '../../types/index.js';
+import { cmp } from '../util.js';
 
 // Diff structurel de contrats OpenAPI 3 / Swagger 2. Le sens compte : ce qui est cassant pour une
 // requête (champ obligatoire ajouté) ne l'est pas pour une réponse, et inversement.
@@ -12,18 +13,30 @@ const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'tr
 
 export function looksLikeOpenApi(text: string | undefined): boolean {
   if (!text) return false;
-  // YAML (`openapi: 3.0.3`) ou JSON, éventuellement minifié (`{"openapi":"3.0.3",…}`).
-  return /^\s*["']?(openapi|swagger)["']?\s*:/m.test(text) || /"(openapi|swagger)"\s*:\s*"\d/.test(text.slice(0, 4000));
+  // Clé de PREMIER niveau suivie d'une version : YAML (`openapi: 3.0.3`) ou JSON, éventuellement minifié
+  // (`{"openapi":"3.0.3",…}`). Un service compose `swagger:` ou une option `openapi: { enabled: true }` n'en est pas un.
+  return /^["']?(openapi|swagger)["']?\s*:\s*["']?\d/m.test(text) || /"(openapi|swagger)"\s*:\s*"\d/.test(text.slice(0, 4000));
+}
+
+const VERSION = (v: unknown) => typeof v === 'string' || typeof v === 'number';
+
+/**
+ * Document OpenAPI / Swagger lu, `null` s'il en a l'air mais que le YAML/JSON est invalide,
+ * undefined si ce n'est pas un contrat (document lisible sans `openapi` / `swagger` de premier niveau).
+ */
+export function readOpenApi(file: string, text: string | undefined): Json | null | undefined {
+  if (!looksLikeOpenApi(text)) return undefined;
+  let doc: Json;
+  try {
+    doc = file.endsWith('.json') ? JSON.parse(text!) : YAML.parse(text!, { merge: true, maxAliasCount: 10000 });
+  } catch {
+    return null;
+  }
+  return doc && typeof doc === 'object' && (VERSION(doc.openapi) || VERSION(doc.swagger)) ? doc : undefined;
 }
 
 export function parseOpenApi(file: string, text: string | undefined): Json | undefined {
-  if (!looksLikeOpenApi(text)) return undefined;
-  try {
-    const doc = file.endsWith('.json') ? JSON.parse(text!) : YAML.parse(text!, { merge: true, maxAliasCount: 10000 });
-    return doc && typeof doc === 'object' && (doc.openapi || doc.swagger) ? doc : undefined;
-  } catch {
-    return undefined;
-  }
+  return readOpenApi(file, text) ?? undefined;
 }
 
 function pointer(doc: Json, ref: string): Json {
@@ -93,7 +106,9 @@ class SchemaDiff {
     if (--this.budget < 0 || depth > 15) return [];
     const ra = deref(this.a, x);
     const rb = deref(this.b, y);
-    const key = ra.ref || rb.ref ? `${dir}|${ra.ref}|${rb.ref}` : undefined;
+    // Mémo seulement si les DEUX côtés sont des `$ref` : face à un schéma inline, le même `$ref` donne un
+    // résultat différent à chaque opération (extraction d'un schéma partagé, par exemple).
+    const key = ra.ref && rb.ref ? `${dir}|${ra.ref}|${rb.ref}` : undefined;
     if (key) {
       const hit = this.memo.get(key);
       if (hit) return hit;
@@ -258,7 +273,7 @@ export function diffOpenApi(a: Json | undefined, b: Json | undefined): OpenApiDi
   const keys = [...new Set([...opsA.keys(), ...opsB.keys()])].sort((x, y) => {
     const [mx, px] = [x.slice(0, x.indexOf(' ')), x.slice(x.indexOf(' ') + 1)];
     const [my, py] = [y.slice(0, y.indexOf(' ')), y.slice(y.indexOf(' ') + 1)];
-    return px.localeCompare(py) || METHODS.indexOf(mx.toLowerCase()) - METHODS.indexOf(my.toLowerCase());
+    return cmp(px, py) || METHODS.indexOf(mx.toLowerCase()) - METHODS.indexOf(my.toLowerCase());
   });
 
   for (const key of keys) {

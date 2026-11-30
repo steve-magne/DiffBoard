@@ -24,14 +24,20 @@ export async function upsertComment({ token, repo, pr, body, apiUrl = 'https://a
     return res.json() as Promise<any>;
   };
 
+  // Le marqueur ouvre toujours le corps : c'est lui qui permet de retrouver le commentaire au passage suivant.
+  const text = body.startsWith(COMMENT_MARKER) ? body : `${COMMENT_MARKER}\n${body}`;
+  // N'importe qui peut écrire le marqueur (invisible au rendu) dans un commentaire : seul celui d'un bot
+  // (github-actions[bot] avec GITHUB_TOKEN, ou une GitHub App) qui commence par le marqueur est repris.
+  // ponytail: avec un jeton personnel (auteur de type User), un nouveau commentaire est publié à chaque passage ;
+  // comparer à l'identité du jeton (GET /user) si ce cas devient courant.
   let existing: { id: number } | undefined;
   for (let page = 1; page <= 10 && !existing; page++) {
     const comments: any[] = await call('GET', `${apiUrl}/repos/${repo}/issues/${pr}/comments?per_page=100&page=${page}`);
-    existing = comments.find((c) => typeof c.body === 'string' && c.body.includes(COMMENT_MARKER));
+    existing = comments.find((c) => c.user?.type === 'Bot' && typeof c.body === 'string' && c.body.startsWith(COMMENT_MARKER));
     if (comments.length < 100) break;
   }
   const result = existing
-    ? await call('PATCH', `${apiUrl}/repos/${repo}/issues/comments/${existing.id}`, { body })
-    : await call('POST', `${apiUrl}/repos/${repo}/issues/${pr}/comments`, { body });
+    ? await call('PATCH', `${apiUrl}/repos/${repo}/issues/comments/${existing.id}`, { body: text })
+    : await call('POST', `${apiUrl}/repos/${repo}/issues/${pr}/comments`, { body: text });
   return result.html_url;
 }

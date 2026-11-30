@@ -1,6 +1,6 @@
 import picomatch from 'picomatch';
 import YAML from 'yaml';
-import { detectMap } from './detect.js';
+import { detectMap, escapeGlob } from './detect.js';
 
 // Cartographie (`.diffboard/map.yml`) et configuration (`.diffboard/config.yml`) du projet.
 // La cartographie est initialisée une fois (`diffboard init`), enrichie par un humain ou un agent,
@@ -166,9 +166,11 @@ export function createModuleResolver(map: ProjectMap) {
     id: m.id,
     index,
     tests: m.paths.map((g) => {
-      // `src/api` (sans glob) couvre tout le répertoire.
-      const glob = /[*?{[]/.test(g) ? g : [g, `${g.replace(/\/$/, '')}/**`];
-      return { match: picomatch(glob, { dot: true }), weight: specificity(g) };
+      // `src/api` (sans joker) couvre tout le répertoire ; ce chemin littéral est échappé pour que `app/(groupe)`
+      // ou `app/[param]` ne soient pas lus comme un groupe ou une classe (sauf s'il est déjà échappé).
+      if (/(^|[^\\])[*?{]/.test(g)) return { match: picomatch(g, { dot: true }), weight: specificity(g) };
+      const dir = g.includes('\\') ? g.replace(/\/$/, '') : escapeGlob(g.replace(/\/$/, ''));
+      return { match: picomatch([dir, `${dir}/**`], { dot: true }), weight: specificity(dir) };
     }),
   }));
   const cache = new Map<string, string>();

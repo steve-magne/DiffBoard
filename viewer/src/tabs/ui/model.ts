@@ -17,6 +17,8 @@ export interface TreeRow {
   /** Dernier segment affiché (`/[id]`). */
   label: string;
   depth: number;
+  /** Application du monorepo (`apps/admin`) à laquelle appartient la ligne, absente hors monorepo. */
+  app?: string;
   /** Absent pour un dossier intermédiaire qui n'est pas lui-même une page touchée. */
   route?: UiRoute;
 }
@@ -27,11 +29,20 @@ interface Node {
   children: Map<string, Node>;
 }
 
+/** Clé de liste d'une ligne : une page est identifiée par (app, route), deux applications pouvant servir la même URL. */
+export const treeRowKey = (row: TreeRow) => `${row.app ?? ''}|${row.path}`;
+
 /**
  * Arbre des pages : un nœud par segment d'URL, dossiers intermédiaires conservés pour la lisibilité.
+ * Monorepo : un arbre par application, dans l'ordre des dossiers (tri par unités de code, indépendant de la locale).
  * ponytail: pas de fusion des chaînes de dossiers vides (`/a/b/c`) ; à ajouter si les arbres deviennent profonds.
  */
 export function routeTree(routes: UiRoute[]): TreeRow[] {
+  const apps = [...new Set(routes.map((r) => r.app ?? ''))].sort();
+  return apps.flatMap((app) => appTree(routes.filter((r) => (r.app ?? '') === app), app || undefined));
+}
+
+function appTree(routes: UiRoute[], app: string | undefined): TreeRow[] {
   const root: Node = { path: '/', children: new Map() };
   for (const r of routes) {
     let node = root;
@@ -46,12 +57,12 @@ export function routeTree(routes: UiRoute[]): TreeRow[] {
   const walk = (node: Node, depth: number) => {
     for (const key of [...node.children.keys()].sort((a, b) => a.localeCompare(b))) {
       const child = node.children.get(key)!;
-      rows.push({ path: child.path, label: `/${key}`, depth, route: child.route });
+      rows.push({ path: child.path, label: `/${key}`, depth, app, route: child.route });
       walk(child, depth + 1);
     }
   };
   if (root.route) {
-    rows.push({ path: '/', label: '/', depth: 0, route: root.route });
+    rows.push({ path: '/', label: '/', depth: 0, app, route: root.route });
     walk(root, 1);
   } else walk(root, 0);
   return rows;
@@ -66,16 +77,38 @@ export function fmtMismatch(ratio: number): string {
 }
 
 const KEYWORDS = /^(?:inherit|initial|unset|revert(?:-layer)?|currentcolor|none|auto)$/i;
-const COLOR_RE = /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\(.*\))$/i;
+const COLOR_RE = /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\([\w\s.,%/+#()-]*\))$/i;
 
-/** La valeur d'une variable est-elle une couleur affichable en pastille ? */
+/** Une seule fonction : la parenthèse ouvrante ne se referme qu'au dernier caractère (`rgb(0 0 0) url(…)` est refusé). */
+function singleCall(v: string): boolean {
+  let depth = 0;
+  for (let i = 0; i < v.length; i++) {
+    if (v[i] === '(') depth++;
+    else if (v[i] === ')' && --depth === 0 && i !== v.length - 1) return false;
+  }
+  return depth === 0;
+}
+
+/**
+ * Fonctions admises dans une pastille : couleurs et calculs (nom vide = simples parenthèses). Les fonctions de substitution
+ * (`var()`, `env()`, `attr()`, `if()`, `--fn()`…) passent CSS.supports sans être validées, et leur repli peut contenir `url()` :
+ * elles sont refusées, comme toute fonction inconnue. Le nom va jusqu'au séparateur précédent (`--é(` compte en entier).
+ */
+const COLOR_FN = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark|calc|min|max|clamp)?$/i;
+const onlyColorFns = (v: string) => [...v.matchAll(/([^\s(),/*+]*)\(/g)].every((m) => COLOR_FN.test(m[1]));
+
+/**
+ * La valeur d'une variable est-elle une couleur affichable en pastille ?
+ * La valeur vient de la PR : seule une `<color>` valide, sans substitution (donc sans `url()` possible), est acceptée.
+ */
 export function isColor(value: string | undefined): value is string {
   if (!value) return false;
   const v = value.trim();
-  if (!v || KEYWORDS.test(v) || /var\(|\$|@/.test(v)) return false;
-  if (COLOR_RE.test(v)) return true;
-  // Couleurs nommées (`rebeccapurple`…) : le navigateur fait foi.
-  return /^[a-z]+$/i.test(v) && typeof CSS !== 'undefined' && CSS.supports('color', v);
+  // `\` : un échappement CSS (`\65 nv(` = `env(`) masquerait le nom de la fonction ; `$`, `@` : SCSS / LESS.
+  if (!v || KEYWORDS.test(v) || /[\\$@]/.test(v) || !onlyColorFns(v)) return false;
+  // Le navigateur fait foi (couleurs nommées comprises) ; sans CSS.supports (tests Node), motif strict.
+  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') return CSS.supports('color', v);
+  return COLOR_RE.test(v) && singleCall(v);
 }
 
 /**

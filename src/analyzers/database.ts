@@ -4,25 +4,39 @@ import type { AnalysisContext } from '../context.js';
 import type {
   DatabaseResult, DbColumn, DbDialect, DbEngine, DbForeignKey, DbIndex, DbMigration, DbOperation, DbSchemaFile, DbTable, DbUsage, Finding,
 } from '../types/index.js';
-import { jsEngine, parseJsMigration } from './db/js.js';
+import { jsEngine, jsMigrationEngine, parseJsMigration } from './db/js.js';
+import { stripComments } from './db/lex.js';
 import {
-  annotateAlter, cmp, colKey, describeColumn, fuzzyKey, makeOp, normType, publicOp, replay, sameDefault, tableKey,
+  annotateAlter, cmp, colKey, describeColumn, emptyTableDef, fuzzyKey, makeOp, normType, pascal, publicOp, replay, sameDefault, singular, tableKey,
   type ColumnDef, type Schema, type SchemaOp, type TableDef,
 } from './db/model.js';
 import { parsePrisma } from './db/prisma.js';
 import { alembicRevision, parseAlembic, parseDjango } from './db/python.js';
 import { parseRails } from './db/rails.js';
-import { parseSql } from './db/sql.js';
+import { parseSql, sqlBody } from './db/sql.js';
 import { finding, uniqueFindings } from './util.js';
 
 // Spectre Base de données : migrations (SQL, Rails, Django, Alembic, Knex, TypeORM, Sequelize) et schémas
-// déclaratifs (Prisma, db/schema.rb, structure.sql). Les migrations d'un même dossier sont rejouées dans
-// l'ordre à la base et au head ; le diff des deux schémas donne les tables, colonnes, clés et index touchés.
+// déclaratifs (Prisma, db/schema.rb, structure.sql). Les migrations d'une même racine (sous-dossiers compris) sont
+// rejouées dans l'ordre à la base et au head ; le diff des deux schémas donne les tables, colonnes, clés et index touchés.
 
 type Kind = { role: 'migration' | 'schema'; engine: DbEngine; parser: 'sql' | 'prisma' | 'rails' | 'django' | 'alembic' | 'js'; group: string };
 
-const MIGRATION_DIR = /(^|\/)(migrations?|migrate|flyway|changelog|changesets?|versions|drizzle|supabase\/migrations|sql)\//i;
+// Pas de `sql/` ni de `versions/` génériques : requêtes sqlc, code d'accès aux données… n'y sont pas des migrations.
+const MIGRATION_DIRS = 'migrations?|migrate|flyway|changelog|changesets?|drizzle';
+const MIGRATION_DIR = new RegExp(`(^|/)(${MIGRATION_DIRS})/`, 'i');
+const MIGRATION_SEGMENT = new RegExp(`^(${MIGRATION_DIRS})$`, 'i');
 const TEST_OR_SEED = /(^|\/)(tests?|__tests__|spec|fixtures|seeds?|e2e)\//i;
+/** Retour arrière (golang-migrate / sqlx `x.down.sql`, Diesel `down.sql`, Flyway `U1__x.sql`) : jamais rejoué vers l'avant. */
+const DOWN_SQL = /(^|[./])down\.sql$|\.undo\.sql$|(^|\/)U\d+(?:[._]\d+)*__[^/]*\.sql$/i;
+const FLYWAY_VERSION = /^V(\d+(?:[._]\d+)*)__/;
+
+/** Racine des migrations : le dossier de migrations le plus proche (sous-dossiers Flyway, Diesel, Prisma Migrate). */
+function migrationRoot(p: string): string {
+  const parts = path.dirname(p).split('/');
+  for (let i = parts.length - 1; i >= 0; i--) if (MIGRATION_SEGMENT.test(parts[i])) return parts.slice(0, i + 1).join('/');
+  return path.dirname(p);
+}
 
 /** Rôle d'un fichier pour le spectre (undefined : sans rapport avec la base). */
 export function dbKind(p: string, text: string | undefined): Kind | undefined {
@@ -33,11 +47,11 @@ export function dbKind(p: string, text: string | undefined): Kind | undefined {
   if (/(^|\/)db\/schema\.rb$/.test(p)) return { role: 'schema', engine: 'rails', parser: 'rails', group: p };
   if (/(^|\/)(structure|schema)\.sql$/.test(p) && !MIGRATION_DIR.test(p)) return { role: 'schema', engine: 'sql', parser: 'sql', group: p };
   if (base.endsWith('.sql')) {
-    if (!MIGRATION_DIR.test(p) && !/^V\d+/.test(base)) return undefined;
-    // Prisma Migrate : prisma/migrations/<horodatage>/migration.sql → un seul groupe.
+    // Hors dossier de migrations, seul un nom de migration compte : Flyway `V1__x.sql`, ou `001_x.sql` sous `sql/` (goose + sqlc).
+    const named = FLYWAY_VERSION.test(base) || (/(^|\/)sql\//i.test(p) && /^\d+[_.-]/.test(base));
+    if ((!MIGRATION_DIR.test(p) && !named) || DOWN_SQL.test(p)) return undefined;
     const prismaMigrate = /(^|\/)migrations\/[^/]+\/migration\.sql$/.test(p);
-    const group = prismaMigrate ? path.dirname(dir) : dir;
-    return { role: 'migration', engine: prismaMigrate ? 'prisma' : 'sql', parser: 'sql', group };
+    return { role: 'migration', engine: prismaMigrate ? 'prisma' : 'sql', parser: 'sql', group: migrationRoot(p) };
   }
   if (/(^|\/)db\/migrate\/[^/]+\.rb$/.test(p)) return { role: 'migration', engine: 'rails', parser: 'rails', group: dir };
   if (/\.py$/.test(p)) {
@@ -46,8 +60,8 @@ export function dbKind(p: string, text: string | undefined): Kind | undefined {
     return undefined;
   }
   if (/\.[cm]?[jt]s$/.test(p) && MIGRATION_DIR.test(p) && text) {
-    const engine = jsEngine(text);
-    if (engine) return { role: 'migration', engine, parser: 'js', group: dir };
+    const engine = jsMigrationEngine(text);
+    if (engine) return { role: 'migration', engine, parser: 'js', group: migrationRoot(p) };
   }
   return undefined;
 }
@@ -75,9 +89,39 @@ function parseOps(kind: Kind, file: string, text: string): SchemaOp[] {
   }
 }
 
-/** Ordre de rejeu : nom de fichier (horodatages), chaîne de révisions pour Alembic. */
+/** Compare deux suites de chiffres par valeur (`9` < `10`, `007` ≡ `7`), sans conversion en nombre. */
+const numCmp = (x: string, y: string) => {
+  const a = x.replace(/^0+(?=\d)/, '');
+  const b = y.replace(/^0+(?=\d)/, '');
+  return a.length - b.length || cmp(a, b);
+};
+
+/**
+ * Tri naturel indépendant de la locale : `V2__` < `V10__`, `9_x` < `10_x`. Deux versions Flyway se comparent
+ * composante par composante (`V1__` < `V1_1__` ≡ `V1.1__` < `V2__`).
+ */
+function migrationCmp(a: string, b: string): number {
+  const va = FLYWAY_VERSION.exec(a)?.[1].split(/[._]/);
+  const vb = FLYWAY_VERSION.exec(b)?.[1].split(/[._]/);
+  if (va && vb) {
+    for (let i = 0; i < Math.max(va.length, vb.length); i++) {
+      if (va[i] === undefined || vb[i] === undefined) return va.length - vb.length;
+      const d = numCmp(va[i], vb[i]);
+      if (d) return d;
+    }
+  }
+  const ca = a.match(/\d+|\D+/g) ?? [];
+  const cb = b.match(/\d+|\D+/g) ?? [];
+  for (let i = 0; i < Math.min(ca.length, cb.length); i++) {
+    const d = /^\d/.test(ca[i]) && /^\d/.test(cb[i]) ? numCmp(ca[i], cb[i]) : cmp(ca[i], cb[i]);
+    if (d) return d;
+  }
+  return ca.length - cb.length || cmp(a, b);
+}
+
+/** Ordre de rejeu : nom de fichier (horodatages, versions), chaîne de révisions pour Alembic. */
 function orderFiles(kind: Kind, files: { file: string; text: string }[]): { file: string; text: string }[] {
-  const sorted = [...files].sort((a, b) => cmp(path.basename(a.file), path.basename(b.file)) || cmp(a.file, b.file));
+  const sorted = [...files].sort((a, b) => migrationCmp(path.basename(a.file), path.basename(b.file)) || migrationCmp(a.file, b.file));
   if (kind.parser !== 'alembic') return sorted;
   // ponytail: tri topologique simple sur down_revision ; les branches fusionnées gardent l'ordre alphabétique.
   const revs = sorted.map((f) => ({ f, ...alembicRevision(f.text) }));
@@ -90,6 +134,20 @@ function orderFiles(kind: Kind, files: { file: string; text: string }[]): { file
     if (pick.revision) done.add(pick.revision);
   }
   return out;
+}
+
+/** Empreinte d'une opération pour comparer deux versions d'une migration : sans ligne ni texte d'origine. */
+const opKey = (op: SchemaOp) => JSON.stringify(op, (k, v: unknown) => (k === 'line' || k === 'statement' ? undefined : v));
+
+/** Contenu d'une migration sans commentaires ni espaces (indentation gardée en Python) : égal si seule la forme change. */
+function migrationBody(kind: Kind, text: string): string {
+  if (kind.parser === 'sql') return sqlBody(text);
+  const lang = kind.parser === 'rails' ? 'rb' : kind.parser === 'js' ? 'js' : 'py';
+  return stripComments(text, lang)
+    .split('\n')
+    .map((l) => (lang === 'py' ? /^\s*/.exec(l)![0] : '') + l.replace(/\s+/g, ''))
+    .filter((l) => l.trim())
+    .join('\n');
 }
 
 /** Libellé lisible d'une opération dont le parseur n'a pas fourni de détail. */
@@ -287,32 +345,59 @@ function mergeTables(into: Map<string, DbTable>, t: DbTable) {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/**
+ * Imports (`import { EventEmitter } from 'events'`, `} from "events";` d'un import sur plusieurs lignes,
+ * `from events import x`) : un nom de module n'est pas une table. Ligne par ligne, sans retour arrière coûteux.
+ */
+const IMPORTS = /^[ \t]*(?:(?:(?:import|export)\b|\})[^;'"`()=\n]*\bfrom[ \t]*(['"])[^'"\n]*\1|from[ \t]+[\w.]+[ \t]+import\b)/gm;
+
 function codeFiles(ctx: AnalysisContext): { file: string; text: string }[] {
   const out: { file: string; text: string }[] = [];
   for (const p of ctx.headPaths) {
-    if (!isCode(p) || TEST_OR_SEED.test(p) || MIGRATION_DIR.test(p) || /(^|\/)db\/schema\.rb$/.test(p)) continue;
+    // Migrations et schémas (Alembic `alembic/versions/`, db/schema.rb…) ne sont pas du code applicatif.
+    if (!isCode(p) || TEST_OR_SEED.test(p) || MIGRATION_DIR.test(p) || dbKind(p, undefined)) continue;
     const kind = ctx.fileByPath.get(p)?.kind;
     if (kind && kind !== 'source') continue;
     const text = ctx.readHead(p);
-    if (text !== undefined && text.length < 512 * 1024) out.push({ file: p, text });
+    if (text !== undefined && text.length < 512 * 1024) out.push({ file: p, text: text.replace(IMPORTS, ' ') });
   }
   return out;
 }
 
-/** Variantes d'un nom de table/modèle telles qu'on les écrit dans le code : users, User, user, prisma.user… */
-function tableNames(t: DbTable): string[] {
-  const names = new Set<string>([t.name]);
-  if (t.model) names.add(t.model);
-  if (t.previousName) names.add(t.previousName);
+/** Mot-clé insensible à la casse dans un motif qui, lui, l'est : from → [fF][rR][oO][mM]. */
+const ci = (w: string) => w.replace(/[a-z]/gi, (c) => `[${c.toLowerCase()}${c.toUpperCase()}]`);
+const alt = (xs: (string | undefined)[]) => [...new Set(xs.filter((n): n is string => !!n && n.length > 2))].map(escapeRe).join('|');
+const SQL_CONTEXT = `(?:${['from', 'join', 'into', 'update', 'table'].map(ci).join('|')}|knex|trx|db|tableName|table_name|__tablename__|db_table|Entity|[a-z]\\w*Table)`;
+const ORM_METHOD = 'objects|query|where|find\\w*|create\\w*|update\\w*|delete\\w*|destroy\\w*|upsert\\w*|insert\\w*|bulk_create|filter|exclude|count|aggregate|all|first|last|get|select|exists';
+
+/**
+ * Références à une table dans le code, noms sensibles à la casse et dans un contexte SQL / ORM : après
+ * FROM / JOIN / INTO / UPDATE / TABLE, dans `knex('users')`, `db('users')`, `.from('users')`, `pgTable('users')`,
+ * `tableName: 'users'`, `__tablename__ = 'users'`, `@Table(name = "users")`, `@Entity({ name: 'users' })`, le modèle
+ * suivi d'une requête (`User.objects`, `User.findAll(`, `prisma.user.findMany(`, `getRepository(User)`) ou sa
+ * définition sur une base ORM (`class User < ApplicationRecord`, `class User(models.Model)`, `extends Model`).
+ * `Array.from(files)` / `Buffer.from(…)` (méthode statique d'une classe) ne comptent pas.
+ * ponytail: contextes usuels sans AST ; un nom nu (`log`, `event`) ne compte plus, une phrase (« Update tags ») si.
+ */
+function tablePattern(t: DbTable): RegExp | undefined {
   const short = t.name.split('.').pop()!;
-  names.add(short);
-  const sing = fuzzyKey(short);
-  if (sing.length > 2) names.add(sing);
-  return [...names].filter((n) => n.length > 2);
+  const sqlNames = alt([t.name, short, t.previousName, t.previousName?.split('.').pop()]);
+  const models = [t.model, pascal(singular(short))].filter((m): m is string => !!m);
+  const modelNames = alt(models);
+  const delegates = alt(models.map((m) => m[0].toLowerCase() + m.slice(1)));
+  const parts = [
+    sqlNames && `(?<![\\w$])(?<!\\b[A-Z][\\w$]*\\.)${SQL_CONTEXT}(?:\\s*[(:=]\\s*(?:\\{\\s*)?(?:name\\s*[:=]\\s*)?|\\s+)[\`"'\\[]?(?:[\\w"\`]+\\.)?[\`"']?(?:${sqlNames})(?![\\w$])`,
+    modelNames && `(?<![\\w$])(?:${modelNames})\\s*\\.\\s*(?:${ORM_METHOD})\\b`,
+    modelNames && `\\b(?:getRepository|InjectRepository|Repository|query|select)\\s*[<(]\\s*(?:${modelNames})\\b`,
+    delegates && `\\.\\s*(?:${delegates})\\s*\\.\\s*(?:find|create|update|upsert|delete|count|aggregate|groupBy)\\w*\\s*\\(`,
+    modelNames && `\\bclass\\s+(?:${modelNames})\\s*(?:<\\s*(?:ApplicationRecord|ActiveRecord::Base)\\b|\\(\\s*[\\w.]*(?:Model|Base)\\b|extends\\s+\\w*(?:Model|Entity)\\b)`,
+  ].filter(Boolean);
+  return parts.length ? new RegExp(parts.join('|')) : undefined;
 }
 
-function findUsages(files: { file: string; text: string }[], names: string[], column?: string): string[] {
-  const tableRe = new RegExp(`\\b(${names.map(escapeRe).join('|')})\\b`, 'i');
+function findUsages(files: { file: string; text: string }[], t: DbTable, column?: string): string[] {
+  const tableRe = tablePattern(t);
+  if (!tableRe) return [];
   const variants = column ? [...new Set([column, column.replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase())])] : [];
   const colRe = column ? new RegExp(`\\b(${variants.map(escapeRe).join('|')})\\b`) : undefined;
   // ponytail: une colonne n'est retenue que dans les fichiers qui mentionnent aussi sa table ou son modèle.
@@ -415,7 +500,8 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
       const bt = base.schema.get(k);
       const ht = head.schema.get(k);
       if (bt?.stub && !ht) continue;
-      mergeTables(tables, diffTable(bt, ht, renames));
+      // Table connue au head par ses seuls ALTER (créée hors du périmètre rejoué) : modifiée, pas ajoutée.
+      mergeTables(tables, diffTable(bt ?? (ht?.stub ? { ...emptyTableDef(ht.name), stub: true } : undefined), ht, renames));
     }
   }
 
@@ -430,12 +516,30 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
     if (!ops.length && status !== 'deleted') mig.unparsed = true;
     migrations.push(mig);
     if (status !== 'deleted') for (const op of ops) if (op.kind === 'create_table' && op.table) newTablesInPr.add(tableKey(op.table));
-    // Une migration renommée sans changement de contenu n'est pas « modifiée ».
-    if (f.status === 'modified' || (f.status === 'renamed' && f.additions + f.deletions > 0)) {
-      findings.push(finding('database', 'critical', `migration-modified:${f.path}`, `Migration existante modifiée : ${path.basename(f.path)}`, {
-        detail: 'Une migration déjà fusionnée a peut-être été appliquée en production : la modifier ne rejouera pas le changement. Créez plutôt une nouvelle migration.',
-        file: f.path,
-      }));
+    // Une migration renommée sans changement de contenu, ou seulement réindentée, n'est pas « modifiée ».
+    if ((f.status === 'modified' || (f.status === 'renamed' && f.additions + f.deletions > 0)) && !f.whitespaceOnly) {
+      // Info si seuls commentaires / mise en forme changent ; critique si les opérations de schéma (hors ligne et
+      // texte d'origine) changent ; sinon (données, corps de fonction, CHECK, format non analysé) avertissement.
+      const baseText = ctx.readBase(f.oldPath ?? f.path) ?? '';
+      const headText = ctx.readHead(f.path) ?? '';
+      const why = 'Une migration déjà fusionnée a peut-être été appliquée en production : la modifier ne rejouera pas le changement.';
+      const after = parseOps(kind, f.path, headText).map(opKey);
+      if (migrationBody(kind, baseText) === migrationBody(kind, headText)) {
+        findings.push(finding('database', 'info', `migration-modified:${f.path}`, `Migration existante retouchée sans changement de fond : ${path.basename(f.path)}`, {
+          detail: `Seuls des commentaires ou la mise en forme changent. ${why}`,
+          file: f.path,
+        }));
+      } else if (parseOps(kind, f.oldPath ?? f.path, baseText).map(opKey).join('\n') !== after.join('\n')) {
+        findings.push(finding('database', 'critical', `migration-modified:${f.path}`, `Migration existante modifiée : ${path.basename(f.path)}`, {
+          detail: `${why} Créez plutôt une nouvelle migration.`,
+          file: f.path,
+        }));
+      } else {
+        findings.push(finding('database', 'warning', `migration-modified:${f.path}`, `Migration existante modifiée${after.length ? ' sans changement de schéma détecté' : ' (format non analysé)'} : ${path.basename(f.path)}`, {
+          detail: `${why} ${after.length ? 'Le schéma analysé ne change pas, mais le contenu oui (données, corps de fonction, contrainte CHECK…)' : "Le contenu n'a pas pu être analysé"} : vérifiez ce qui doit encore être appliqué, dans une nouvelle migration au besoin.`,
+          file: f.path,
+        }));
+      }
     } else if (status === 'deleted') {
       findings.push(finding('database', 'warning', `migration-deleted:${f.path}`, `Migration supprimée : ${path.basename(f.path)}`, {
         detail: "L'historique des migrations doit rester complet pour reconstruire une base à partir de zéro.",
@@ -472,7 +576,7 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
   const code = codeFiles(ctx);
   const usages: DbUsage[] = [];
   const usageOf = (t: DbTable, column?: string, reason?: DbUsage['reason']) => {
-    const files = findUsages(code, tableNames(t), column);
+    const files = findUsages(code, t, column);
     if (!files.length) return undefined;
     const u: DbUsage = { table: t.name, files: files.slice(0, 10), total: files.length };
     if (column) u.column = column;

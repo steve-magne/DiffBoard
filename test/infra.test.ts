@@ -194,6 +194,34 @@ describe('analyzeInfra', () => {
     expect(r.items.find((i) => i.file === 'config/broken.yml')).toMatchObject({ category: 'config' });
   });
 
+  it('aucune valeur sensible dans les faits : Secret K8s, .npmrc, .tfvars, chaîne de connexion', async () => {
+    const secret = (data: string[]) => lines('apiVersion: v1', 'kind: Secret', 'metadata: { name: app }', 'type: Opaque', ...data);
+    const values = ['K8sSigningMaterialXYZ987', 'c2VjcmV0LWNlcnQtbWF0ZXJpYWw=', '0f4e1c2a-aaaa-bbbb-cccc-1234567890ab', 'SqlServerPw4455', 'TfSigningKey7788'];
+    const r = await run(
+      {
+        'k8s/secret.yaml': secret(['stringData:', '  SIGNING_MATERIAL: oldvalue']),
+        '.npmrc': 'registry=https://registry.npmjs.org/\n',
+        'appsettings.json': '{ "Logging": { "Level": "Info" } }\n',
+        'infra/prod.tfvars': 'region = "eu-west-3"\n',
+        'config/cache.yml': 'cache: { key: v1 }\n',
+      },
+      {
+        'k8s/secret.yaml': secret(['stringData:', `  SIGNING_MATERIAL: ${values[0]}`, 'data:', `  tls.crt: ${values[1]}`]),
+        '.npmrc': lines('registry=https://registry.npmjs.org/', `//registry.npmjs.org/:_authToken=${values[2]}`),
+        'appsettings.json': JSON.stringify({ Logging: { Level: 'Info' }, ConnectionStrings: { Default: `Server=db;Database=app;Password=${values[3]};` } }) + '\n',
+        'infra/prod.tfvars': lines('region = "eu-west-3"', `signing_key = "${values[4]}"`),
+        'config/cache.yml': 'cache: { key: v2 }\n',
+      },
+    );
+    expect(factsOf(r, 'k8s/secret.yaml')).toEqual(['Secret/app — data.tls.crt : •••• (ajouté)', 'Secret/app — stringData.SIGNING_MATERIAL : •••• → ••••']);
+    expect(factsOf(r, '.npmrc')).toEqual(['//registry.npmjs.org/:_authToken : •••• (ajouté)']);
+    expect(factsOf(r, 'appsettings.json')).toEqual(['ConnectionStrings.Default : •••• (ajouté)']);
+    expect(factsOf(r, 'infra/prod.tfvars')).toEqual(['Variable signing_key : •••• (ajouté)']);
+    // `key` seul (clé de cache) reste lisible.
+    expect(factsOf(r, 'config/cache.yml')).toEqual(['cache.key : v1 → v2']);
+    for (const v of values) expect(JSON.stringify(r)).not.toContain(v);
+  });
+
   it('pyproject.toml : options d’outillage oui, dépendances non (onglet Dépendances) ; jeton masqué', async () => {
     const token = ['ghp', 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'].join('_');
     const r = await run(
@@ -226,6 +254,22 @@ describe('analyzeInfra', () => {
     ]);
     expect(ids(r)).toEqual(['info infra.env-new:.env.example', 'warning infra.env-removed-used:OLD_FLAG', 'warning infra.env-undocumented:SENTRY_DSN']);
     expect(r.findings.find((f) => f.id === 'infra.env-undocumented:SENTRY_DSN')).toMatchObject({ file: 'src/app.ts', line: 4 });
+  });
+
+  it('variable retirée du modèle : seule une vraie lecture d’environnement compte, pas une constante homonyme', async () => {
+    const base = { '.env.example': lines('PORT=3000', 'API_URL='), 'src/cfg.ts': 'export const api = process.env.API_URL;\n' };
+    const constant = await run(base, { '.env.example': 'PORT=3000\n', 'src/cfg.ts': 'export const API_URL = "https://api.example.com";\n' });
+    expect(constant.findings).toEqual([]);
+
+    // Un autre fichier, inchangé, lit toujours la variable : le constat pointe sa ligne de lecture.
+    const client = lines('// API_URL : voir la configuration', 'export const u = process.env.API_URL;');
+    const stillRead = await run({ ...base, 'src/client.ts': client }, { '.env.example': 'PORT=3000\n', 'src/cfg.ts': 'export const API_URL = "https://api.example.com";\n' });
+    expect(stillRead.findings).toMatchObject([{ id: 'infra.env-removed-used:API_URL', file: 'src/client.ts', line: 2 }]);
+  });
+
+  it('tri des fichiers indépendant de la locale (unités de code)', async () => {
+    const r = await run({ 'config/a.yml': 'x: 1\n', 'config/B.yml': 'x: 1\n' }, { 'config/a.yml': 'x: 2\n', 'config/B.yml': 'x: 2\n' });
+    expect(r.items.map((i) => i.file)).toEqual(['config/B.yml', 'config/a.yml']);
   });
 
   it('sans modèle .env.example : pas de constat « non documentée »', async () => {

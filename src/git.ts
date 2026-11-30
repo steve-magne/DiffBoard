@@ -11,6 +11,8 @@ const BASE_ARGS = [
   '-c', 'diff.mnemonicPrefix=false',
   '-c', 'diff.external=',
   '-c', 'color.ui=false',
+  // Activée, cette option écrit les lignes de contexte vides sans espace initial : les numéros de ligne décaleraient.
+  '-c', 'diff.suppressBlankEmpty=false',
 ];
 
 export function git(root: string, args: string[], input?: string | Buffer): string {
@@ -158,11 +160,16 @@ export function diffNumstatIgnoringWhitespace(root: string, base: string, head: 
 
 export function repoName(root: string): { name: string; url?: string } {
   try {
-    const remote = git(root, ['remote', 'get-url', 'origin']).trim();
+    // Identifiants retirés avant tout usage (`https://gitlab-ci-token:<jeton>@gitlab.com/…` en CI GitLab) :
+    // l'URL finit dans le rapport publié.
+    const remote = git(root, ['remote', 'get-url', 'origin']).trim().replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, '$1');
     const m = remote.match(/[:/]([^/:]+\/[^/]+?)(?:\.git)?\/?$/);
     const name = m ? m[1] : path.basename(root);
     const url = /github\.com|gitlab|bitbucket/.test(remote)
-      ? remote.replace(/^git@([^:]+):/, 'https://$1/').replace(/\.git$/, '')
+      ? remote
+          .replace(/^[^@/:]+@([^:/]+):/, 'https://$1/') // git@github.com:org/repo
+          .replace(/^(?:ssh|git):\/\/([^/:]+)(?::\d+)?\//, 'https://$1/') // ssh://github.com/org/repo
+          .replace(/\.git$/, '')
       : undefined;
     return { name, url };
   } catch {

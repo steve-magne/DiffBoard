@@ -1,3 +1,4 @@
+import { upSection } from './lex.js';
 import { makeOp, qualified, cleanIdent, type ColumnDef, type FkDef, type IndexDef, type SchemaOp } from './model.js';
 
 // Parseur SQL des migrations (PostgreSQL, MySQL, SQLite usuels) : découpage en instructions, puis
@@ -31,13 +32,15 @@ export function splitSql(sql: string): SqlStatement[] {
   const mysqlish = /`/.test(sql) || /\bENGINE\s*=|\bAUTO_INCREMENT\b|^\s*DELIMITER\s/im.test(sql);
   const out: SqlStatement[] = [];
   const code: string[] = [];
+  // Même texte que `code`, chaînes et corps $$…$$ blanchis en plus : sert à compter BEGIN / END.
+  const bare: string[] = [];
   let delimiter = ';';
   let start = 0;
   let i = 0;
   let line = 1;
   let startLine = 1;
   const blank = (from: number, to: number) => {
-    for (let k = from; k < to; k++) code[k] = sql[k] === '\n' ? '\n' : ' ';
+    for (let k = from; k < to; k++) code[k] = bare[k] = sql[k] === '\n' ? '\n' : ' ';
   };
   const push = (end: number) => {
     const text = sql.slice(start, end);
@@ -51,10 +54,16 @@ export function splitSql(sql: string): SqlStatement[] {
   };
   const advance = (to: number) => {
     for (let k = i; k < to && k < sql.length; k++) {
-      code[k] = sql[k];
+      code[k] = bare[k] = sql[k];
       if (sql[k] === '\n') line++;
     }
     i = to;
+  };
+  /** Avance sur une chaîne ou un corps dollar-quoté : gardé dans `code`, blanchi dans `bare`. */
+  const advanceQuoted = (to: number) => {
+    const from = i;
+    advance(to);
+    for (let k = from; k < i; k++) bare[k] = ' ';
   };
 
   while (i < sql.length) {
@@ -108,21 +117,23 @@ export function splitSql(sql: string): SqlStatement[] {
           else break;
         } else j++;
       }
-      advance(Math.min(sql.length, j + 1));
+      advanceQuoted(Math.min(sql.length, j + 1));
       continue;
     }
     const tag = c === '$' ? dollarTag(sql, i) : undefined;
     if (tag) {
       const end = sql.indexOf(tag, i + tag.length);
-      advance(end < 0 ? sql.length : end + tag.length);
+      advanceQuoted(end < 0 ? sql.length : end + tag.length);
       continue;
     }
     if (sql.startsWith(delimiter, i)) {
-      const so = code.slice(start, i).join('');
+      // Hors chaînes, commentaires et corps $$…$$ (déjà délimités) : seuls comptent les blocs nus.
+      const so = bare.slice(start, i).join('');
       if (delimiter === ';' && TRIGGER_LIKE.test(so)) {
-        // Bloc BEGIN … END : on ne coupe qu'une fois le END final atteint.
-        const opened = (so.match(/\b(BEGIN|CASE)\b/gi) ?? []).length;
-        const closed = (so.match(/\bEND\b/gi) ?? []).length;
+        // Bloc BEGIN … END : on ne coupe qu'une fois le END final atteint. `END CASE` ferme un CASE
+        // sans en ouvrir un ; `END IF` / `END LOOP`… ferment des blocs que l'on ne compte pas.
+        const opened = (so.match(/\b(BEGIN|CASE)\b/gi) ?? []).length - (so.match(/\bEND\s+CASE\b/gi) ?? []).length;
+        const closed = (so.match(/\bEND\b(?!\s+(?:IF|LOOP|WHILE|REPEAT)\b)/gi) ?? []).length;
         if (opened > closed) {
           advance(i + 1);
           continue;
@@ -755,6 +766,9 @@ function statementOps(stmt: SqlStatement, lineOffset: number): SchemaOp[] {
   return [];
 }
 
+const UP_MARKER = /^[ \t]*--[ \t]*(?:migrate:up|\+(?:goose|migrate)[ \t]+up)\b/im;
+const DOWN_MARKER = /^[ \t]*--[ \t]*(?:migrate:down|\+(?:goose|migrate)[ \t]+down)\b/im;
+
 /**
  * Opérations de schéma et de données d'un script SQL. `line` décale les numéros de ligne
  * (SQL embarqué dans une migration Ruby / Python / JS).
@@ -762,7 +776,8 @@ function statementOps(stmt: SqlStatement, lineOffset: number): SchemaOp[] {
 export function parseSql(sql: string, opts: { line?: number } = {}): SchemaOp[] {
   const offset = (opts.line ?? 1) - 1;
   const ops: SchemaOp[] = [];
-  for (const stmt of splitSql(sql)) {
+  // dbmate (`-- migrate:down`), goose et sql-migrate (`-- +goose Down`) : la partie descendante n'est pas jouée.
+  for (const stmt of splitSql(upSection(sql, UP_MARKER, DOWN_MARKER))) {
     try {
       ops.push(...statementOps(stmt, offset));
     } catch {
@@ -770,4 +785,12 @@ export function parseSql(sql: string, opts: { line?: number } = {}): SchemaOp[] 
     }
   }
   return ops;
+}
+
+/**
+ * Contenu significatif d'un script : partie montante, sans commentaires ni espaces (comme `git diff -w`).
+ * Deux versions au même contenu ne diffèrent que par la forme.
+ */
+export function sqlBody(sql: string): string {
+  return splitSql(upSection(sql, UP_MARKER, DOWN_MARKER)).map((s) => s.code.replace(/\s+/g, '')).join(';');
 }

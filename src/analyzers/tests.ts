@@ -5,19 +5,21 @@
 // (base vs head) si l'on veut des lignes réellement exécutées.
 
 import picomatch from 'picomatch';
-import { createClassifier, isCode, languageOf } from '../classify.js';
+import { isCode, languageOf } from '../classify.js';
 import type { AnalysisContext } from '../context.js';
 import { addedLines } from '../diff.js';
 import { resolveImport } from '../graph/imports.js';
 import type { DisabledKind, DisabledTest, FileChange, FileKind, Finding, TestFileChange, TestsResult, UntestedChange } from '../types/index.js';
-import { finding, insideLiteral, uniqueFindings } from './util.js';
+import { redact } from './security.js';
+import { cmp, finding, insideLiteral, uniqueFindings } from './util.js';
 
 const MAX_TEXT = 120;
 
 const basename = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const dirname = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+/** Extrait affiché d'une ligne de test, secrets masqués (une fixture peut contenir un vrai jeton). */
 const clip = (s: string) => {
-  const t = s.trim();
+  const t = redact(s.trim());
   return t.length > MAX_TEXT ? `${t.slice(0, MAX_TEXT - 1)}…` : t;
 };
 const quoteList = (names: string[], max = 3) => `${names.slice(0, max).map((n) => `« ${n} »`).join(', ')}${names.length > max ? ` et ${names.length - max} autre(s)` : ''}`;
@@ -184,8 +186,7 @@ export function disabledKind(line: string, lang: string | undefined): DisabledKi
 // ───────────────────────────── analyse ─────────────────────────────
 
 export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
-  const classify = createClassifier({ generatedGlobs: ctx.config.generated });
-  const kindOf = (p: string): FileKind => ctx.fileByPath.get(p)?.kind ?? classify(p);
+  const kindOf = (p: string): FileKind => ctx.fileByPath.get(p)?.kind ?? ctx.classify(p);
   const isTestFile = (p: string) => kindOf(p) === 'test' && isCode(p) && !STORIES.test(p);
   const isSource = (p: string) => kindOf(p) === 'source' && isCode(p);
 
@@ -251,8 +252,9 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
     if (f.binary || !isTestFile(f.path) || (f.skippable && f.status !== 'renamed')) continue;
     try {
       const side = f.status === 'deleted' ? 'base' : 'head';
-      const before = f.status === 'added' ? [] : extractTestCases(f.oldPath ?? f.path, ctx.readBase(f.oldPath ?? f.path));
-      const after = f.status === 'deleted' ? [] : extractTestCases(f.path, ctx.readHead(f.path));
+      // Noms de cas affichés tels quels (liste, constats) : secrets masqués comme le reste du rapport.
+      const before = f.status === 'added' ? [] : extractTestCases(f.oldPath ?? f.path, ctx.readBase(f.oldPath ?? f.path)).map(redact);
+      const after = f.status === 'deleted' ? [] : extractTestCases(f.path, ctx.readHead(f.path)).map(redact);
       const { added, removed } = bagDiff(before, after);
       const { covers, mocked } = coversOf(f.path, side);
       const entry: TestFileChange = {
@@ -353,7 +355,7 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
       const byImport = [...(ctx.graph.head.rdeps.get(f.path) ?? [])].filter((t) => isTestFile(t) && coversOf(t, 'head').covers.includes(f.path));
       const byName = (indexOf('head').tests.get(sourceStem(f.path)) ?? []).filter((t) => sameFamily(t, f.path) && coversOf(t, 'head').covers.includes(f.path));
       const conventional = closest(f.path, byName);
-      const testFile = conventional ?? [...byImport].sort((a, b) => proximity(f.path, b) - proximity(f.path, a) || a.localeCompare(b))[0];
+      const testFile = conventional ?? [...byImport].sort((a, b) => proximity(f.path, b) - proximity(f.path, a) || cmp(a, b))[0];
       if (testFile) entry.testFile = testFile;
     } catch {
       /* recherche du test associé : best effort */
@@ -391,9 +393,9 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
     );
   }
 
-  changedTests.sort((a, b) => a.file.localeCompare(b.file));
-  untested.sort((a, b) => b.additions - a.additions || a.file.localeCompare(b.file));
-  disabled.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+  changedTests.sort((a, b) => cmp(a.file, b.file));
+  untested.sort((a, b) => b.additions - a.additions || cmp(a.file, b.file));
+  disabled.sort((a, b) => cmp(a.file, b.file) || a.line - b.line);
   return {
     changedTests,
     untested,

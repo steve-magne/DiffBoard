@@ -46,8 +46,10 @@ export function ShotImg(props: { src: string; shot: Screenshot; alt: string; cla
       onError={() => setBroken(true)}
       onLoad={(e) => {
         // Les deux captures sont alignées en haut à gauche sur la taille commune (comme pour le calcul du diff).
+        // Toujours réaffectée : Preact réutilise le même <img> d'une capture à l'autre (←/→, viewport).
         const img = e.currentTarget;
-        if (props.shot.width && img.naturalWidth && img.naturalWidth !== props.shot.width) img.style.width = `${(img.naturalWidth / props.shot.width) * 100}%`;
+        const w = props.shot.width;
+        img.style.width = w && img.naturalWidth && img.naturalWidth !== w ? `${(img.naturalWidth / w) * 100}%` : '';
       }}
     />
   );

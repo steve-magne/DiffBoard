@@ -4,14 +4,16 @@ import { analyzeArchitecture } from './analyzers/architecture.js';
 import { analyzeDatabase } from './analyzers/database.js';
 import { analyzeDependencies } from './analyzers/dependencies.js';
 import { analyzeInfra } from './analyzers/infra.js';
-import { analyzeSecurity } from './analyzers/security.js';
+import { analyzeSecurity, isEnvFile, isEnvTemplate, redact } from './analyzers/security.js';
 import { analyzeTests } from './analyzers/tests.js';
 import { analyzeUi } from './analyzers/ui.js';
 import { finding, sortFindings } from './analyzers/util.js';
 import { buildContext, type AnalysisContext, type BuildOptions } from './context.js';
+import { truncateHunks } from './diff.js';
 import { repoName } from './git.js';
+import type { Config } from './map/project.js';
 import { buildGuide, summarize } from './summary.js';
-import { REPORT_VERSION, SPECTRA, type Report, type Spectrum } from './types/index.js';
+import { REPORT_VERSION, SPECTRA, type FileChange, type Report, type Spectrum } from './types/index.js';
 
 export const VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
@@ -25,6 +27,40 @@ const EMPTY: { [S in Spectrum]: () => Report[S] } = {
   security: () => ({ sensitiveFiles: [], signals: [], findings: [] }),
   tests: () => ({ changedTests: [], untested: [], ratio: 0, disabled: [], findings: [] }),
 };
+
+/** Ligne `CLÉ=valeur` (ou `CLÉ: valeur`, `export CLÉ=…`, commentée ou non) d'un fichier .env. */
+const ENV_ASSIGN = /^(\s*(?:#\s*)?(?:export\s+)?[\w.-]+\s*(?:=\s*|:\s+))(.*)$/;
+
+/** Fichier .env réel : aucune valeur n'est recopiée (`CLÉ=****`), même sans motif de secret reconnu. */
+function maskEnvLine(text: string): string {
+  const m = ENV_ASSIGN.exec(text);
+  if (m) return m[2].trim() ? `${m[1]}****` : text;
+  const t = text.trim();
+  // Commentaire ou ligne vide : gardé (secrets reconnus masqués) ; suite d'une valeur sur plusieurs lignes : masquée.
+  return !t || t.startsWith('#') ? redact(text) : '****';
+}
+
+/**
+ * Copie de `ctx.files` sérialisée dans le rapport. Les analyseurs ont lu les hunks complets ; ici seulement :
+ * - plafond `limits.*` (par fichier, 200 lignes pour un fichier à survoler qui n'est pas du code, et budget global) ;
+ * - secrets masqués dans chaque ligne et chaque en-tête de hunk (`redact`), valeurs d'un .env réel remplacées.
+ */
+export function reportFiles(files: FileChange[], limits: Config['limits']): FileChange[] {
+  let budget = limits.maxDiffLines;
+  return files.map((f) => {
+    const hunks = f.hunks.map((h) => ({ ...h }));
+    const out: FileChange = { ...f, hunks };
+    const perFile = f.skippable && f.kind !== 'source' ? Math.min(200, limits.maxDiffLinesPerFile) : limits.maxDiffLinesPerFile;
+    if (truncateHunks(hunks, Math.max(0, Math.min(perFile, budget)))) out.truncated = true;
+    budget -= hunks.reduce((n, h) => n + h.lines.length, 0);
+    const hide = isEnvFile(f.path) && !isEnvTemplate(f.path) ? maskEnvLine : redact;
+    for (const h of hunks) {
+      h.header = hide(h.header);
+      h.lines = h.lines.map((l) => ({ ...l, text: hide(l.text) }));
+    }
+    return out;
+  });
+}
 
 /** Un analyseur défaillant ne fait pas échouer le rapport : spectre vide + constat explicite. */
 async function safe<S extends Spectrum>(spectrum: S, analyze: (ctx: AnalysisContext) => Promise<Report[S]>, ctx: AnalysisContext): Promise<Report[S]> {
@@ -67,7 +103,7 @@ export async function buildReport(options: BuildOptions): Promise<{ report: Repo
     commits: ctx.commits,
     summary: summarize(ctx, results),
     guide: buildGuide(ctx, results),
-    files: ctx.files,
+    files: reportFiles(ctx.files, ctx.config.limits),
     ...results,
   };
   return { report, ctx };

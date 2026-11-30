@@ -49,7 +49,15 @@ diffboard capture --url http://localhost:3001 --from routes.json --out shots/bas
 diffboard report --shots-base shots/base --shots-head shots/head --open
 ```
 
-`--routes /,/pricing` capture une liste explicite à la place de `--from`.
+`--routes /,/pricing` capture une liste explicite à la place de `--from` (et de `ui.routes`). Dans tous les cas, les
+segments dynamiques sont remplacés par `ui.params` et la liste est limitée à `ui.maxRoutes` routes.
+
+### Monorepo
+
+Dans un monorepo (`apps/<x>/`, `packages/<x>/`), chaque route est rattachée à son application : `apps/web` et
+`apps/admin` peuvent toutes deux servir `/settings` sans être confondues (statuts, suppression de page). Une URL `--url`
+ne vise en revanche qu'**une** application : `--from` mêle les routes de toutes les apps (URL dédoublonnées, ordre
+stable). Lancez une capture par application avec `--routes` pour viser chacune séparément.
 
 ## En CI (GitHub Actions)
 
@@ -83,4 +91,6 @@ ui:
 - Masquez dates, horloges, avatars, publicités et carrousels (`mask`).
 - Utilisez des données figées (seed) et désactivez les appels externes en CI.
 - Polices : installez les mêmes polices sur la base et le head (même image de runner).
-- Une différence inférieure à 0,05 % des pixels est considérée comme inchangée (anticrénelage).
+- pixelmatch ignore déjà l'anticrénelage : une capture est « changée » dès que **plus de 10 pixels** diffèrent, même sur
+  une zone minuscule (un prix, un mot). En dessous, c'est du bruit de rendu : capture inchangée, sans zone ni image de
+  différences. Le constat « rendu très différent » n'apparaît qu'au-delà de 5 % des pixels.

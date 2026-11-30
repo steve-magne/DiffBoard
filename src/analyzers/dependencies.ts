@@ -1,10 +1,10 @@
 import type { AnalysisContext } from '../context.js';
-import type { DependenciesResult, DependencyChange, FileChange, Finding, Lockfile, Manifest } from '../types/index.js';
+import type { DependenciesResult, DependencyChange, Ecosystem, FileChange, Finding, Lockfile, Manifest } from '../types/index.js';
 import { diffLockPackages, readLockPackages } from './deps/lockfiles.js';
-import { declaredDeps, manifestKind, type DeclaredDep, type ManifestKind } from './deps/manifests.js';
+import { declaredDeps, depKey, manifestKind, type DeclaredDep, type ManifestKind } from './deps/manifests.js';
 import { usageIndex } from './deps/usage.js';
 import { compareVersions, isPrerelease, isShaRef, isZeroMajorBreak, unpinnedReason } from './deps/versions.js';
-import { finding, uniqueFindings } from './util.js';
+import { cmp, finding, uniqueFindings } from './util.js';
 
 // Spectre « dépendances » : diff des manifestes (npm, Python, Go, Cargo, Maven, Gradle, Composer,
 // Bundler, NuGet, actions GitHub), estimation des lockfiles et constats pour le relecteur.
@@ -20,27 +20,40 @@ function rank(c: DependencyChange): number {
 }
 
 const sortChanges = (list: DependencyChange[]) =>
-  list.sort((a, b) => rank(a) - rank(b) || Number(a.dev) - Number(b.dev) || a.name.localeCompare(b.name));
+  list.sort((a, b) => rank(a) - rank(b) || Number(a.dev) - Number(b.dev) || cmp(a.name, b.name));
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 const list = (items: string[], max = 6) => items.slice(0, max).join(', ') + (items.length > max ? ` et ${items.length - max} autre(s)` : '');
 
-function diffDeps(before: Map<string, DeclaredDep>, after: Map<string, DeclaredDep>): DependencyChange[] {
+/** Clé de la même dépendance de l'autre côté prod / dev. */
+const otherKey = (d: DeclaredDep) => depKey({ name: d.name, dev: !d.dev });
+
+function diffDeps(before: Map<string, DeclaredDep>, after: Map<string, DeclaredDep>, ecosystem: Ecosystem): DependencyChange[] {
   const changes: DependencyChange[] = [];
-  for (const [name, b] of after) {
-    const a = before.get(name);
+  // Passage prod ↔ dev (devDependencies → dependencies…) : un déplacement, ni un ajout ni un retrait.
+  const moved = new Map<string, DeclaredDep>();
+  for (const [key, b] of after) {
+    const a = before.get(otherKey(b));
+    if (!before.has(key) && a && !after.has(otherKey(b))) moved.set(key, a);
+  }
+  const movedFrom = new Set(moved.values());
+  for (const [key, b] of after) {
+    const a = before.get(key) ?? moved.get(key);
+    const { name } = b;
     if (!a) {
       changes.push({ name, to: b.version, kind: 'added', dev: b.dev, section: b.section, line: b.line });
       continue;
     }
     if (a.version !== b.version) {
       changes.push({ name, from: a.version, to: b.version, ...compareVersions(a.version, b.version), dev: b.dev, section: b.section, line: b.line });
-    } else if (a.dev !== b.dev) {
+    } else if (a.dev !== b.dev || (a.section !== b.section && ecosystem !== 'go')) {
+      // dependencies → peerDependencies à version égale : les consommateurs doivent désormais l'installer.
+      // (`// indirect` de go.mod n'est qu'une annotation tenue par `go mod tidy`.)
       changes.push({ name, from: a.version, to: b.version, kind: 'changed', dev: b.dev, section: b.section, note: `${a.section} → ${b.section}`, line: b.line });
     }
   }
-  for (const [name, a] of before) {
-    if (!after.has(name)) changes.push({ name, from: a.version, kind: 'removed', dev: a.dev, section: a.section, line: a.line });
+  for (const [key, a] of before) {
+    if (!after.has(key) && !movedFrom.has(a)) changes.push({ name: a.name, from: a.version, kind: 'removed', dev: a.dev, section: a.section, line: a.line });
   }
   return sortChanges(changes);
 }
@@ -64,6 +77,8 @@ const LOCK_COMMAND: Record<string, string> = {
   'Gemfile.lock': 'bundle install', 'packages.lock.json': 'dotnet restore --use-lock-file', 'gradle.lockfile': 'gradle dependencies --write-locks',
 };
 
+const declares = (deps: Map<string, DeclaredDep>, name: string) => deps.has(depKey({ name, dev: false })) || deps.has(depKey({ name, dev: true }));
+
 /** La dépendance est-elle encore déclarée par un manifeste parent (monorepo, hoisting) ? */
 function declaredAbove(ctx: AnalysisContext, headPaths: Set<string>, file: string, kind: ManifestKind, name: string): boolean {
   const base = file.slice(dirOf(file).length);
@@ -71,7 +86,7 @@ function declaredAbove(ctx: AnalysisContext, headPaths: Set<string>, file: strin
   while (dir) {
     dir = dirOf(dir.slice(0, -1));
     const parent = dir + base;
-    if (parent !== file && headPaths.has(parent) && declaredDeps(kind, ctx.readHead(parent)).has(name)) return true;
+    if (parent !== file && headPaths.has(parent) && declares(declaredDeps(kind, ctx.readHead(parent)), name)) return true;
   }
   return false;
 }
@@ -102,7 +117,8 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
     const baseText = f.status === 'added' ? undefined : ctx.readBase(f.oldPath ?? f.path);
     const kind = manifestKind(f.path, headText ?? baseText);
     if (!kind) return;
-    const changes = diffDeps(declaredDeps(kind, baseText), declaredDeps(kind, headText));
+    const declared = declaredDeps(kind, headText);
+    const changes = diffDeps(declaredDeps(kind, baseText), declared, kind.ecosystem);
     if (!changes.length) return;
     const status = f.status === 'added' || f.status === 'deleted' ? f.status : 'modified';
     manifests.push({ file: f.path, ecosystem: kind.ecosystem, status, changes });
@@ -116,7 +132,8 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
     };
     for (const c of changes) {
       const fromTo = `${c.from ?? '—'} → ${c.to ?? '—'}`;
-      if (c.kind === 'removed' && status !== 'deleted') {
+      // Retirée des peerDependencies mais toujours en devDependencies (ou l'inverse) : encore installée.
+      if (c.kind === 'removed' && status !== 'deleted' && !declares(declared, c.name)) {
         const users = usersOf(c.name);
         if (users?.length && !declaredAbove(ctx, headSet, f.path, kind, c.name)) {
           findings.push(
@@ -210,7 +227,7 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
     }
   }
 
-  manifests.sort((a, b) => a.file.localeCompare(b.file));
-  lockfiles.sort((a, b) => a.file.localeCompare(b.file));
+  manifests.sort((a, b) => cmp(a.file, b.file));
+  lockfiles.sort((a, b) => cmp(a.file, b.file));
   return { manifests, lockfiles, findings: uniqueFindings(findings) };
 }

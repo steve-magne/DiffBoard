@@ -9,7 +9,8 @@ import { isCode, languageOf } from '../classify.js';
 import type { AnalysisContext } from '../context.js';
 import { addedLines } from '../diff.js';
 import type { FileChange, Finding, SecurityCategory, SecurityResult, SecuritySignal, Severity } from '../types/index.js';
-import { finding, insideLiteral, uniqueFindings } from './util.js';
+import { parseDockerfile } from './infra.js';
+import { cmp, finding, insideLiteral, uniqueFindings } from './util.js';
 
 const MAX_SNIPPET = 120;
 
@@ -57,12 +58,28 @@ function isPlaceholder(value: string): boolean {
 
 const URL_CREDENTIALS = /\b[a-z][a-z0-9+.-]*:\/\/([^\s:@/'"`]+):([^\s:@/'"`]{3,})@([^\s/:'"`]+)/i;
 
+/**
+ * `Password=…` non entre guillemets : chaîne de connexion (`Server=db;Password=…;`), option
+ * (`--password=…`) ou paramètre d'URL. La valeur doit être suivie d'un délimiteur (`;`, `&`, guillemet,
+ * espace, fin de ligne) : `connect(password=password)` ou `password === hash` restent intacts.
+ */
+const CONN_PASSWORD = /(^|[;"'`\s?&-])((?:password|passwd|pwd)\s*=\s*)([^;"'`\s(),=$\/][^;"'`\s(),]{2,})(?=[;&"'`\s]|$)/gi;
+/** `export DB_PASSWORD=…`, `ENV API_TOKEN=…`, `- NPM_TOKEN=…` : affectation shell / .env / compose non entre guillemets. */
+const ENV_SECRET = /(^|[\s;&|(])([A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|ACCESS_KEY|PRIVATE_KEY|AUTH(?!OR))[A-Z0-9_]*=)([^\s'"`$;&|]{3,})/g;
+
 /** Masque tout secret reconnu dans une ligne avant de l'afficher. */
 export function redact(text: string): string {
   let out = text;
   for (const t of TOKENS) out = out.replace(new RegExp(t.re.source, 'g'), (m) => (t.id === 'private-key' ? m : mask(m)));
   out = out.replace(new RegExp(URL_CREDENTIALS.source, 'gi'), (m, user: string, pass: string) => m.replace(`${user}:${pass}@`, `${user}:${mask(pass)}@`));
-  out = out.replace(new RegExp(GENERIC_SECRET.source, 'gi'), (m, _name: string, _q: string, value: string) => m.replace(value, mask(value)));
+  // Mêmes exclusions que la détection (`tokenUrl = 'https://…'`, `passwordField = '…'`) : du code ordinaire, pas un secret.
+  out = out.replace(new RegExp(GENERIC_SECRET.source, 'gi'), (m, name: string, _q: string, value: string) =>
+    SECRET_NAME_EXCLUDE.test(name) || /^((https?:)?\/\/|\$\{|\{\{|\$\w+$)/.test(value) ? m : m.replace(value, mask(value)),
+  );
+  out = out.replace(CONN_PASSWORD, (_m, pre: string, key: string, value: string) => `${pre}${key}${mask(value)}`);
+  out = out.replace(ENV_SECRET, (m, pre: string, key: string, value: string) =>
+    SECRET_NAME_EXCLUDE.test(key.slice(0, -1)) || /^(true|false)$/i.test(value) ? m : `${pre}${key}${mask(value)}`,
+  );
   return out;
 }
 
@@ -103,6 +120,23 @@ const LITERAL_LANGS = new Set(['typescript', 'javascript', 'vue', 'svelte', 'ast
 
 const JS = ['typescript', 'javascript', 'vue', 'svelte', 'astro'];
 const REVOKE = 'Révoquer ce secret immédiatement (il reste dans l’historique git), puis le lire depuis une variable d’environnement ou un coffre de secrets.';
+
+/** Filtres qui recopient leur entrée : `echo "${{ secrets.X }}" | base64` affiche encore le secret, transformé. */
+const ECHOING_FILTER = /^(?:tee|base64|cat|sed|awk|tr|rev|xxd|od|hexdump|head|tail|cut|fold|grep|sort|uniq|jq|yq)$/;
+
+/**
+ * La sortie de `echo "${{ secrets.X }}"` part-elle ailleurs que dans les logs ? Redirection vers un fichier
+ * (`| base64 -d > kubeconfig`, `>> $GITHUB_ENV`) ou pipe vers une commande qui la consomme
+ * (`| docker login --password-stdin`, `| gh auth login --with-token`).
+ */
+function secretOutputConsumed(line: string): boolean {
+  const after = line.slice(line.search(/\$\{\{\s*secrets\./)).replace(/^\$\{\{[^}]*\}\}/, '');
+  if (/(^|[^>&\d])>>?\s*[^\s&>]/.test(after)) return true; // `>&2` et `2>/dev/null` laissent la sortie dans les logs
+  const segments = after.replace(/\|\|/g, '\0').split('|');
+  if (segments.length < 2) return false;
+  const last = segments[segments.length - 1].split('\0')[0].trim().split(/\s+/)[0];
+  return !ECHOING_FILTER.test(last);
+}
 
 const RULES: Rule[] = [
   ...TOKENS.map<Rule>((t) => ({
@@ -157,7 +191,7 @@ const RULES: Rule[] = [
   { id: 'curl-pipe-shell', category: 'ci', severity: 'warning', scope: 'conf', title: 'Script distant exécuté sans vérification (curl | sh)', advice: 'Télécharger, vérifier la somme de contrôle puis exécuter ; ou utiliser un paquet / une action versionnée.', re: /\b(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b/ },
   // CI/CD
   { id: 'gha-write-all', category: 'ci', severity: 'warning', scope: 'gha', title: 'Permissions CI maximales (write-all)', advice: 'Le jeton GITHUB_TOKEN peut tout modifier : déclarer uniquement les permissions nécessaires (ex. contents: read).', re: /\bpermissions\s*:\s*write-all\b/ },
-  { id: 'gha-secret-echo', category: 'ci', severity: 'warning', scope: 'ci', title: 'Secret affiché dans les logs CI', advice: 'Ne pas afficher de secret : GitHub masque les valeurs connues, pas leurs transformations (base64, sous-chaînes…).', re: /\b(?:echo|printf|cat|Write-Host)\b[^\n]*\$\{\{\s*secrets\./ },
+  { id: 'gha-secret-echo', category: 'ci', severity: 'warning', scope: 'ci', title: 'Secret affiché dans les logs CI', advice: 'Ne pas afficher de secret : GitHub masque les valeurs connues, pas leurs transformations (base64, sous-chaînes…).', re: /\b(?:echo|printf|cat|Write-Host)\b[^\n]*\$\{\{\s*secrets\./, when: (l) => !secretOutputConsumed(l) },
   {
     id: 'gha-script-injection', category: 'ci', severity: 'warning', scope: 'gha', title: 'Injection possible dans un script CI',
     advice: 'Une donnée contrôlée par l’auteur de la PR (titre, branche, corps…) est interpolée dans un script : la passer par une variable d’environnement (env:).',
@@ -184,6 +218,9 @@ function isComment(text: string, lang: string | undefined): boolean {
   if (t.startsWith('--') && (lang === 'sql' || lang === 'lua')) return true;
   return t.startsWith('#') && !t.startsWith('#!') && !NO_HASH_COMMENT.has(lang ?? '') && !t.startsWith('#[');
 }
+
+/** Utilisateur effectif d'un conteneur : sans `USER` dans la dernière étape, c'est root. */
+const runsAsRoot = (user: string | undefined) => user === undefined || /^(root|0)(:\S*)?$/i.test(user.trim());
 
 function inScope(rule: Rule, f: FileChange, lang: string | undefined): boolean {
   const test = f.kind === 'test';
@@ -244,7 +281,7 @@ function sensitiveFiles(ctx: AnalysisContext): { file: string; reason: string }[
     if (mod?.critical || criticalGlobs(f.path)) reasons.add(`Zone critique${mod ? ` (${mod.name})` : ''}`);
     if (reasons.size) out.push({ file: f.path, reason: [...reasons].join(' · ') });
   }
-  return out.sort((a, b) => a.file.localeCompare(b.file));
+  return out.sort((a, b) => cmp(a.file, b.file));
 }
 
 // ───────────────────────────── analyse ─────────────────────────────
@@ -351,6 +388,9 @@ export async function analyzeSecurity(ctx: AnalysisContext): Promise<SecurityRes
         hits.get('gha-pull-request-target')!.count = prtLines.length;
       }
 
+      // `USER root` le temps d'un `apt-get` puis `USER node` : seule compte l'identité de la dernière étape.
+      if (hits.has('container-root') && !runsAsRoot(parseDockerfile(ctx.readHead(f.path))?.user)) hits.delete('container-root');
+
       for (const h of hits.values()) emit(f, f.path, h.rule, { line: h.line, text: h.text, count: h.count, detail: `${snippet(h.text)}${h.count > 1 ? `\n(${h.count} occurrences dans ce fichier)` : ''}` });
 
       // Contrôles d'accès retirés sans équivalent ajouté dans le même fichier (un fichier supprimé
@@ -383,6 +423,6 @@ export async function analyzeSecurity(ctx: AnalysisContext): Promise<SecurityRes
   return {
     sensitiveFiles: sensitiveFiles(ctx),
     findings: unique,
-    signals: signals.filter((s) => ids.has(s.findingId) && !seen.has(s.findingId) && seen.add(s.findingId)).sort((a, b) => a.findingId.localeCompare(b.findingId)),
+    signals: signals.filter((s) => ids.has(s.findingId) && !seen.has(s.findingId) && seen.add(s.findingId)).sort((a, b) => cmp(a.findingId, b.findingId)),
   };
 }

@@ -6,7 +6,7 @@ import { fmt, plural } from '../format';
 import { href, navigate } from '../router';
 import type { TabProps } from './types';
 import { Compare, isMode, Regions, SHOT_BADGE, SHOT_LABEL, ShotImg, type Mode } from './ui/Compare';
-import { fmtMismatch, isColor, isDifferent, ROUTE_FILTERS, routeMatches, routeTree, thumbAspect, thumbOffset, viewportsOf, type RouteFilter } from './ui/model';
+import { fmtMismatch, isColor, isDifferent, ROUTE_FILTERS, routeMatches, routeTree, thumbAspect, thumbOffset, treeRowKey, viewportsOf, type RouteFilter } from './ui/model';
 import './Ui.css';
 
 const ROUTE_LABEL: Record<UiRoute['status'], string> = { added: 'Ajoutée', modified: 'Modifiée', deleted: 'Supprimée', impacted: 'Impactée' };
@@ -227,10 +227,15 @@ function Pages(props: { ui: UiResult; shotFor: (route: string) => Screenshot | u
               const r = row.route;
               const shot = r && r.status !== 'deleted' ? props.shotFor(r.route) : undefined;
               return (
-                <tr key={row.path} class={r ? r.status : 'ui-folder'}>
+                <tr key={treeRowKey(row)} class={r ? r.status : 'ui-folder'}>
                   <td>
                     <span class="ui-tree" style={{ paddingLeft: `${row.depth * 18}px` }}>
                       {row.depth > 0 && <span class="ui-tree-guide" aria-hidden="true" />}
+                      {r?.app && (
+                        <span class="ui-app" title={`Application ${r.app}`}>
+                          {r.app}
+                        </span>
+                      )}
                       <code title={row.path}>{row.label}</code>
                     </span>
                   </td>
@@ -471,6 +476,7 @@ export function UiTab({ report, route }: TabProps) {
   };
   // Capture d'une page : route identique, sinon route concrète du motif (`/products/1` pour `/products/[id]`)
   // qui n'est pas elle-même une page connue (`/[slug]` ne doit pas récupérer la capture de `/products`).
+  // ponytail: une capture n'a pas d'application ; en monorepo, deux pages de même URL partagent la capture, ajouter `Screenshot.app` si besoin.
   const shotFor = (r: string) => {
     const norm = (x: string) => x.replace(/\/+$/, '') || '/';
     const exact = shots.filter((s) => norm(s.route) === norm(r));
@@ -478,6 +484,20 @@ export function UiTab({ report, route }: TabProps) {
     return all.find((s) => s.viewport === viewport) ?? all[0];
   };
   const list = current && listRef.current.some((s) => s.id === current.id) ? listRef.current : shots.filter((s) => !current || s.viewport === current.viewport);
+  // Affichés aussi sur l'état vide : erreur d'analyseur, captures ignorées faute de manifest valide…
+  const attention = ui.findings.length > 0 && (
+    <Card
+      title={
+        <>
+          Points d’attention <Count n={ui.findings.length} severity={ui.findings.some((f) => f.severity === 'critical') ? 'critical' : ui.findings.some((f) => f.severity === 'warning') ? 'warning' : 'none'} />
+        </>
+      }
+      icon="warning"
+      flush
+    >
+      <Findings findings={ui.findings} />
+    </Card>
+  );
 
   return (
     <div class="page ui-page">
@@ -492,28 +512,19 @@ export function UiTab({ report, route }: TabProps) {
       />
 
       {!touched ? (
-        <Card>
-          <Empty icon="ui" title="Aucun impact sur l’interface">
-            Aucune page, aucun composant ni aucune feuille de style n’est touché par cette PR.
-            {ui.frameworks.length ? ` Frameworks détectés : ${ui.frameworks.join(', ')}.` : ''}
-          </Empty>
-        </Card>
+        <>
+          {attention}
+          <Card>
+            <Empty icon="ui" title="Aucun impact sur l’interface">
+              Aucune page, aucun composant ni aucune feuille de style n’est touché par cette PR.
+              {ui.frameworks.length ? ` Frameworks détectés : ${ui.frameworks.join(', ')}.` : ''}
+            </Empty>
+          </Card>
+        </>
       ) : (
         <>
           <KeyFigures ui={ui} />
-          {ui.findings.length > 0 && (
-            <Card
-              title={
-                <>
-                  Points d’attention <Count n={ui.findings.length} severity={ui.findings.some((f) => f.severity === 'critical') ? 'critical' : ui.findings.some((f) => f.severity === 'warning') ? 'warning' : 'none'} />
-                </>
-              }
-              icon="warning"
-              flush
-            >
-              <Findings findings={ui.findings} />
-            </Card>
-          )}
+          {attention}
           {shots.length ? <Gallery shots={shots} viewport={viewport} viewports={viewports} onViewport={setViewport} onOpen={open} /> : <HowToCapture />}
           <Pages ui={ui} shotFor={shotFor} onOpen={(s) => open(s)} />
           <Components components={ui.components} />

@@ -1,5 +1,6 @@
 import { languageOf } from '../../classify.js';
 import { lineFinder } from '../deps/manifests.js';
+import { cmp } from '../util.js';
 
 // Endpoints HTTP déclarés dans le code, par analyse lexicale (une regex par famille de frameworks).
 // ponytail: pas d'AST — préfixes globaux (`app.setGlobalPrefix`, `app.use('/api', router)`, `include()`
@@ -307,5 +308,5 @@ export function extractEndpoints(file: string, text: string | undefined): RawEnd
   const seen = new Set<string>();
   return list
     .filter((e) => (HTTP.includes(e.method) || e.method === '*' || e.method === 'WS') && !seen.has(`${e.method} ${e.path}`) && seen.add(`${e.method} ${e.path}`))
-    .sort((a, b) => a.line - b.line || a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
+    .sort((a, b) => a.line - b.line || cmp(a.path, b.path) || cmp(a.method, b.method));
 }

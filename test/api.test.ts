@@ -126,6 +126,28 @@ describe('diffOpenApi', () => {
     expect(parseOpenApi('ci.yml', 'name: CI\non: push\n')).toBeUndefined();
     expect(parseOpenApi('openapi.yaml', 'openapi: 3.0.0\npaths: [unclosed\n')).toBeUndefined();
   });
+
+  it('un même $ref face à des schémas inline différents est comparé à chaque opération', () => {
+    const doc = (get: string, show: string) =>
+      oa(
+        lines(
+          'openapi: 3.0.3',
+          'paths:',
+          '  /orders:',
+          `    get: { responses: { "200": { content: { application/json: { schema: ${get} } } } } }`,
+          '  /orders/{id}:',
+          `    get: { responses: { "200": { content: { application/json: { schema: ${show} } } } } }`,
+          'components:',
+          '  schemas:',
+          '    Order: { type: object, properties: { id: { type: string } } }',
+        ),
+      );
+    const ref = '{ $ref: "#/components/schemas/Order" }';
+    // Base : deux schémas inline ; head : le schéma partagé Order, sans `total`.
+    const before = doc('{ type: object, properties: { id: { type: string } } }', '{ type: object, properties: { id: { type: string }, total: { type: integer } } }');
+    const changes = diffOpenApi(before, doc(ref, ref)).changes;
+    expect(byTarget(changes, 'GET /orders/{id} · réponse 200.total')).toMatchObject([{ kind: 'removed', breaking: true }]);
+  });
 });
 
 // ───────────────────────────── GraphQL / Protobuf ─────────────────────────────
@@ -514,6 +536,60 @@ describe('analyzeApi', () => {
       ['schema.graphql', 'graphql', 1, false],
     ]);
     expect(api.findings.map((f) => `${f.severity} ${f.id}`)).toEqual(['critical api.breaking:schema.graphql', 'warning api.spec-invalid:openapi.json']);
+  });
+
+  it('docker-compose avec un service swagger, option openapi d’une config, dépendance swagger : pas des contrats', async () => {
+    const compose = (node: string) => lines('services:', '  api:', `    image: node:${node}`, '  swagger:', '    image: swaggerapi/swagger-ui', '    environment:', '      SWAGGER_JSON: /spec/openapi.yaml');
+    const ctx = makeContext(
+      {
+        'docker-compose.yml': compose('20'),
+        'config/app.yml': lines('openapi:', '  enabled: true', 'port: 3000'),
+        'package.json': JSON.stringify({ name: 'app', dependencies: { swagger: '0.7.5' } }, null, 2),
+        'docs/openapi.yaml': SPEC(),
+        'src/server.ts': lines("import express from 'express';", 'const app = express();', "app.post('/api/orders', (req, res) => {", '  res.json({});', '});'),
+      },
+      {
+        'docker-compose.yml': compose('22'),
+        'config/app.yml': lines('openapi:', '  enabled: false', 'port: 3000'),
+        'package.json': JSON.stringify({ name: 'app', dependencies: { swagger: '0.7.6' } }, null, 2),
+        'src/server.ts': lines("import express from 'express';", 'const app = express();', "app.post('/api/orders', (req, res) => {", '  res.status(201).json(req.body);', '});'),
+      },
+    );
+    const api = await analyzeApi(ctx);
+    expect(api.specs).toEqual([]);
+    // Aucun contrat modifié : le contrat docs/openapi.yaml, lui, n'a pas suivi l'endpoint.
+    expect(api.findings.map((f) => `${f.severity} ${f.id}`)).toEqual(['info api.spec-stale']);
+  });
+
+  it('la signature d’un export ne recopie jamais un secret', async () => {
+    const stripe = ['sk', 'live', '51HxQabcdefghijklmnopqrstuv'].join('_');
+    const gh = ['ghp', 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'].join('_');
+    const api = await analyzeApi(
+      makeContext(
+        { 'src/keys.ts': 'export const STRIPE_KEY = process.env.STRIPE_KEY;\n', 'src/use.ts': "import { STRIPE_KEY } from './keys';\nconsole.log(STRIPE_KEY);\n" },
+        { 'src/keys.ts': lines(`export const STRIPE_KEY = "${stripe}";`, `export const GITHUB_TOKEN = "${gh}";`) },
+      ),
+    );
+    expect(api.publicApi.find((p) => p.symbol === 'STRIPE_KEY')?.signature).toEqual({ before: 'export const STRIPE_KEY = process.env.STRIPE_KEY', after: 'export const STRIPE_KEY = "sk_l****"' });
+    expect(api.publicApi.find((p) => p.symbol === 'GITHUB_TOKEN')?.signature?.after).toBe('export const GITHUB_TOKEN = "ghp_****"');
+    expect(api.findings.find((f) => f.id === 'api.signature:src/keys.ts')?.detail).toContain('sk_l****');
+    expect(JSON.stringify(api)).not.toContain(stripe);
+    expect(JSON.stringify(api)).not.toContain(gh);
+  });
+
+  it('trie contrats et endpoints par unités de code, indépendamment de la locale', async () => {
+    const api = await analyzeApi(
+      makeContext(
+        { 'schema/a.graphql': 'type Query { a: Int }\n', 'schema/B.graphql': 'type Query { b: Int }\n' },
+        {
+          'schema/a.graphql': 'type Query { a: Int, a2: Int }\n',
+          'schema/B.graphql': 'type Query { b: Int, b2: Int }\n',
+          'src/r.ts': "import express from 'express';\napp.get('/a', h);\napp.get('/B', h);\n",
+        },
+      ),
+    );
+    expect(api.specs.map((s) => s.file)).toEqual(['schema/B.graphql', 'schema/a.graphql']);
+    expect(api.endpoints.map((e) => e.path)).toEqual(['/B', '/a']);
   });
 
   it('un endpoint déplacé d’un fichier à un autre n’est pas un retrait', async () => {

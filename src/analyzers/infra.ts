@@ -10,7 +10,7 @@ import { addedLines } from '../diff.js';
 import { parseJsonc } from '../graph/imports.js';
 import type { EnvVarChange, FileChange, Finding, InfraCategory, InfraItem, InfraResult } from '../types/index.js';
 import { isEnvFile, isEnvTemplate, redact } from './security.js';
-import { finding, uniqueFindings } from './util.js';
+import { cmp, finding, uniqueFindings } from './util.js';
 
 export { isEnvFile, isEnvTemplate };
 
@@ -25,7 +25,11 @@ const dirname = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/'))
 
 // ───────────────────────────── utilitaires de faits ─────────────────────────────
 
-const SECRET_KEY = /(pass(word|wd)?|secret|token|api[_-]?key|private[_-]?key|credential)/i;
+/**
+ * Clé dont la valeur ne doit jamais apparaître dans un fait : mots de passe, jetons, `_authToken` (.npmrc),
+ * `signing_key` / `hmacKey` (.tfvars, YAML), DSN, chaînes de connexion. `key` seul (clé de cache) reste lisible.
+ */
+const SECRET_KEY = /pass(word|wd)?|secret|token|api[_-]?key|private[_-]?key|credential|auth(?!ors?\b)|dsn|connection[_-]?strings?|[^.\s[][_-]?key$/i;
 
 function short(v: unknown): string {
   const s = typeof v === 'string' ? v : v === undefined ? '' : JSON.stringify(v) ?? String(v);
@@ -99,13 +103,18 @@ function flatten(v: unknown, prefix = '', out = new Map<string, string>(), depth
   return out;
 }
 
-function mapFacts(before: Map<string, string>, after: Map<string, string>, label: (k: string) => string = (k) => k): string[] {
+function mapFacts(
+  before: Map<string, string>,
+  after: Map<string, string>,
+  label: (k: string) => string = (k) => k,
+  secret: (k: string) => boolean = (k) => SECRET_KEY.test(k),
+): string[] {
   const facts: string[] = [];
   for (const k of [...new Set([...before.keys(), ...after.keys()])].sort()) {
     let b = before.get(k);
     let a = after.get(k);
     if (b === a) continue;
-    if (SECRET_KEY.test(k)) {
+    if (secret(k)) {
       // Jamais de valeur sensible dans les faits.
       if (b !== undefined) b = '••••';
       if (a !== undefined) a = '••••';
@@ -144,8 +153,12 @@ function parseYamlAll(text: string | undefined): unknown[] {
   }
 }
 
-/** TOML / INI / .properties : `[section]` + `clé = valeur`. ponytail: pas de tableaux multi-lignes ni de tables inline, un vrai parseur TOML si besoin. */
-function parseIni(text: string | undefined): Map<string, string> {
+/**
+ * TOML / INI / .properties : `[section]` + `clé = valeur`. `eqOnly` : seul `=` sépare (.npmrc, dont les
+ * clés contiennent `:` : `//registry.npmjs.org/:_authToken=…`).
+ * ponytail: pas de tableaux multi-lignes ni de tables inline, un vrai parseur TOML si besoin.
+ */
+function parseIni(text: string | undefined, eqOnly = false): Map<string, string> {
   const out = new Map<string, string>();
   let section = '';
   for (const raw of (text ?? '').split('\n')) {
@@ -156,7 +169,7 @@ function parseIni(text: string | undefined): Map<string, string> {
       section = sec[1].trim();
       continue;
     }
-    const kv = /^([^=:\s][^=:]*?)\s*[=:]\s*(.*)$/.exec(line);
+    const kv = (eqOnly ? /^([^=\s][^=]*?)\s*=\s*(.*)$/ : /^([^=:\s][^=:]*?)\s*[=:]\s*(.*)$/).exec(line);
     if (kv) out.set(section ? `${section}.${kv[1].trim()}` : kv[1].trim(), kv[2].trim().replace(/^(["'])(.*)\1$/, '$2'));
   }
   return out;
@@ -206,6 +219,13 @@ export function envRefs(line: string): string[] {
 }
 
 const mentions = (text: string | undefined, name: string) => !!text && new RegExp(`(^|[^\\w])${name}([^\\w]|$)`).test(text);
+
+/** Première ligne (1-based) qui lit vraiment la variable dans l'environnement (process.env.X, os.getenv…), pas une simple homonyme. */
+function envReadLine(text: string | undefined, name: string): number | undefined {
+  if (!mentions(text, name)) return undefined;
+  const i = text!.split('\n').findIndex((l) => l.includes(name) && envRefs(l).includes(name));
+  return i >= 0 ? i + 1 : undefined;
+}
 
 // ───────────────────────────── Dockerfile ─────────────────────────────
 
@@ -646,7 +666,9 @@ function k8sFacts(file: string, beforeText: string | undefined, afterText: strin
     } else {
       // Service, Ingress, ConfigMap… : chemins modifiés hors métadonnées volatiles.
       const strip = (r: Obj) => ({ ...r, metadata: { ...obj(r.metadata), annotations: undefined, labels: obj(r.metadata).labels } });
-      facts.push(...mapFacts(flatten(strip(before)), flatten(strip(after)), (k) => `${key} — ${k}`));
+      // Secret : toutes les valeurs de data / stringData sont sensibles, quel que soit le nom de la clé.
+      const secret = key.startsWith('Secret/') ? (k: string) => /^(data|stringData)\./.test(k) || SECRET_KEY.test(k) : undefined;
+      facts.push(...mapFacts(flatten(strip(before)), flatten(strip(after)), (k) => `${key} — ${k}`, secret));
     }
   }
   return facts.filter((x): x is string => !!x);
@@ -798,7 +820,8 @@ function structuredFacts(p: string, before: string | undefined, after: string | 
     // pyproject.toml : les dépendances sont détaillées dans l'onglet Dépendances, pas de doublon ici.
     const keep = (m: Map<string, string>) =>
       basename(p) === 'pyproject.toml' ? new Map([...m].filter(([k]) => !/(^|[.-])(dependencies|requires)(\.|$)/i.test(k))) : m;
-    return mapFacts(keep(parseIni(before)), keep(parseIni(after)));
+    const npmrc = /(^|\/)\.npmrc$/.test(p);
+    return mapFacts(keep(parseIni(before, npmrc)), keep(parseIni(after, npmrc)));
   }
   if (/(^|\/)Makefile$|\.mk$/.test(p)) {
     const targets = (t?: string) => [...(t ?? '').matchAll(/^([A-Za-z0-9_.\-/]+)\s*:(?!=)/gm)].map((m) => m[1]);
@@ -946,13 +969,22 @@ export async function analyzeInfra(ctx: AnalysisContext): Promise<InfraResult> {
         }
         if (template) {
           for (const k of d.removed) {
-            const user = ctx.headPaths.find((p) => isCode(p) && !p.includes('node_modules/') && mentions(ctx.readHead(p), k));
+            let user: string | undefined;
+            let line: number | undefined;
+            for (const p of ctx.headPaths) {
+              if (!isCode(p) || p.includes('node_modules/')) continue;
+              line = envReadLine(ctx.readHead(p), k);
+              if (line) {
+                user = p;
+                break;
+              }
+            }
             if (!user) continue;
             findings.push(
               finding('infra', 'warning', `env-removed-used:${k}`, `Variable retirée de ${basename(f.path)} mais encore lue par le code : ${k}`, {
                 detail: `${user} la lit toujours : la documenter à nouveau ou retirer son usage.`,
                 file: user,
-                line: lineOf(ctx.readHead(user), k),
+                line,
               }),
             );
           }
@@ -1005,7 +1037,7 @@ export async function analyzeInfra(ctx: AnalysisContext): Promise<InfraResult> {
   }
   if (templates.length) {
     const reported = new Set<string>();
-    for (const v of [...envVars].sort((x, y) => x.file.localeCompare(y.file) || (x.line ?? 0) - (y.line ?? 0))) {
+    for (const v of [...envVars].sort((x, y) => cmp(x.file, y.file) || (x.line ?? 0) - (y.line ?? 0))) {
       if (v.source !== 'code' || v.documented || reported.has(v.name)) continue;
       reported.add(v.name);
       findings.push(
@@ -1018,7 +1050,7 @@ export async function analyzeInfra(ctx: AnalysisContext): Promise<InfraResult> {
     }
   }
 
-  items.sort((a, b) => a.file.localeCompare(b.file));
-  envVars.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source) || a.file.localeCompare(b.file));
+  items.sort((a, b) => cmp(a.file, b.file));
+  envVars.sort((a, b) => cmp(a.name, b.name) || cmp(a.source, b.source) || cmp(a.file, b.file));
   return { items, envVars, findings: uniqueFindings(findings) };
 }

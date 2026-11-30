@@ -1,4 +1,5 @@
 import picomatch from 'picomatch';
+import { cmp } from './analyzers/util.js';
 import type { AnalysisContext } from './context.js';
 import { transitiveDependents } from './graph/imports.js';
 import { guessLayer } from './map/detect.js';
@@ -147,7 +148,7 @@ export function computeRisk(ctx: AnalysisContext, results: Results): Risk {
   const score = Math.min(100, factors.reduce((n, f) => n + f.points, 0));
   const t = ctx.config.risk.thresholds;
   const level = score >= t.critical ? 'critical' : score >= t.high ? 'high' : score >= t.medium ? 'medium' : 'low';
-  factors.sort((a, b) => b.points - a.points || a.id.localeCompare(b.id));
+  factors.sort((a, b) => b.points - a.points || cmp(a.id, b.id));
   return { score, level, factors };
 }
 
@@ -231,7 +232,7 @@ export function buildGuide(ctx: AnalysisContext, results: Results): GuideItem[] 
       RANK[b.severity] - RANK[a.severity] ||
       b.dependents - a.dependents ||
       b.f.additions + b.f.deletions - (a.f.additions + a.f.deletions) ||
-      a.f.path.localeCompare(b.f.path),
+      cmp(a.f.path, b.f.path),
   );
   return items.map((it, order) => ({ path: it.f.path, group: it.group, order, reasons: it.reasons, findings: it.own.length, severity: it.severity }));
 }

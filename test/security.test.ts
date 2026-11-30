@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { analyzeSecurity, mask, redact, snippet } from '../src/analyzers/security.js';
+import { finding, sortFindings } from '../src/analyzers/util.js';
 import { cleanup, makeContext } from './helpers.js';
 
 afterAll(cleanup);
@@ -22,6 +23,48 @@ describe('masquage', () => {
     expect(redact(`password: "Sup3rS3cretValue!"`)).toBe('password: "Sup3****"');
     expect(redact('postgres://admin:hunter2pass@db.internal:5432/app')).toBe('postgres://admin:hunt****@db.internal:5432/app');
     expect(snippet(`  x = '${'a'.repeat(200)}'`)).toHaveLength(120);
+  });
+
+  it('mot de passe non entre guillemets : chaîne de connexion, option, affectation shell / .env', () => {
+    expect(redact('"Default": "Server=db;User Id=sa;Password=SqlServerPw4455;"')).toBe('"Default": "Server=db;User Id=sa;Password=SqlS****;"');
+    expect(redact('Driver={ODBC};Server=db;PWD=OdbcPw998877')).toBe('Driver={ODBC};Server=db;PWD=Odbc****');
+    expect(redact('mysql -u root --password=CliPw123456 app')).toBe('mysql -u root --password=CliP**** app');
+    expect(redact('DB_PASSWORD=MyRealProdPass123')).toBe('DB_PASSWORD=MyRe****');
+    expect(redact('ENV API_TOKEN=tok3nV4lue987 NODE_ENV=production')).toBe('ENV API_TOKEN=tok3**** NODE_ENV=production');
+    expect(redact('      - run: NPM_TOKEN=npmV4lue12345 npm publish')).toBe('      - run: NPM_TOKEN=npmV**** npm publish');
+  });
+
+  it('ne masque pas le code ordinaire (redact est appliqué à chaque ligne du diff)', () => {
+    const ordinary = [
+      'const token = await getToken(req);',
+      'if (user.password === hash(input)) return next();',
+      'if (password==hash) return;',
+      'conn = psycopg2.connect(host=host, password=password)',
+      'export const API_TOKEN = process.env.API_TOKEN;',
+      "const tokenUrl = 'https://oauth2.googleapis.com/token';",
+      "const passwordField = 'user_password_input';",
+      'const secretName = `${env}-db-credentials`;',
+      '<input type="password" name="password" autocomplete="current-password">',
+      "db.query('SELECT * FROM users WHERE password_hash = $1 AND token = $2', [h, t]);",
+      'mysql -u root --password="$DB_PASSWORD" app',
+      'export DB_PASSWORD=$(cat /run/secrets/db)',
+      'NEXTAUTH_URL=https://app.example.com',
+      'AUTH_ENABLED=true',
+      'TOKEN_TTL=3600',
+      'AUTHOR=octocat',
+      '        password: ${{ secrets.DB_PASSWORD }}',
+      '      - run: echo "${{ secrets.NPM_TOKEN }}" | docker login --password-stdin',
+      'cd "$PWD" && PWD=/tmp make',
+    ];
+    for (const line of ordinary) expect(redact(line)).toBe(line);
+  });
+});
+
+describe('tris indépendants de la locale', () => {
+  it('ordre par unités de code (majuscules avant minuscules), comme sous LANG=C', async () => {
+    expect(sortFindings([finding('security', 'info', 'x', 't', { file: 'src/a.ts' }), finding('security', 'info', 'y', 't', { file: 'src/B.ts' })]).map((f) => f.file)).toEqual(['src/B.ts', 'src/a.ts']);
+    const r = await run({ 'README.md': 'x\n' }, { 'src/auth/a.ts': 'export {};\n', 'src/auth/B.ts': 'export {};\n' });
+    expect(r.sensitiveFiles.map((s) => s.file)).toEqual(['src/auth/B.ts', 'src/auth/a.ts']);
   });
 });
 
@@ -147,6 +190,36 @@ describe('analyzeSecurity — CI et conteneurs', () => {
       'warning security.gha-write-all:.github/workflows/ci.yml',
     ]);
     expect(pwn.sensitiveFiles).toEqual([{ file: '.github/workflows/ci.yml', reason: 'Pipeline CI/CD (secrets et permissions)' }]);
+  });
+
+  it('secret envoyé dans un pipe qui le consomme ou dans un fichier : pas affiché dans les logs', async () => {
+    const steps = (...run: string[]) => lines('on: push', 'jobs:', '  deploy:', '    runs-on: ubuntu-latest', '    steps:', ...run.map((r) => `      - run: ${r}`));
+    const base = { '.github/workflows/deploy.yml': steps('true') };
+    const consumed = await run(base, {
+      '.github/workflows/deploy.yml': steps(
+        'echo "${{ secrets.REGISTRY_TOKEN }}" | docker login ghcr.io -u me --password-stdin',
+        'echo "${{ secrets.KUBECONFIG_B64 }}" | base64 -d > kubeconfig',
+        'printf \'%s\' "${{ secrets.GH_PAT }}" | gh auth login --with-token || exit 1',
+        'echo "TOKEN=${{ secrets.API_TOKEN }}" >> "$GITHUB_ENV"',
+      ),
+    });
+    expect(consumed.findings.filter((f) => f.id.includes('secret-echo'))).toEqual([]);
+
+    // Transformé (base64, tee) ou renvoyé vers stderr : toujours visible dans les logs.
+    const shown = await run(base, {
+      '.github/workflows/deploy.yml': steps('echo "${{ secrets.KUBECONFIG_B64 }}" | base64', 'echo "${{ secrets.A }}" | tee out.txt', 'echo "${{ secrets.B }}" >&2'),
+    });
+    expect(shown.findings.find((f) => f.id.includes('secret-echo'))).toMatchObject({ line: 6, detail: expect.stringContaining('(3 occurrences') });
+  });
+
+  it('USER root le temps d’une installation puis utilisateur non root : pas de constat', async () => {
+    const base = { Dockerfile: lines('FROM node:22', 'USER node', 'CMD ["node", "server.js"]') };
+    const restored = await run(base, { Dockerfile: lines('FROM node:22', 'USER root', 'RUN apt-get update && apt-get install -y curl', 'USER node', 'CMD ["node", "server.js"]') });
+    expect(restored.findings).toEqual([]);
+
+    // Étape de build en root, image finale sans USER : elle tourne bien en root.
+    const multi = await run(base, { Dockerfile: lines('FROM node:22 AS build', 'USER root', 'RUN npm ci', 'FROM node:22-slim', 'COPY --from=build /app /app', 'CMD ["node", "/app/server.js"]') });
+    expect(ids(multi)).toEqual(['warning security.container-root:Dockerfile']);
   });
 
   it('USER root, --privileged, hostNetwork', async () => {

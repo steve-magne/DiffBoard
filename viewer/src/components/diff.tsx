@@ -7,7 +7,9 @@ export function DiffView({ file, highlight, focusLine }: { file: FileChange; hig
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!focusLine) return;
-    ref.current?.querySelector(`[data-new="${focusLine}"], [data-old="${focusLine}"]`)?.scrollIntoView({ block: 'center' });
+    // Les lignes des constats sont celles du head : une ligne supprimée de même numéro (data-old) n'est qu'un repli.
+    const root = ref.current;
+    (root?.querySelector(`[data-new="${focusLine}"]`) ?? root?.querySelector(`[data-old="${focusLine}"]`))?.scrollIntoView({ block: 'center' });
   }, [focusLine, file.path]);
 
   if (file.binary) return <Empty icon="image" title="Fichier binaire" />;

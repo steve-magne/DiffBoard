@@ -10,11 +10,17 @@ export function finding(
   return { id: `${spectrum}.${id}`, spectrum, severity, title, ...extra };
 }
 
+/**
+ * Comparaison de chaînes par unités de code, indépendante de la locale de la machine.
+ * À utiliser pour TOUT tri qui finit dans le rapport : `localeCompare` suit LANG/LC_ALL et casse le déterminisme.
+ */
+export const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 /** Tri déterministe des constats : sévérité, puis fichier, puis id. */
 const RANK: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
 export function sortFindings(findings: Finding[]): Finding[] {
   return [...findings].sort(
-    (a, b) => RANK[a.severity] - RANK[b.severity] || (a.file ?? '').localeCompare(b.file ?? '') || (a.line ?? 0) - (b.line ?? 0) || a.id.localeCompare(b.id),
+    (a, b) => RANK[a.severity] - RANK[b.severity] || cmp(a.file ?? '', b.file ?? '') || (a.line ?? 0) - (b.line ?? 0) || cmp(a.id, b.id),
   );
 }
 

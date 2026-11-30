@@ -57,9 +57,13 @@ viewer/src/
 3. charge la cartographie et la configuration **depuis le commit head** (la PR peut les modifier) ; à défaut de
    cartographie versionnée, `detectMap()` en déduit une ;
 4. calcule les fichiers modifiés (`--name-status`, patch, `-w --numstat` pour repérer le formatage pur), leur nature,
-   leur module, leurs symboles exportés modifiés, et tronque les hunks au-delà de `limits.*` ;
+   leur module et leurs symboles exportés modifiés ; les hunks restent complets pour les analyseurs ;
 5. construit le graphe d'imports complet du head, puis celui de la base **de façon incrémentale** : seuls les fichiers
-   modifiés sont réanalysés.
+   modifiés sont réanalysés, sauf si la résolution peut différer (cible absente de la base, fichier supprimé ou
+   renommé, manifeste modifié).
+
+`buildReport()` (`src/report.ts`) lance ensuite les huit analyseurs sur ce contexte, puis sérialise une copie des
+fichiers : hunks plafonnés par `limits.*` et secrets masqués (`redact`, valeurs des `.env` réels remplacées par `****`).
 
 ## Graphe d'imports
 
@@ -68,7 +72,7 @@ fichiers du dépôt :
 
 | Langage | Résolution |
 |---|---|
-| TypeScript / JavaScript, Vue, Svelte, Astro | relatifs, extensions et `index`, convention ESM `./x.js` → `x.ts`, `paths` / `baseUrl` des tsconfig / jsconfig, alias `@/` et `~/`, paquets de workspaces |
+| TypeScript / JavaScript, Vue, Svelte, Astro | relatifs, extensions et `index`, convention ESM `./x.js` → `x.ts`, `paths` / `baseUrl` des tsconfig / jsconfig (le plus proche du fichier l'emporte), alias `@/` et `~/`, paquets de workspaces |
 | CSS / SCSS / Less | `@import`, `@use`, `@forward` |
 | Python | absolus (racines `''`, `src/`, dossiers de `pyproject.toml`) et relatifs, sous-modules de `from x import y` |
 | Go | chemins de module déclarés dans les `go.mod` |

@@ -1,4 +1,5 @@
-import type { ComponentChildren } from 'preact';
+import { createContext, type ComponentChildren } from 'preact';
+import { useContext } from 'preact/hooks';
 import type { Finding, Severity } from '../../../src/types/index.js';
 import { fmt, SEVERITY_LABEL, splitPath, STATUS_LABEL } from '../format';
 import { href } from '../router';
@@ -77,14 +78,33 @@ export function DeltaBar({ additions, deletions }: { additions: number; deletion
   );
 }
 
-/** Lien vers un fichier dans l'onglet Fichiers (ancré à une ligne si fournie). */
+/** Chemins des fichiers de la PR (`report.files`), fournis par App : seuls ceux-là ont un diff dans l'onglet Fichiers. */
+export const PrFiles = createContext<ReadonlySet<string> | null>(null);
+
+/**
+ * Lien vers un fichier dans l'onglet Fichiers (ancré à une ligne si fournie).
+ * Fichier hors de la PR (page impactée, appelant, fichier couvert par un test…) : simple libellé, sans lien vers « Fichier introuvable ».
+ */
 export function FileLink({ path, line, short }: { path: string; line?: number; short?: boolean }) {
   const { dir, name } = splitPath(path);
-  return (
-    <a class="filelink" href={href('files', { f: path, l: line ? String(line) : undefined })} title={path}>
+  const files = useContext(PrFiles);
+  const content = (
+    <>
       {!short && <span class="dir">{dir}</span>}
       {name}
       {line ? <span class="dir">:{line}</span> : null}
+    </>
+  );
+  if (files && !files.has(path)) {
+    return (
+      <span class="filelink plain" title={`${path} (non modifié par la PR)`}>
+        {content}
+      </span>
+    );
+  }
+  return (
+    <a class="filelink" href={href('files', { f: path, l: line ? String(line) : undefined })} title={path}>
+      {content}
     </a>
   );
 }

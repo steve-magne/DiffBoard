@@ -3,11 +3,12 @@ import { extractExports, type ExportedSymbol } from '../graph/symbols.js';
 import type { ApiEndpoint, ApiResult, ApiSpec, FileChange, Finding, PublicApiChange } from '../types/index.js';
 import { extractEndpoints, HTTP_METHODS, isRouteFile, pathKey, type RawEndpoint } from './api/endpoints.js';
 import { diffGraphql } from './api/graphql.js';
-import { diffOpenApi, looksLikeOpenApi, operationList, parseOpenApi } from './api/openapi.js';
+import { diffOpenApi, looksLikeOpenApi, operationList, parseOpenApi, readOpenApi } from './api/openapi.js';
 import { diffProto } from './api/protobuf.js';
 import { isCompatibleSignature, signatureNote } from './api/signature.js';
 import { escapeRe } from './deps/manifests.js';
-import { finding, sortFindings, uniqueFindings } from './util.js';
+import { redact } from './security.js';
+import { cmp, finding, sortFindings, uniqueFindings } from './util.js';
 
 // Spectre « API & contrats » : diff des contrats (OpenAPI, GraphQL, Protobuf), endpoints déclarés
 // dans le code et API publique des modules (symboles exportés et leurs importeurs).
@@ -48,16 +49,18 @@ function analyzeSpec(ctx: AnalysisContext, f: FileChange): SpecDocs | undefined 
     if (format === 'graphql') spec.changes = diffGraphql(baseText, headText);
     else if (format === 'protobuf') spec.changes = diffProto(baseText, headText);
     else {
-      const base = parseOpenApi(basePath, baseText);
-      const head = parseOpenApi(f.path, headText);
-      if (headText !== undefined && !head) spec.error = 'Contrat illisible au head (YAML/JSON invalide) : comparaison impossible.';
-      else if (baseText !== undefined && looksLikeOpenApi(baseText) && !base) spec.error = 'Version de base illisible : comparaison impossible.';
+      const base = readOpenApi(basePath, baseText);
+      const head = readOpenApi(f.path, headText);
+      // Lisible des deux côtés mais sans `openapi:` / `swagger:` versionné au premier niveau : pas un contrat.
+      if (base === undefined && head === undefined) return undefined;
+      if (head === null) spec.error = 'Contrat illisible au head (YAML/JSON invalide) : comparaison impossible.';
+      else if (base === null) spec.error = 'Version de base illisible : comparaison impossible.';
       else {
         const diff = diffOpenApi(base, head);
         spec.changes = diff.changes;
         if (diff.version.base !== undefined || diff.version.head !== undefined) spec.version = diff.version;
       }
-      return { spec, base, head };
+      return { spec, base: base ?? undefined, head: head ?? undefined };
     }
   } catch {
     spec.changes = [];
@@ -207,7 +210,8 @@ function publicApiOf(ctx: AnalysisContext, f: FileChange): PublicApiChange[] {
     const entry: PublicApiChange = { file: f.path, symbol: s.name, kind: s.kind, change: s.change, dependents };
     if (s.line !== undefined && s.change !== 'removed') entry.line = s.line;
     const sig = { before: s.change === 'added' ? undefined : before.get(s.name)?.signature, after: s.change === 'removed' ? undefined : after.get(s.name)?.signature };
-    if (sig.before || sig.after) entry.signature = sig;
+    // La déclaration est recopiée telle quelle (onglet API, détail du constat) : `export const KEY = "sk_live_…"` y serait en clair.
+    if (sig.before || sig.after) entry.signature = { before: sig.before && redact(sig.before), after: sig.after && redact(sig.after) };
     if (s.change === 'modified') {
       entry.compatible = isCompatibleSignature(s.kind, f.language, sig.before, sig.after);
       const note = entry.compatible ? undefined : signatureNote(s.name, f.path, sig.before, sig.after);
@@ -226,7 +230,7 @@ function publicApiFindings(entries: PublicApiChange[]): Finding[] {
   const out: Finding[] = [];
   const byFile = new Map<string, PublicApiChange[]>();
   for (const e of entries) if (e.usedBy?.length) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
-  for (const [file, items] of [...byFile].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [file, items] of [...byFile].sort(([a], [b]) => cmp(a, b))) {
     const removed = items.filter((e) => e.change === 'removed');
     const modified = items.filter((e) => e.change === 'modified');
     if (removed.length) {
@@ -265,7 +269,7 @@ export async function analyzeApi(ctx: AnalysisContext): Promise<ApiResult> {
     const s = analyzeSpec(ctx, f);
     if (s) specDocs.push(s);
   }
-  const specs = specDocs.map((s) => s.spec).sort((a, b) => a.file.localeCompare(b.file));
+  const specs = specDocs.map((s) => s.spec).sort((a, b) => cmp(a.file, b.file));
   for (const s of specs) findings.push(...specFindings(s));
 
   // Endpoints du code.
@@ -278,7 +282,7 @@ export async function analyzeApi(ctx: AnalysisContext): Promise<ApiResult> {
     }
   }
   endpoints = pairMoves(endpoints).sort(
-    (a, b) => a.path.localeCompare(b.path) || METHOD_ORDER.indexOf(a.method) - METHOD_ORDER.indexOf(b.method) || a.file.localeCompare(b.file),
+    (a, b) => cmp(a.path, b.path) || METHOD_ORDER.indexOf(a.method) - METHOD_ORDER.indexOf(b.method) || cmp(a.file, b.file),
   );
 
   // Croisement avec les contrats OpenAPI du dépôt (modifiés ou non par la PR).
@@ -304,7 +308,7 @@ export async function analyzeApi(ctx: AnalysisContext): Promise<ApiResult> {
   // Constats sur les endpoints.
   const removedByFile = new Map<string, ApiEndpoint[]>();
   for (const e of endpoints) if (e.status === 'removed') removedByFile.set(e.file, [...(removedByFile.get(e.file) ?? []), e]);
-  for (const [file, items] of [...removedByFile].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [file, items] of [...removedByFile].sort(([a], [b]) => cmp(a, b))) {
     const labels = items.map((e) => `${e.method === '*' ? 'Toutes méthodes' : e.method} ${e.path}`);
     const notes: string[] = [];
     const stillDocumented = [...new Set(items.flatMap((e) => (e.method === '*' ? [] : describedBy(headIndex, e))))].sort();
@@ -354,7 +358,7 @@ export async function analyzeApi(ctx: AnalysisContext): Promise<ApiResult> {
     })
     .sort(
       (a, b) =>
-        CHANGE_RANK[a.change] - CHANGE_RANK[b.change] || b.dependents - a.dependents || a.file.localeCompare(b.file) || a.symbol.localeCompare(b.symbol),
+        CHANGE_RANK[a.change] - CHANGE_RANK[b.change] || b.dependents - a.dependents || cmp(a.file, b.file) || cmp(a.symbol, b.symbol),
     );
   findings.push(...publicApiFindings(publicApi));
 

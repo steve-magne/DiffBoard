@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import type { ArchEdge, ArchitectureResult, ArchModule, FileChange, Finding } from '../../../../src/types/index.js';
 import { Icon } from '../../components/icons';
 import { Callout, Delta, FileLink, Findings, StatusBadge } from '../../components/ui';
-import { fmt, plural, splitPath } from '../../format';
+import { fmt, plural } from '../../format';
 import { CHANGED_STATUSES, laneName, laneOf, type Selection } from './elements';
 
 // Panneau latéral de l'onglet Architecture : détail du module, de la dépendance ou du fichier
@@ -25,18 +25,6 @@ export const moduleName = (idx: ArchIndex, id: string) => idx.modules.get(id)?.n
 
 /** Violation introduite ou aggravée par la PR (une violation préexistante n'est que du contexte). */
 export const isNewViolation = (e: ArchEdge) => !!e.violation && (e.status === 'added' || (e.status === 'unchanged' && !!e.newImports));
-
-/** Chemin cliquable s'il fait partie de la PR ; sinon simple libellé (l'onglet Fichiers ne l'affiche pas). */
-export function PathLink({ idx, path }: { idx: ArchIndex; path: string }) {
-  if (idx.files.has(path)) return <FileLink path={path} />;
-  const { dir, name } = splitPath(path);
-  return (
-    <span class="filelink arch-path" title={`${path} (non modifié par la PR)`}>
-      <span class="dir">{dir}</span>
-      {name}
-    </span>
-  );
-}
 
 function ModuleButton({ idx, id, onSelect }: { idx: ArchIndex; id: string; onSelect: Select }) {
   const m = idx.modules.get(id);
@@ -273,9 +261,9 @@ export function EdgePanel({ idx, e, onSelect }: { idx: ArchIndex; e: ArchEdge; o
           <ul class="arch-imports">
             {e.imports!.map(([a, b], i) => (
               <li key={`${a}>${b}`} class={i < fresh ? 'new' : e.status === 'removed' ? 'gone' : ''}>
-                <PathLink idx={idx} path={a} />
+                <FileLink path={a} />
                 <span class="arch-imports-to">
-                  <span aria-hidden="true">→</span> <PathLink idx={idx} path={b} />
+                  <span aria-hidden="true">→</span> <FileLink path={b} />
                 </span>
                 {i < fresh && <span class="badge added">Nouveau</span>}
                 {e.status === 'removed' && <span class="badge removed">Retiré</span>}
@@ -308,7 +296,7 @@ export function FilePanel({ idx, path, onSelect }: { idx: ArchIndex; path: strin
     <ul class="arch-files">
       {edges.map((e) => (
         <li key={e[key]}>
-          <PathLink idx={idx} path={e[key]} />
+          <FileLink path={e[key]} />
           {e.status !== 'unchanged' && <StatusBadge status={e.status} label={EDGE_STATUS_LABEL[e.status]} />}
         </li>
       ))}

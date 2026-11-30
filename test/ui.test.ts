@@ -1,8 +1,11 @@
+import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { PNG } from 'pngjs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { analyzeUi, concreteRoute, cssBlocks, cssTokens, propsOf, routesToCapture } from '../src/analyzers/ui.js';
@@ -11,7 +14,7 @@ import { DEFAULT_CONFIG, type UiCaptureConfig } from '../src/map/project.js';
 import type { UiResult, UiRoute } from '../src/types/index.js';
 import { compareImages, findRegions } from '../src/visual.js';
 import { fmtMismatch, isColor, routeMatches, routeTree, thumbAspect, thumbOffset, zoomFor } from '../viewer/src/tabs/ui/model.js';
-import { cleanup, makeContext, type Files } from './helpers.js';
+import { cleanup, makeContext, makeRepo, type Files } from './helpers.js';
 
 const dirs: string[] = [];
 afterAll(() => {
@@ -256,6 +259,51 @@ describe('analyzeUi — conventions de routage', () => {
     expect(ui.styles[0]).toMatchObject({ file: 'css/site.css', selectors: ['h1'], usedBy: ['/', '/about'] });
   });
 
+  it('monorepo : une route par application, même quand deux apps servent la même URL', async () => {
+    const page = (name: string, button = false) =>
+      (button ? "import { Button } from '../../../packages/ui/Button';\n" : '') + `export default function ${name}() { return ${button ? '<Button />' : 'null'}; }\n`;
+    const files: Files = {
+      'apps/web/package.json': pkg({ next: '15.0.0', react: '19.0.0' }),
+      'apps/admin/package.json': pkg({ next: '15.0.0', react: '19.0.0' }),
+      'apps/web/app/page.tsx': page('Home'),
+      'apps/web/app/settings/page.tsx': page('Settings'),
+      'apps/admin/app/page.tsx': page('AdminHome', true),
+      'apps/admin/app/settings/page.tsx': page('AdminSettings'),
+      'packages/ui/Button.tsx': 'export function Button() { return <button />; }\n',
+    };
+    const ui = await analyzeUi(
+      makeContext(files, {
+        'apps/admin/app/settings/page.tsx': null,
+        'apps/web/app/page.tsx': 'export default function Home() { return <main />; }\n',
+        'packages/ui/Button.tsx': 'export function Button() { return <button type="button" />; }\n',
+      }),
+    );
+    expect(ui.routes.map((r) => [r.app, r.route, r.status, r.file])).toEqual([
+      ['apps/admin', '/', 'impacted', 'apps/admin/app/page.tsx'],
+      ['apps/admin', '/settings', 'deleted', 'apps/admin/app/settings/page.tsx'],
+      ['apps/web', '/', 'modified', 'apps/web/app/page.tsx'],
+    ]);
+    expect(ui.components.map((c) => [c.name, c.usedBy])).toEqual([['Button', ['apps/admin:/']]]);
+    expect(ui.findings.map((f) => f.id)).toContain('ui.route-deleted:apps/admin:/settings');
+    // Hors monorepo, aucune route ne porte d'application.
+    const single = await analyzeUi(makeContext({ 'package.json': pkg({ next: '15.0.0' }), 'app/page.tsx': page('Home') }, { 'app/page.tsx': page('Home2') }));
+    expect(single.routes.map((r) => 'app' in r)).toEqual([false]);
+  });
+
+  it('tri par unités de code, indépendant de la locale (majuscules avant minuscules)', async () => {
+    const files: Files = {
+      'styles/app.css': 'a { color: red; }\n',
+      'styles/Button.css': 'b { color: red; }\n',
+      'components/badge.tsx': 'export function Badge() { return null; }\n',
+      'components/Card.tsx': 'export function Card() { return null; }\n',
+    };
+    const ui = await analyzeUi(
+      makeContext(files, Object.fromEntries(Object.entries(files).map(([p, c]) => [p, String(c).replace('null', '<i />').replace('red', 'blue')]))),
+    );
+    expect(ui.styles.map((x) => x.file)).toEqual(['styles/Button.css', 'styles/app.css']);
+    expect(ui.components.map((c) => c.file)).toEqual(['components/Card.tsx', 'components/badge.tsx']);
+  });
+
   it('ignore proprement les contenus invalides', async () => {
     const files: Files = {
       'package.json': '{ invalide',
@@ -317,6 +365,19 @@ describe('CSS / SCSS', () => {
     ]);
   });
 
+  it('variable CSS retirée : un nom plus long (--x-dark) n’est pas une utilisation de --x', async () => {
+    const root = (...decls: string[]) => lines(':root {', ...decls, '}');
+    const base: Files = {
+      'styles/globals.css': root('  --color-primary: #2563eb;', '  --color-primary-dark: #1e40af;'),
+      'components/Button.module.css': '.btn { color: var(--color-primary-dark); }\n',
+    };
+    const head: Files = { 'styles/globals.css': root('  --color-primary-dark: #1e40af;') };
+    const detail = async (extra: Files) => (await analyzeUi(makeContext({ ...base, ...extra }, head))).findings.find((f) => f.id === 'ui.global-token:styles/globals.css')?.detail;
+    expect(await detail({})).toContain('--color-primary : #2563eb → supprimée');
+    expect(await detail({})).not.toContain('encore utilisée');
+    expect(await detail({ 'components/Card.module.css': '.card { border-color: var( --color-primary, red); }\n' })).toContain('--color-primary est encore utilisée dans 1 fichier.');
+  });
+
   it('sélecteurs touchés (base et head) dans une PR', async () => {
     const ui = await analyzeUi(
       makeContext(
@@ -352,6 +413,13 @@ describe('routesToCapture', () => {
   it('respecte maxRoutes et config.routes', () => {
     expect(routesToCapture(ui, { ...config, maxRoutes: 2 })).toEqual(['/', '/b/1']);
     expect(routesToCapture(ui, { ...config, routes: ['/x/[slug]', '/y'] })).toEqual(['/x/demo', '/y']);
+  });
+
+  it('monorepo : URL dédoublonnées quel que soit l’application, ordre déterministe', () => {
+    const app = (route: string, a: string): UiRoute => ({ ...r(route, 'modified'), app: a });
+    const routes = [app('/settings', 'apps/web'), app('/', 'apps/web'), app('/settings', 'apps/admin'), r('/x', 'impacted', 1)];
+    expect(routesToCapture({ routes }, config)).toEqual(['/', '/settings', '/x']);
+    expect(routesToCapture({ routes: [...routes].reverse() }, config)).toEqual(['/', '/settings', '/x']);
   });
 
   it('concreteRoute', () => {
@@ -464,6 +532,36 @@ describe('analyzeUi — captures', () => {
     expect(ui.findings.map((f) => `${f.severity} ${f.id}`).sort()).toEqual(['info ui.shot-diff:/', 'warning ui.shot-error:/gone']);
   });
 
+  it('une petite différence réelle (un prix) suffit pour « changée » ; quelques pixels isolés restent du bruit', async () => {
+    const ctx = makeContext({ 'index.html': '<h1>a</h1>\n' }, { 'index.html': '<h1>b</h1>\n' });
+    ctx.options.outDir = tempDir();
+    ctx.options.shotsBase = shotsDir([{ route: '/pricing', img: png(1280, 800) }, { route: '/noise', img: png(1280, 800) }]);
+    ctx.options.shotsHead = shotsDir([
+      { route: '/pricing', img: png(1280, 800, [[600, 300, 30, 14]]) }, // 420 px, soit 0,04 % de l'image
+      { route: '/noise', img: png(1280, 800, [[10, 10, 3, 3]]) }, // 9 px
+    ]);
+    const ui = await analyzeUi(ctx);
+    expect(ui.screenshots.map((s) => [s.route, s.status, s.mismatch, s.regions.length, s.diff])).toEqual([
+      ['/pricing', 'changed', 0.000410, 1, 'shots/pricing@desktop.diff.png'],
+      ['/noise', 'unchanged', 0.000009, 0, undefined],
+    ]);
+    expect(ui.findings).toEqual([]); // sous 5 % : pas de constat « rendu très différent »
+  });
+
+  it('capture en échec : silencieuse pour une page supprimée, signalée si une autre app du monorepo sert encore l’URL', async () => {
+    const page = (name: string) => `export default function ${name}() { return null; }\n`;
+    const run = async (files: Files, head: Files) => {
+      const ctx = makeContext({ 'package.json': pkg({ next: '15.0.0' }), ...files }, head);
+      ctx.options.outDir = tempDir();
+      ctx.options.shotsBase = shotsDir([{ route: '/settings', img: png(10, 10) }]);
+      ctx.options.shotsHead = shotsDir([{ route: '/settings', error: 'HTTP 404' }]);
+      return (await analyzeUi(ctx)).findings.map((f) => f.id);
+    };
+    expect(await run({ 'app/settings/page.tsx': page('S') }, { 'app/settings/page.tsx': null })).toEqual(['ui.route-deleted:/settings']);
+    const mono = { 'apps/web/app/settings/page.tsx': page('S'), 'apps/admin/app/settings/page.tsx': page('A') };
+    expect((await run(mono, { 'apps/admin/app/settings/page.tsx': null })).sort()).toEqual(['ui.route-deleted:apps/admin:/settings', 'ui.shot-error:/settings']);
+  });
+
   it('manifeste absent ou invalide : constat informatif, pas d’échec', async () => {
     const ctx = makeContext({ 'index.html': '<h1>a</h1>\n' }, { 'index.html': '<h1>b</h1>\n' });
     const bad = tempDir();
@@ -502,7 +600,7 @@ describe('capture', () => {
     const config: UiCaptureConfig = { ...DEFAULT_CONFIG.ui, viewports: [{ name: 'desktop', width: 320, height: 200 }], waitUntil: 'load', delay: 0, mask: ['.clock'] };
     let manifest: CaptureManifest;
     try {
-      manifest = await capture({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, routes: ['/missing', '/', '/tall', '/'], outDir, config });
+      manifest = await capture({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, routes: ['/missing', '/', '/tall', '/Z', '/'], outDir, config });
     } catch (err) {
       const msg = String((err as Error).message);
       if (/Playwright est requis|Aucun navigateur disponible/.test(msg)) return t.skip(`capture ignorée : ${msg}`);
@@ -510,12 +608,14 @@ describe('capture', () => {
     } finally {
       server.close();
     }
+    // Ordre par unités de code (« /Z » avant « /missing »), indépendant de la locale.
     expect(manifest.entries.map((e) => [e.route, e.file, e.error])).toEqual([
       ['/', 'index@desktop.png', undefined],
+      ['/Z', 'Z@desktop.png', 'HTTP 404'],
       ['/missing', 'missing@desktop.png', 'HTTP 404'],
       ['/tall', 'tall@desktop.png', undefined],
     ]);
-    expect(manifest.entries[2]).toMatchObject({ width: 320, height: 10_000 }); // pleine page plafonnée
+    expect(manifest.entries[3]).toMatchObject({ width: 320, height: 10_000 }); // pleine page plafonnée
     const saved: CaptureManifest = JSON.parse(readFileSync(path.join(outDir, 'manifest.json'), 'utf8'));
     expect(saved).toEqual(manifest);
     const img = PNG.sync.read(readFileSync(path.join(outDir, 'index@desktop.png')));
@@ -525,6 +625,46 @@ describe('capture', () => {
     expect(px(20, 20)).toBe(255); // .clock masqué
     expect(px(120, 20)).toBe(0); // élément visible, animation figée
     expect(existsSync(path.join(outDir, 'missing@desktop.png'))).toBe(false);
+  }, 60_000);
+});
+
+describe('diffboard capture (CLI)', () => {
+  const TSX = fileURLToPath(new URL('../node_modules/.bin/tsx', import.meta.url));
+  const CLI = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
+  const run = promisify(execFile);
+
+  it('ui.params et ui.maxRoutes s’appliquent aussi à ui.routes et --routes (navigateur local requis)', async (t) => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end('<p>ok</p>');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const config = lines(
+      'ui:',
+      "  routes: ['/products/[id]', '/a', '/b', '/c']",
+      '  params: { id: "42" }',
+      '  maxRoutes: 2',
+      '  viewports: [{ name: desktop, width: 320, height: 200 }]',
+      '  waitUntil: load',
+      '  delay: 0',
+      '  fullPage: false',
+    );
+    const { root } = makeRepo({ '.diffboard/config.yml': config }, {});
+    const captured = async (out: string, ...args: string[]) => {
+      await run(TSX, [CLI, 'capture', '--url', url, '--out', out, ...args], { cwd: root });
+      return (JSON.parse(readFileSync(path.join(root, out, 'manifest.json'), 'utf8')) as CaptureManifest).entries.map((e) => e.route);
+    };
+    try {
+      expect(await captured('from-config')).toEqual(['/a', '/products/42']);
+      expect(await captured('from-flag', '--routes', '/x/[id],/y,/z')).toEqual(['/x/42', '/y']);
+    } catch (err) {
+      const msg = String((err as { stderr?: string }).stderr ?? (err as Error).message);
+      if (/Playwright est requis|Aucun navigateur disponible/.test(msg)) return t.skip(`capture ignorée : ${msg}`);
+      throw err;
+    } finally {
+      server.close();
+    }
   }, 60_000);
 });
 

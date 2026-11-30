@@ -248,8 +248,9 @@ Détails, PR de forks, nettoyage des PR fermées et exemple GitLab CI : [docs/gi
 - **Mêmes entrées, même rapport, à l'octet près.** Les dates viennent des commits, toutes les listes sont triées, les
   identifiants des constats sont stables. La CI de DiffBoard le vérifie à chaque commit.
 - **Votre code reste chez vous.** Les seuls échanges réseau sont ceux que vous activez : le commentaire de PR (API
-  GitHub) et la publication du rapport. Les secrets détectés sont masqués dans le rapport, mais celui-ci contient des
-  extraits du diff : hébergez-le avec la même visibilité que le code.
+  GitHub) et la publication du rapport. Les secrets reconnus sont masqués partout dans le rapport, diff de l'onglet
+  Fichiers compris, et les valeurs d'un fichier `.env` versionné n'y sont jamais recopiées (`CLÉ=****`). Le reste du
+  diff y figure en clair, y compris un secret de format inconnu : hébergez le rapport avec la même visibilité que le code.
 
 ## CLI
 
@@ -272,7 +273,8 @@ quand le risque atteint le seuil.
   Kotlin, Scala, Rust, Ruby et PHP. Les autres langages apparaissent dans le diff et les statistiques, sans graphe.
 - **Captures** : il faut pouvoir démarrer l'application en CI ; le contenu dynamique (dates, avatars, publicités) doit
   être masqué (`ui.mask`) pour éviter les faux positifs.
-- **Très grosses PR** : les hunks sont tronqués au-delà des limites `limits.*` ; l'analyse reste complète.
+- **Très grosses PR** : les hunks affichés sont tronqués au-delà des limites `limits.*` ; l'analyse porte sur le
+  diff complet.
 - **Commentaire** : GitHub uniquement. La CLI et le rapport fonctionnent avec n'importe quelle forge
   (voir l'exemple GitLab CI).
 

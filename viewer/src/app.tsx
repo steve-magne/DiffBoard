@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import type { Report } from '../../src/types/index.js';
 import { Icon } from './components/icons';
-import { Count, Delta } from './components/ui';
+import { Count, Delta, PrFiles } from './components/ui';
 import { fmt, RISK_LABEL } from './format';
 import { href, useRoute } from './router';
 import { ALL_TABS, FILES_TAB, MAIN_TABS, SPECTRUM_TABS, type TabDef } from './tabs';
@@ -53,11 +53,14 @@ export function App({ report }: { report: Report }) {
   const Tab = tab.component;
   const { pr, base, head, summary } = report;
   const title = pr?.title ?? head.subject ?? `${refLabel(base)} → ${refLabel(head)}`;
+  const prFiles = useMemo(() => new Set(report.files.map((f) => f.path)), [report]);
 
   useEffect(() => {
     document.title = `${pr?.number ? `#${pr.number} ` : ''}${title} · DiffBoard`;
   }, [title]);
-  useEffect(() => window.scrollTo(0, 0), [route.tab]);
+  // Effet de mise en page : il passe avant les `useEffect` des onglets (enfants), donc avant le défilement
+  // de DiffView vers la ligne d'un lien `#/files?f=…&l=N` venu d'un autre onglet ou ouvert directement.
+  useLayoutEffect(() => window.scrollTo(0, 0), [route.tab]);
 
   return (
     <div class="app">
@@ -105,7 +108,9 @@ export function App({ report }: { report: Report }) {
         <NavItem tab={FILES_TAB} active={tab.id === 'files'} report={report} />
       </nav>
       <main class="main">
-        <Tab report={report} route={route} />
+        <PrFiles.Provider value={prFiles}>
+          <Tab report={report} route={route} />
+        </PrFiles.Provider>
       </main>
     </div>
   );

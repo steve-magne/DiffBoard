@@ -91,12 +91,23 @@ export function parseToml(text: string): TomlDoc {
     }
     const eq = line.indexOf('=');
     if (eq <= 0) continue;
-    const key = unquote(line.slice(0, eq));
+    const rawKey = line.slice(0, eq).trim();
     let value = line.slice(eq + 1);
     const start = i;
     // Tableaux / tables en ligne sur plusieurs lignes.
     while (openDepth(value) > 0 && i + 1 < lines.length) value += '\n' + stripComment(lines[++i]);
-    section.set(key, { value: parseValue(value), line: start + 1 });
+    // Clé pointée (`serde.workspace = true`, `anyhow.version = "1"`) : équivaut à `serde = { workspace = true }`.
+    // Le point d'une clé entre guillemets (`"zope.interface" = "5"`) ne compte pas.
+    const dotted = rawKey.match(/^("[^"]*"|'[^']*'|[\w-]+)\s*\.\s*(.+)$/);
+    if (dotted) {
+      const key = unquote(dotted[1]);
+      const prev = section.get(key);
+      const table = prev && prev.value && typeof prev.value === 'object' && !Array.isArray(prev.value) ? prev.value : {};
+      table[dotted[2].replace(/\s*\.\s*/g, '.').replace(/["']/g, '')] = parseValue(value);
+      section.set(key, { value: table, line: prev?.line ?? start + 1 });
+      continue;
+    }
+    section.set(unquote(rawKey), { value: parseValue(value), line: start + 1 });
   }
   return doc;
 }

@@ -42,7 +42,7 @@ jobs:
 | `pages-branch` | `gh-pages` | Branche de publication. |
 | `pages-path` | `diffboard` | Sous-dossier : chaque PR est publiée dans `<pages-path>/pr-<numéro>/`. |
 | `pages-url` | `https://<owner>.github.io/<repo>` | Racine publique (domaine personnalisé…). Avec `deploy: none`, URL complète du rapport hébergé ailleurs. |
-| `comment` | `true` | Publier / mettre à jour le commentaire de synthèse. |
+| `comment` | `true` | Publier / mettre à jour le commentaire de synthèse. Seul un commentaire de bot (`github-actions[bot]` avec le jeton par défaut, ou une GitHub App) qui commence par le marqueur DiffBoard est mis à jour ; avec un jeton personnel, un nouveau commentaire est publié à chaque passage. |
 | `fail-on` | — | Fait échouer le job si le risque atteint `low`, `medium`, `high` ou `critical`. Le rapport et le commentaire sont publiés avant. |
 | `shots-base`, `shots-head` | — | Dossiers produits par `diffboard capture` (voir [ui-captures.md](ui-captures.md)). |
 | `github-token` | `github.token` | Jeton pour gh-pages et le commentaire. |
@@ -140,7 +140,9 @@ diffboard:
     expose_as: DiffBoard
 ```
 
-Publiez ensuite `diffboard.md` en note de merge request avec l'API de votre forge si vous le souhaitez.
+Publiez ensuite `diffboard.md` en note de merge request avec l'API de votre forge si vous le souhaitez. Le remote
+de GitLab CI contient le jeton du job (`https://gitlab-ci-token:…@`) : DiffBoard le retire avant d'écrire l'URL du
+dépôt dans le rapport.
 
 ## Dépannage
 

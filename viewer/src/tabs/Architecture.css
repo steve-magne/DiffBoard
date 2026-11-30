@@ -127,9 +127,6 @@
 .arch-insp-findings .findings .finding { padding: 9px 12px; }
 .arch-insp-findings .findings .finding .dtl { font-size: 12.5px; }
 
-.filelink.arch-path { cursor: default; }
-.filelink.arch-path:hover { color: var(--text-2); text-decoration: none; }
-
 /* ── Rayon d'impact ── */
 .table.arch-blast td { vertical-align: middle; }
 .arch-blast-file { max-width: 420px; overflow-wrap: anywhere; }

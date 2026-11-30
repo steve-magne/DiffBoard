@@ -29,8 +29,10 @@ de faux positifs connues sont marquées `ponytail:` dans le code.
 ### Mon code est-il publié quelque part ?
 
 Seulement là où vous le décidez. En mode `deploy: auto`, un dépôt privé reçoit son rapport en **artefact** de
-l'exécution, et un dépôt public sur GitHub Pages. Les secrets détectés sont masqués dans les constats, mais le diff
-complet figure dans l'onglet Fichiers : hébergez le rapport avec la même visibilité que le code.
+l'exécution, et un dépôt public sur GitHub Pages. Les secrets reconnus sont masqués dans les constats comme dans le
+diff de l'onglet Fichiers, et les valeurs d'un `.env` versionné y apparaissent sous la forme `CLÉ=****`. Le reste du
+diff figure en clair, y compris un secret dont le format n'est pas reconnu : hébergez le rapport avec la même
+visibilité que le code. Les identifiants d'une URL de remote (`https://jeton@forge/…`) sont retirés.
 
 ### Les captures d'écran sont-elles obligatoires ?
 
@@ -51,7 +53,8 @@ GitHub. Voir l'exemple GitLab CI dans [github-action.md](github-action.md).
 
 Le graphe d'imports du head est construit en lisant tous les fichiers source en un seul `git cat-file --batch`, et
 celui de la base uniquement pour les fichiers modifiés. Les hunks affichés sont plafonnés (`limits.maxDiffLinesPerFile`,
-`limits.maxDiffLines`) ; l'analyse, elle, porte sur tout le diff.
+`limits.maxDiffLines`) ; l'analyse, elle, porte sur tout le diff : un secret ou un `.only` au-delà de la limite est
+signalé.
 
 ### Pourquoi l'interface est-elle en français ?
 

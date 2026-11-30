@@ -166,6 +166,11 @@ export function DatabaseTab({ report }: TabProps) {
   const current = db.tables.find((t) => t.name === selected) ?? touched[0];
 
   const empty = !db.migrations.length && !db.schemas.length && !db.tables.length;
+  const attention = db.findings.length > 0 && (
+    <Card title="Points d'attention" icon="warning" flush>
+      <Findings findings={db.findings} />
+    </Card>
+  );
   return (
     <div class="page">
       <PageHead
@@ -183,11 +188,15 @@ export function DatabaseTab({ report }: TabProps) {
         }
       />
       {empty ? (
-        <Card>
-          <Empty icon="database" title="Aucun changement de base de données">
-            Cette PR ne modifie ni migration ni schéma (SQL, Prisma, Rails, Django, Alembic, Knex, TypeORM, Sequelize).
-          </Empty>
-        </Card>
+        <>
+          {/* Constats sans migration ni schéma : erreur d'analyseur notamment. */}
+          {attention}
+          <Card>
+            <Empty icon="database" title="Aucun changement de base de données">
+              Cette PR ne modifie ni migration ni schéma (SQL, Prisma, Rails, Django, Alembic, Knex, TypeORM, Sequelize).
+            </Empty>
+          </Card>
+        </>
       ) : (
         <>
           <div class="card db-strip">
@@ -244,11 +253,7 @@ export function DatabaseTab({ report }: TabProps) {
             </Card>
           )}
 
-          {db.findings.length > 0 && (
-            <Card title="Points d'attention" icon="warning" flush>
-              <Findings findings={db.findings} />
-            </Card>
-          )}
+          {attention}
 
           {(db.migrations.length > 0 || db.schemas.length > 0) && (
             <div class="db-sources">

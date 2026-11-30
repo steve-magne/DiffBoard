@@ -175,11 +175,14 @@ review:
 | `sensitive` | globs | `[]` | Chemins sensibles supplémentaires pour le spectre Sécurité |
 
 **Fichiers à survoler.** En plus de `generated`, DiffBoard reconnaît seul : les lockfiles (`package-lock.json`,
-`yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Cargo.lock`, `go.sum`…), les chemins générés usuels (`dist/`, `build/`,
-`generated/`, `__generated__/`, `*.min.js`, `*.pb.go`, `*_pb2.py`, snapshots…), les fichiers marqués `@generated` ou
-« do not edit » dans leurs premières lignes, et les attributs `linguist-generated` / `linguist-vendored` du
-`.gitattributes`. Les changements de pur formatage (vides avec `git diff -w`) et les renommages sans modification sont
-aussi classés « à survoler ».
+`yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Cargo.lock`, `go.sum`…), les chemins générés usuels (`generated/`,
+`__generated__/`, `*.min.js`, `*.pb.go`, `*_pb2.py`, snapshots…), les dossiers `dist/`, `build/`, `out/` et
+`coverage/` placés à la racine du dépôt ou d'un paquet (dossier d'un `package.json`, `go.mod`, `Cargo.toml`,
+`pyproject.toml`…, mais pas `src/commands/build/`), les fichiers dont un commentaire des premières lignes porte un
+en-tête explicite (`@generated`, `DO NOT EDIT`, `Code generated … DO NOT EDIT`), et les attributs
+`linguist-generated` / `linguist-vendored` du `.gitattributes`. Les changements de pur formatage (vides avec
+`git diff -w`) et les renommages sans modification sont aussi classés « à survoler », sauf dans les langages où
+l'indentation porte le sens (Python, YAML, Makefile, Sass, Pug…).
 
 ### `ui` : captures d'écran
 
@@ -188,11 +191,11 @@ Utilisée par `diffboard capture` et par la comparaison des captures. Voir [ui-c
 | Clé | Type | Défaut | Description |
 |---|---|---|---|
 | `baseUrl` | URL | — | Application démarrée (remplacée par `capture --url`) |
-| `routes` | liste | routes impactées | Routes à capturer ; par défaut, celles que la PR impacte (`capture --from`) |
+| `routes` | liste | routes impactées | Routes à capturer. Priorité : `capture --routes`, puis `ui.routes`, puis les routes que la PR impacte (`capture --from`) ; `params` et `maxRoutes` s'appliquent dans tous les cas |
 | `params` | objet | — | Valeurs des segments dynamiques : `[id]`, `[...slug]`, `:id` ; `1` à défaut |
 | `viewports` | liste | `desktop` 1280×800, `mobile` 390×844 | Tailles d'écran `{ name, width, height }` |
 | `mask` | sélecteurs CSS | `[]` | Éléments masqués avant capture (horloges, avatars, publicités) |
-| `threshold` | 0 à 1 | `0.1` | Sensibilité par pixel de pixelmatch : plus bas, plus strict |
+| `threshold` | 0 à 1 | `0.1` | Sensibilité par pixel de pixelmatch : plus bas, plus strict. Une capture est « changée » au-delà de 10 pixels différents |
 | `waitUntil` | `load`, `domcontentloaded`, `networkidle` | `networkidle` | Événement attendu avant capture |
 | `delay` | ms | `300` | Délai supplémentaire avant capture |
 | `fullPage` | booléen | `true` | Capture de la page entière plutôt que de la fenêtre |
@@ -227,8 +230,8 @@ Le score (0 à 100) est la somme de facteurs plafonnés, tous affichés dans la 
 | `maxDiffLinesPerFile` | `2500` | Lignes de diff conservées par fichier (200 au plus pour un fichier à survoler qui n'est pas du code) |
 | `maxDiffLines` | `60000` | Budget total de lignes de diff du rapport |
 
-Au-delà, les hunks sont tronqués (le fichier est marqué comme tel) : seule la taille du rapport est limitée,
-l'analyse porte toujours sur le contenu complet.
+Au-delà, les hunks sont tronqués dans le rapport (le fichier est marqué comme tel) : seule la taille du rapport est
+limitée, les analyseurs lisent toujours le diff complet.
 
 ### `review`
 

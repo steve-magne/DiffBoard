@@ -146,6 +146,14 @@ describe('manifestes', () => {
     ]);
   });
 
+  it('Cargo : clés pointées (`serde.workspace = true`, `anyhow.version = "1"`)', () => {
+    expect(read('crates/x/Cargo.toml', lines('[dependencies]', 'serde.workspace = true', 'anyhow.version = "1.0"', 'anyhow.features = ["backtrace"]', '"zope.x" = "2"'))).toEqual([
+      'anyhow@1.0',
+      'serde@workspace:',
+      'zope.x@2',
+    ]);
+  });
+
   it('actions GitHub et contenus invalides', () => {
     expect(read('.github/workflows/ci.yml', lines('jobs:', '  t:', '    steps:', '      - uses: actions/checkout@v4', "      - uses: 'actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6' # v4", '      - uses: ./local-action'))).toEqual([
       'actions/checkout@v4 dev',
@@ -241,6 +249,46 @@ describe('analyzeDependencies', () => {
     ]);
     expect(r.findings.find((f) => f.id.endsWith(':moment'))).toMatchObject({ file: 'package.json', line: 5, detail: expect.stringContaining('src/date.ts') });
     expect(r.findings.find((f) => f.id.includes('lock-stale'))?.detail).toContain('npm install');
+  });
+
+  it('bibliothèque : montée de la version de dev d’une peer dependency, passage dependencies → peerDependencies', async () => {
+    const lib = (peer: Record<string, string>, dev: Record<string, string>, deps: Record<string, string>) =>
+      JSON.stringify({ name: 'lib', version: '1.0.0', peerDependencies: peer, devDependencies: dev, dependencies: deps }, null, 2) + '\n';
+    const ctx = makeContext(
+      {
+        'lib/package.json': lib({ react: '>=17' }, { react: '^18.2.0' }, { lodash: '^4.17.21' }),
+        'lib/package-lock.json': npmLock([['react', '18.2.0'], ['lodash', '4.17.21']]),
+        'lib/src/index.ts': "import React from 'react';\nimport { pick } from 'lodash';\n",
+      },
+      { 'lib/package.json': lib({ react: '>=17', lodash: '^4.17.21' }, { react: '^19.0.0' }, {}) },
+    );
+    const r = await analyzeDependencies(ctx);
+    expect(r.manifests[0].changes.map((c) => `${c.name} ${c.kind} ${c.bump ?? ''} ${c.dev ? 'dev' : 'prod'} ${c.note ?? ''}`.trim())).toEqual([
+      'react upgraded major dev',
+      'lodash changed  prod dependencies → peerDependencies',
+    ]);
+    expect(ids(r)).toEqual(['info dependencies.major:lib/package.json:react', 'warning dependencies.lock-stale:lib/package.json']);
+
+    // Retirée des peerDependencies mais toujours en devDependencies : encore installée, pas « retirée mais importée ».
+    const dropped = await analyzeDependencies(
+      makeContext({ 'lib/package.json': lib({ react: '>=17' }, { react: '^18.2.0' }, {}), 'lib/src/index.ts': "import React from 'react';\n" }, { 'lib/package.json': lib({}, { react: '^18.2.0' }, {}) }),
+    );
+    expect(dropped.manifests[0].changes).toMatchObject([{ name: 'react', kind: 'removed', dev: false, section: 'peerDependencies' }]);
+    expect(dropped.findings).toEqual([]);
+  });
+
+  it('Cargo : dépendance héritée du workspace, ni nom faux ni « aucune contrainte »', async () => {
+    const r = await analyzeDependencies(
+      makeContext({ 'crates/x/Cargo.toml': lines('[package]', 'name = "x"', '[dependencies]', 'log = "0.4"') }, { 'crates/x/Cargo.toml': lines('[package]', 'name = "x"', '[dependencies]', 'log = "0.4"', 'serde.workspace = true') }),
+    );
+    expect(r.manifests[0].changes).toMatchObject([{ name: 'serde', to: 'workspace:', kind: 'added' }]);
+    expect(ids(r)).toEqual(['info dependencies.new-prod:crates/x/Cargo.toml']);
+  });
+
+  it('trie manifestes et changements par unités de code, indépendamment de la locale', async () => {
+    const r = await analyzeDependencies(makeContext({ 'a/package.json': pkg({}), 'B/package.json': pkg({}) }, { 'a/package.json': pkg({ b: '1.0.0', Z: '1.0.0' }), 'B/package.json': pkg({ x: '1.0.0' }) }));
+    expect(r.manifests.map((m) => m.file)).toEqual(['B/package.json', 'a/package.json']);
+    expect(r.manifests[1].changes.map((c) => c.name)).toEqual(['Z', 'b']);
   });
 
   it('monorepo : un retrait encore déclaré par le manifeste racine n’est pas cassant', async () => {

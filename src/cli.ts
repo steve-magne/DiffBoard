@@ -270,11 +270,10 @@ async function cmdCapture(argv: string[]) {
   if (!values.out) fail('--out requis');
   const { capture } = await import('./capture.js');
   const { routesToCapture } = await import('./analyzers/ui.js');
-  let routes = values.routes?.split(',').map((r) => r.trim()).filter(Boolean) ?? config.ui.routes ?? [];
-  if (values.from) {
-    const report: Report = JSON.parse(readFileSync(path.resolve(cwd, values.from), 'utf8'));
-    routes = routesToCapture(report.ui, config.ui);
-  }
+  // Priorité : --routes, puis ui.routes, puis routes impactées (--from). ui.params et ui.maxRoutes s'appliquent dans tous les cas.
+  const explicit = values.routes?.split(',').map((r) => r.trim()).filter(Boolean);
+  const ui = values.from ? (JSON.parse(readFileSync(path.resolve(cwd, values.from), 'utf8')) as Report).ui : { routes: [] };
+  let routes = routesToCapture(ui, { ...config.ui, routes: explicit?.length ? explicit : config.ui.routes });
   if (!routes.length) routes = ['/'];
   const manifest = await capture({ baseUrl, routes, outDir: path.resolve(cwd, values.out), config: config.ui });
   const errors = manifest.entries.filter((e) => e.error);

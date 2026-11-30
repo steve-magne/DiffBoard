@@ -10,7 +10,7 @@ import { extractExports } from '../graph/symbols.js';
 import type { UiCaptureConfig } from '../map/project.js';
 import type { FileChange, FileKind, Finding, Screenshot, UiComponent, UiResult, UiRoute, UiStyleChange, UiToken } from '../types/index.js';
 import { compareImages } from '../visual.js';
-import { finding, uniqueFindings } from './util.js';
+import { cmp, finding, uniqueFindings } from './util.js';
 
 // Spectre « interface » : pages (routes) touchées directement ou via le graphe d'imports, composants
 // et leurs props, feuilles de style et variables CSS, comparaison des captures d'écran base/head.
@@ -21,8 +21,12 @@ const UI_KINDS = new Set<FileKind>(['source', 'style', 'i18n', 'asset']);
 const MAX_VIA = 5;
 const MAX_SELECTORS = 40;
 const BFS_LIMIT = 50_000;
-/** Seuil au-delà duquel une capture est considérée comme changée (bruit de rendu en dessous). */
-const CHANGED_RATIO = 0.0005;
+/**
+ * Nombre de pixels différents au-delà duquel une capture est « changée » (pixelmatch ignore déjà l'anticrénelage).
+ * Plancher absolu et non ratio : un prix ou un mot modifié ne pèse que quelques centaines de pixels sur une pleine page.
+ * ponytail: plancher fixe ; rendre configurable (ui.minDiffPixels) si un rendu bruité le dépasse.
+ */
+const MIN_CHANGED_PIXELS = 10;
 const VERY_DIFFERENT_RATIO = 0.05;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
@@ -76,6 +80,8 @@ function detectFrameworks(ctx: AnalysisContext): Set<string> {
 
 interface RouteDef {
   route: string;
+  /** Application du monorepo qui déclare la route (`apps/admin`), absente hors monorepo. */
+  app?: string;
   file: string;
   /** Fichier principal de la route (page) ; sinon fichier annexe (loader SvelteKit…). */
   primary: boolean;
@@ -113,6 +119,12 @@ const TESTLIKE = /(^|\/)(__tests__|__mocks__|tests?|spec|e2e|cypress|fixtures)\/
 const ROUTER_HINT = /['"](?:react-router(?:-dom)?|vue-router|@angular\/router|@tanstack\/react-router)['"]/;
 
 const isGroup = (s: string) => /^\(.*\)$/.test(s);
+/** Application d'un monorepo contenant le fichier (`apps/admin/app/page.tsx` → `apps/admin`). */
+const appOf = (p: string) => /^((?:apps|packages)\/[^/]+)\//.exec(p)?.[1];
+/** Clé d'une route : deux applications d'un monorepo peuvent servir la même URL. */
+const routeKey = (app: string | undefined, route: string) => `${app ?? ''}\u0000${route}`;
+/** Libellé d'une route dans les listes (`usedBy`, constats) : `apps/admin:/settings` en monorepo, l'URL sinon. */
+const routeLabel = (app: string | undefined, route: string) => (app ? `${app}:${route}` : route);
 const toRoute = (segs: string[]) => `/${segs.filter(Boolean).join('/')}`;
 
 function remixDef(prefix: string, name: string, file: string, out: Collected) {
@@ -259,11 +271,12 @@ function configDefs(file: string, content: string, env: ResolverEnv): RouteDef[]
   for (const m of text.matchAll(lazy)) imports.set(m[1], m[2]);
 
   const defs: RouteDef[] = [];
+  const app = appOf(file); // l'application est celle qui déclare la route, pas celle du composant importé
   const add = (raw: string, spec: string | undefined) => {
     const route = normalizeRoutePath(raw);
     if (!route) return;
     const target = spec ? resolveImport(env, file, { spec })[0] : undefined;
-    defs.push({ route, file: target ?? file, primary: true });
+    defs.push({ route, ...(app ? { app } : {}), file: target ?? file, primary: true });
   };
   // JSX : <Route path="/x" element={<Page />} /> ou component={Page}
   for (const m of text.matchAll(/<Route\b([^>]*)>/g)) {
@@ -285,8 +298,9 @@ function configDefs(file: string, content: string, env: ResolverEnv): RouteDef[]
 }
 
 interface Side {
-  /** route → fichier principal et fichiers qui la composent. */
-  routes: Map<string, { file: string; members: string[] }>;
+  /** clé (app, route) → fichier principal et fichiers qui la composent. */
+  routes: Map<string, { app?: string; route: string; file: string; members: string[] }>;
+  /** fichier → clés des routes dont il fait partie. */
   memberOf: Map<string, string[]>;
   /** Arêtes inverses implicites : fichier → fichiers qui en dépendent (layouts, scripts HTML). */
   implicit: Map<string, Set<string>>;
@@ -322,7 +336,13 @@ function collect(ctx: AnalysisContext, side: 'head' | 'base', fw: Set<string>, c
     }
   };
   for (const p of paths) {
-    if (IGNORED.test(p) || conventionDefs(p, fw, c)) continue;
+    if (IGNORED.test(p)) continue;
+    const n = c.defs.length;
+    if (conventionDefs(p, fw, c)) {
+      const app = appOf(p);
+      if (app) for (const d of c.defs.slice(n)) d.app = app;
+      continue;
+    }
     if (staticHtml && HTML.test(p)) {
       const probe: Collected = { defs: [], layouts: [], edges: [], detected: new Set() };
       const root = htmlDef(p, probe);
@@ -337,21 +357,23 @@ function collect(ctx: AnalysisContext, side: 'head' | 'base', fw: Set<string>, c
 function buildSide(c: Collected, graph: ImportGraph): Side {
   const byRoute = new Map<string, RouteDef[]>();
   for (const d of c.defs) {
-    const arr = byRoute.get(d.route);
+    const key = routeKey(d.app, d.route);
+    const arr = byRoute.get(key);
     if (arr) arr.push(d);
-    else byRoute.set(d.route, [d]);
+    else byRoute.set(key, [d]);
   }
   const routes: Side['routes'] = new Map();
-  for (const route of [...byRoute.keys()].sort()) {
-    const defs = byRoute.get(route)!.sort((a, b) => Number(b.primary) - Number(a.primary) || a.file.localeCompare(b.file));
-    routes.set(route, { file: defs[0].file, members: [...new Set(defs.map((d) => d.file))] });
+  for (const key of [...byRoute.keys()].sort(cmp)) {
+    const defs = byRoute.get(key)!.sort((a, b) => Number(b.primary) - Number(a.primary) || cmp(a.file, b.file));
+    const { app, route } = defs[0];
+    routes.set(key, { ...(app ? { app } : {}), route, file: defs[0].file, members: [...new Set(defs.map((d) => d.file))] });
   }
   const memberOf = new Map<string, string[]>();
-  for (const [route, r] of routes) {
+  for (const [key, r] of routes) {
     for (const f of r.members) {
       const arr = memberOf.get(f);
-      if (arr) arr.push(route);
-      else memberOf.set(f, [route]);
+      if (arr) arr.push(key);
+      else memberOf.set(f, [key]);
     }
   }
   const implicit = new Map<string, Set<string>>();
@@ -362,9 +384,9 @@ function buildSide(c: Collected, graph: ImportGraph): Side {
 }
 
 interface Reach {
-  /** route → fichier modifié à l'origine → distance dans le graphe. */
+  /** clé de route → fichier modifié à l'origine → distance dans le graphe. */
   byRoute: Map<string, Map<string, number>>;
-  /** fichier modifié → routes atteintes. */
+  /** fichier modifié → clés des routes atteintes. */
   byStart: Map<string, Set<string>>;
 }
 
@@ -715,7 +737,7 @@ function analyzeStyle(f: FileChange, before: string | undefined, after: string |
     const t = (y ?? x)!;
     tokens.push({ name: t.name, scope: t.scope, before: x?.value, after: y?.value, line: y?.line });
   }
-  tokens.sort((p, q) => p.name.localeCompare(q.name) || (p.scope ?? '').localeCompare(q.scope ?? ''));
+  tokens.sort((p, q) => cmp(p.name, q.name) || cmp(p.scope ?? '', q.scope ?? ''));
   return { selectors: [...selectors].sort().slice(0, MAX_SELECTORS), tokens };
 }
 
@@ -779,11 +801,13 @@ function analyzeShots(ctx: AnalysisContext, deletedRoutes: Set<string>): { shots
     try {
       if (b?.abs && h?.abs) {
         const d = compareImages(readFileSync(b.abs), readFileSync(h.abs), { threshold: ctx.config.ui.threshold });
-        Object.assign(shot, { width: d.width, height: d.height, mismatch: Math.round(d.mismatch * 1e6) / 1e6, regions: d.regions });
-        shot.status = d.mismatch > CHANGED_RATIO ? 'changed' : 'unchanged';
+        // En dessous du plancher : bruit de rendu, ni zones ni image de différences (cohérent avec « inchangée »).
+        const changed = d.diffPixels > MIN_CHANGED_PIXELS;
+        Object.assign(shot, { width: d.width, height: d.height, mismatch: Math.round(d.mismatch * 1e6) / 1e6, regions: changed ? d.regions : [] });
+        shot.status = changed ? 'changed' : 'unchanged';
         shot.base = save(b.abs, 'base');
         shot.head = save(h.abs, 'head');
-        if (d.diffPixels) shot.diff = save('', 'diff', d.diffPng);
+        if (changed) shot.diff = save('', 'diff', d.diffPng);
       } else if (h?.abs) {
         Object.assign(shot, pngSize(h.abs), { status: 'added' });
         shot.head = save(h.abs, 'head');
@@ -798,7 +822,7 @@ function analyzeShots(ctx: AnalysisContext, deletedRoutes: Set<string>): { shots
     }
     shots.push(shot);
   }
-  shots.sort((x, y) => SHOT_ORDER[x.status] - SHOT_ORDER[y.status] || y.mismatch - x.mismatch || x.route.localeCompare(y.route) || x.viewport.localeCompare(y.viewport));
+  shots.sort((x, y) => SHOT_ORDER[x.status] - SHOT_ORDER[y.status] || y.mismatch - x.mismatch || cmp(x.route, y.route) || cmp(x.viewport, y.viewport));
 
   for (const s of shots) {
     if (s.status === 'removed' && s.error && !deletedRoutes.has(s.route)) {
@@ -862,14 +886,18 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
   const impact = reach(head, starts);
   const deletedStarts = ctx.files.filter((f) => f.status === 'deleted' && (f.kind === 'source' || f.kind === 'style')).map((f) => f.path);
   const baseImpact = deletedStarts.length ? reach(base, deletedStarts) : { byRoute: new Map(), byStart: new Map() };
-  const usedBy = (f: FileChange) => [...((f.status === 'deleted' ? baseImpact : impact).byStart.get(f.path) ?? [])].sort();
+  const label = (key: string) => {
+    const r = (head.routes.get(key) ?? base.routes.get(key))!;
+    return routeLabel(r.app, r.route);
+  };
+  const usedBy = (f: FileChange) => [...((f.status === 'deleted' ? baseImpact : impact).byStart.get(f.path) ?? [])].map(label).sort(cmp);
 
   // ── Routes ──
   const routes: UiRoute[] = [];
-  for (const key of [...new Set([...head.routes.keys(), ...base.routes.keys()])].sort()) {
+  for (const key of [...new Set([...head.routes.keys(), ...base.routes.keys()])].sort(cmp)) {
     const h = head.routes.get(key);
     const b = base.routes.get(key);
-    const via = [...(impact.byRoute.get(key) ?? [])].sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0])).map(([f]) => f);
+    const via = [...(impact.byRoute.get(key) ?? [])].sort((x, y) => x[1] - y[1] || cmp(x[0], y[0])).map(([f]) => f);
     let status: UiRoute['status'] | undefined;
     if (h && !b) status = 'added';
     else if (!h && b) status = 'deleted';
@@ -878,7 +906,8 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
       else if (via.length) status = 'impacted';
     }
     if (!status) continue;
-    const r: UiRoute = { route: key, file: (h ?? b)!.file, status, via: status === 'deleted' ? [] : via.slice(0, MAX_VIA) };
+    const { app, route, file } = (h ?? b)!;
+    const r: UiRoute = { route, ...(app ? { app } : {}), file, status, via: status === 'deleted' ? [] : via.slice(0, MAX_VIA) };
     if (status !== 'deleted' && via.length > MAX_VIA) r.viaTotal = via.length;
     routes.push(r);
   }
@@ -897,7 +926,7 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
       /* syntaxe inattendue : composant ignoré */
     }
   }
-  components.sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name));
+  components.sort((a, b) => cmp(a.file, b.file) || cmp(a.name, b.name));
 
   // ── Styles ──
   const styles: (Omit<UiStyleChange, 'tokens'> & { tokens: (UiToken & { line?: number })[] })[] = [];
@@ -914,10 +943,13 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
     const used = usedBy(f);
     styles.push({ file: f.path, status: f.status === 'renamed' ? 'modified' : f.status, ...analyzed, ...(used.length ? { usedBy: used } : {}) });
   }
-  styles.sort((a, b) => a.file.localeCompare(b.file));
+  styles.sort((a, b) => cmp(a.file, b.file));
 
   // ── Captures ──
-  const deletedRoutes = new Set(routes.filter((r) => r.status === 'deleted').map((r) => r.route));
+  // URL que plus aucune application ne sert : en monorepo, une autre app peut encore servir la même URL
+  // (son échec de capture reste alors signalé).
+  const served = new Set([...head.routes.values()].map((r) => r.route));
+  const deletedRoutes = new Set(routes.filter((r) => r.status === 'deleted' && !served.has(r.route)).map((r) => r.route));
   let shots: ReturnType<typeof analyzeShots> = { shots: [], findings: [] };
   try {
     shots = analyzeShots(ctx, deletedRoutes);
@@ -929,7 +961,8 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
   const findings: Finding[] = [...shots.findings];
   for (const r of routes) {
     if (r.status !== 'deleted') continue;
-    findings.push(finding('ui', 'warning', `route-deleted:${r.route}`, `Page supprimée : ${r.route}`, {
+    const name = routeLabel(r.app, r.route);
+    findings.push(finding('ui', 'warning', `route-deleted:${name}`, `Page supprimée : ${name}`, {
       detail: "Les liens, favoris et résultats de recherche qui pointent vers cette URL aboutiront à une erreur 404 si aucune redirection n'est prévue.",
       file: r.file,
     }));
@@ -967,15 +1000,15 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
   const total = head.routes.size;
   if (impacted.length >= 10 || (total >= 4 && impacted.length / total >= 0.5)) {
     const causes = new Map<string, number>();
-    for (const r of impacted) for (const f of impact.byRoute.get(r.route)?.keys() ?? []) causes.set(f, (causes.get(f) ?? 0) + 1);
-    const top = [...causes].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3).map(([f, n]) => `${f} (${plural(n, 'page')})`);
+    for (const r of impacted) for (const f of impact.byRoute.get(routeKey(r.app, r.route))?.keys() ?? []) causes.set(f, (causes.get(f) ?? 0) + 1);
+    const top = [...causes].sort((a, b) => b[1] - a[1] || cmp(a[0], b[0])).slice(0, 3).map(([f, n]) => `${f} (${plural(n, 'page')})`);
     findings.push(finding('ui', 'info', 'many-routes', `${impacted.length} pages sur ${total} impactées indirectement`, {
       detail: `Changements partagés les plus diffusés : ${top.join(', ')}. Vérifiez le rendu de plusieurs pages, pas seulement celles modifiées.`,
     }));
   }
 
   return {
-    frameworks: [...fw].sort((a, b) => a.localeCompare(b)),
+    frameworks: [...fw].sort(cmp),
     routes,
     components: components.map(({ line: _line, ...c }) => c),
     styles: styles.map((s) => ({ ...s, tokens: s.tokens.map(({ line: _line, ...t }) => t) })),
@@ -987,7 +1020,8 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
 /** Nombre de fichiers (hors feuille d'origine) qui référencent encore `var(--x)` / `$x` / `@x`. */
 function stillUsed(ctx: AnalysisContext, names: string[], origin: string): Map<string, number> {
   const out = new Map<string, number>();
-  const res = names.map((n) => [n, new RegExp(n.startsWith('--') ? `var\\(\\s*${escapeRe(n)}\\b` : `${escapeRe(n)}(?![\\w-])`)] as const);
+  // `(?![\w-])` et non `\b` : `--x` ne doit pas compter `var(--x-dark)` comme une utilisation.
+  const res = names.map((n) => [n, new RegExp(`${n.startsWith('--') ? 'var\\(\\s*' : ''}${escapeRe(n)}(?![\\w-])`)] as const);
   for (const p of ctx.headPaths) {
     if (p === origin || IGNORED.test(p) || !/\.(?:css|scss|sass|less|[jt]sx?|vue|svelte|astro|html)$/.test(p)) continue;
     const text = ctx.readHead(p);
@@ -1007,8 +1041,13 @@ export function concreteRoute(route: string, params: Record<string, string> = {}
     .replace(/\*/g, () => params['*'] ?? '1');
 }
 
-/** Routes concrètes à capturer pour une PR : routes impactées, segments dynamiques substitués. */
-export function routesToCapture(ui: UiResult, config: UiCaptureConfig): string[] {
+/**
+ * Routes concrètes à capturer : `config.routes` si fourni, sinon les routes impactées de `ui` ;
+ * segments dynamiques substitués (`config.params`), sans doublon, au plus `config.maxRoutes`.
+ * ponytail: une URL de base ne sert qu'une application ; en monorepo, les routes de toutes les apps sont
+ * mêlées (ordre déterministe, URL dédoublonnées). Piste : filtrer par `app` (option dédiée) si besoin.
+ */
+export function routesToCapture(ui: Pick<UiResult, 'routes'>, config: UiCaptureConfig): string[] {
   const max = config.maxRoutes > 0 ? config.maxRoutes : Infinity;
   let candidates: string[];
   if (config.routes?.length) candidates = config.routes;
@@ -1017,7 +1056,7 @@ export function routesToCapture(ui: UiResult, config: UiCaptureConfig): string[]
     const weight = (r: UiRoute) => r.viaTotal ?? r.via.length;
     candidates = ui.routes
       .filter((r) => r.status !== 'deleted')
-      .sort((a, b) => indirect(a) - indirect(b) || (indirect(a) ? weight(b) - weight(a) : 0) || a.route.localeCompare(b.route))
+      .sort((a, b) => indirect(a) - indirect(b) || (indirect(a) ? weight(b) - weight(a) : 0) || cmp(a.route, b.route) || cmp(a.app ?? '', b.app ?? ''))
       .map((r) => r.route);
   }
   const out: string[] = [];

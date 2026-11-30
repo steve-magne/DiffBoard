@@ -174,6 +174,21 @@ describe('analyzeTests', () => {
     expect(disabledFinding.title).toBe('2 tests désactivés');
   });
 
+  it('masque les secrets dans le texte des tests désactivés et les noms de cas', async () => {
+    const token = ['sk', 'live', '51Hd8kQ2eZvKYlo2C0testKey9xYz'].join('_');
+    const r = await analyzeTests(
+      makeContext({ 'src/pay.test.ts': "it('paie', () => {});\n" }, { 'src/pay.test.ts': lines("it('paie', () => {});", `it.skip('paie avec ${token}', () => {});`, `it.only("rembourse", () => refund('${token}'));`) }),
+    );
+    expect(r.disabled.map((d) => d.text)).toEqual(["it.skip('paie avec sk_l****', () => {});", `it.only("rembourse", () => refund('sk_l****'));`]);
+    expect(JSON.stringify(r)).not.toContain(token);
+  });
+
+  it('trie les fichiers par unités de code, indépendamment de la locale', async () => {
+    const r = await analyzeTests(makeContext({ 'README.md': 'x\n' }, { 'test/a.test.ts': "it.skip('a', () => {});\n", 'test/B.test.ts': "it.skip('b', () => {});\n" }));
+    expect(r.changedTests.map((t) => t.file)).toEqual(['test/B.test.ts', 'test/a.test.ts']);
+    expect(r.disabled.map((d) => d.file)).toEqual(['test/B.test.ts', 'test/a.test.ts']);
+  });
+
   it('signale les cas retirés sans remplacement, pas les renommages', async () => {
     const r = await analyzeTests(
       makeContext(

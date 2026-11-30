@@ -16,8 +16,12 @@ export function jsEngine(text: string): JsEngine | undefined {
   return undefined;
 }
 
-const UP = /\bexports\.up\b|\bexport\s+(?:async\s+)?function\s+up\b|\b(?:async\s+)?up\s*\(|\bup\s*:\s*(?:async\s*)?(?:function|\()/;
-const DOWN = /\bexports\.down\b|\bexport\s+(?:async\s+)?function\s+down\b|\b(?:public\s+)?(?:async\s+)?down\s*\(|\bdown\s*:\s*(?:async\s*)?(?:function|\()/;
+// `exports.up = …`, `export (async) function up`, méthode `up(…)`, clé `up: …`, `export const up = async (knex) => …`.
+const UP = /\bexports\.up\b|\bexport\s+(?:async\s+)?function\s+up\b|\b(?:async\s+)?up\s*\(|\bup\s*:\s*(?:async\s*)?(?:function|\()|\b(?:const|let|var)\s+up\s*[:=]/;
+const DOWN = /\bexports\.down\b|\bexport\s+(?:async\s+)?function\s+down\b|\b(?:public\s+)?(?:async\s+)?down\s*\(|\bdown\s*:\s*(?:async\s*)?(?:function|\()|\b(?:const|let|var)\s+down\s*[:=]/;
+
+/** Moteur d'un fichier JS/TS qui est bien une migration (il définit `up`), sinon undefined. */
+export const jsMigrationEngine = (text: string): JsEngine | undefined => (UP.test(text) ? jsEngine(text) : undefined);
 
 const clip = (s: string) => {
   const c = s.replace(/\s+/g, ' ').trim();

@@ -4,7 +4,7 @@ import { Icon } from '../../components/icons';
 import { Card, Empty, FileLink } from '../../components/ui';
 import { fmt, plural } from '../../format';
 import type { Selection } from './elements';
-import { moduleName, PathLink, type ArchIndex } from './Inspector';
+import { moduleName, type ArchIndex } from './Inspector';
 
 // Tableau « Rayon d'impact » : fichiers modifiés les plus importés (dépendants transitifs au head).
 
@@ -102,7 +102,7 @@ function Row(props: { b: BlastRadius; max: number; idx: ArchIndex; open: boolean
             <ul class="arch-blast-list">
               {b.dependents.map((d) => (
                 <li key={d}>
-                  <PathLink idx={idx} path={d} />
+                  <FileLink path={d} />
                 </li>
               ))}
             </ul>

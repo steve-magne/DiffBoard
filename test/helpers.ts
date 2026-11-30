@@ -57,6 +57,11 @@ export async function makeReport(base: Files, head: Files) {
   return buildReport(makeRepo(base, head));
 }
 
+/** Lance git dans un dépôt de test (auteur et dates fixes, config système ignorée). */
+export function gitIn(root: string, ...args: string[]): string {
+  return git(root, ...args);
+}
+
 export function cleanup() {
   for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
 }

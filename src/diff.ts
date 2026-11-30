@@ -1,7 +1,10 @@
 import type { Hunk } from './types/index.js';
 
 export interface PatchChunk {
-  /** Ligne d'en-tête `diff --git a/… b/…` (sert à vérifier l'association avec name-status). */
+  /**
+   * Ligne d'en-tête `diff --git a/… b/…`. Un changement de type (fichier ↔ lien, statut T) produit deux blocs
+   * consécutifs de même en-tête : buildContext les fusionne pour garder l'association avec name-status.
+   */
   header: string;
   binary: boolean;
   hunks: Hunk[];
@@ -77,7 +80,7 @@ export function removedLines(hunks: Hunk[]): { line: number; text: string }[] {
   return out;
 }
 
-/** Tronque les hunks à `maxLines` lignes au total. Retourne true si tronqué. */
+/** Tronque les hunks à `maxLines` lignes au total (modifie le tableau reçu). Retourne true si tronqué. */
 export function truncateHunks(hunks: Hunk[], maxLines: number): boolean {
   let budget = maxLines;
   for (let i = 0; i < hunks.length; i++) {

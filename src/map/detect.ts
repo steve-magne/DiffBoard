@@ -1,7 +1,8 @@
 import path from 'node:path/posix';
 import picomatch from 'picomatch';
 import YAML from 'yaml';
-import { isCode } from '../classify.js';
+import { cmp } from '../analyzers/util.js';
+import { isBuildOutput, isCode, packageRoots } from '../classify.js';
 import { parseJsonc } from '../graph/imports.js';
 import type { MapLayer, MapModule, ProjectMap } from './project.js';
 
@@ -32,7 +33,13 @@ const LAYER_KEYWORDS: [string, RegExp][] = [
 
 const CRITICAL_KEYWORDS = /(^|[-_/])(auth|authn|authz|login|session|sessions|security|permissions?|acl|rbac|iam|oauth|sso|payments?|billing|checkout|stripe|invoices?|crypto|secrets?|vault|wallet)($|[-_/])/i;
 
-const EXCLUDED = /(^|\/)(node_modules|vendor|dist|build|out|coverage|\.git|\.diffboard|\.idea|\.vscode|\.next|\.turbo|\.cache)(\/|$)/;
+const EXCLUDED = /(^|\/)(node_modules|vendor|\.git|\.diffboard|\.idea|\.vscode|\.next|\.turbo|\.cache)(\/|$)/;
+
+/** Chemins écartés de la détection : dépendances, outils, et dossiers de build à la racine du dépôt ou d'un paquet. */
+function excluder(paths: string[]): (p: string) => boolean {
+  const roots = new Set(packageRoots(paths));
+  return (p) => EXCLUDED.test(p) || isBuildOutput(p, roots);
+}
 const CONTAINERS = new Set(['src', 'lib', 'app', 'source', 'sources', 'internal', 'pkg', 'main', 'java', 'kotlin', 'packages', 'apps', 'services', 'modules']);
 
 export function guessLayer(dir: string): string {
@@ -42,6 +49,11 @@ export function guessLayer(dir: string): string {
     for (const [layer, re] of LAYER_KEYWORDS) if (re.test(s)) return layer;
   }
   return 'domain';
+}
+
+/** Échappe les métacaractères picomatch d'un chemin littéral : `app/(groupe)`, `app/[param]`, `app/@slot`. */
+export function escapeGlob(p: string): string {
+  return p.replace(/[()[\]{}*?!+@]/g, '\\$&');
 }
 
 function slug(dir: string): string {
@@ -55,6 +67,7 @@ function humanize(seg: string): string {
 
 /** Répertoires des paquets d'un monorepo (npm/yarn/pnpm workspaces, lerna, go.work, cargo). */
 export function detectWorkspaces(paths: string[], read: (p: string) => string | undefined): string[] {
+  const excluded = excluder(paths);
   const patterns: string[] = [];
   const pkg = parseJsonc(read('package.json'));
   if (pkg?.workspaces) patterns.push(...[Array.isArray(pkg.workspaces) ? pkg.workspaces : pkg.workspaces.packages ?? []].flat());
@@ -72,7 +85,7 @@ export function detectWorkspaces(paths: string[], read: (p: string) => string | 
 
   const manifestDirs = new Set(
     paths
-      .filter((p) => /(^|\/)(package\.json|Cargo\.toml|go\.mod|pyproject\.toml)$/.test(p) && !EXCLUDED.test(p))
+      .filter((p) => /(^|\/)(package\.json|Cargo\.toml|go\.mod|pyproject\.toml)$/.test(p) && !excluded(p))
       .map((p) => path.dirname(p))
       .filter((d) => d !== '.'),
   );
@@ -103,7 +116,7 @@ function childDirs(files: string[], dir: string): Map<string, string[]> {
 function splitUnit(dir: string, files: string[], totalCode: number, depth = 0): Candidate[] {
   const groups = childDirs(files, dir);
   const out: Candidate[] = [];
-  for (const [child, list] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [child, list] of [...groups].sort(([a], [b]) => cmp(a, b))) {
     if (child === '') {
       if (list.length) out.push({ dir: dir, files: list.length });
       continue;
@@ -121,7 +134,8 @@ function splitUnit(dir: string, files: string[], totalCode: number, depth = 0): 
 }
 
 export function detectMap(allPaths: string[], read: (p: string) => string | undefined): ProjectMap {
-  const paths = allPaths.filter((p) => !EXCLUDED.test(p)).sort();
+  const excluded = excluder(allPaths);
+  const paths = allPaths.filter((p) => !excluded(p)).sort();
   const units = detectWorkspaces(paths, read);
   const candidates: Candidate[] = [];
 
@@ -133,7 +147,7 @@ export function detectMap(allPaths: string[], read: (p: string) => string | unde
     if (!list) byUnit.set(u, (list = []));
     list.push(f);
   }
-  for (const [unit, files] of [...byUnit].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [unit, files] of [...byUnit].sort(([a], [b]) => cmp(a, b))) {
     const totalCode = files.filter(isCode).length;
     if (unit && totalCode < 40) {
       candidates.push({ dir: unit, files: files.length, unit });
@@ -164,7 +178,7 @@ export function detectMap(allPaths: string[], read: (p: string) => string | unde
       name,
       layer,
       // Fichiers directs d'un répertoire contenant des sous-modules : on ne couvre que ce niveau.
-      paths: [isUnitRoot && candidates.some((o) => o !== c && o.dir.startsWith(c.dir ? c.dir + '/' : '')) ? (c.dir ? `${c.dir}/*` : '*') : `${c.dir}/**`],
+      paths: [isUnitRoot && candidates.some((o) => o !== c && o.dir.startsWith(c.dir ? c.dir + '/' : '')) ? (c.dir ? `${escapeGlob(c.dir)}/*` : '*') : `${escapeGlob(c.dir)}/**`],
       description: '',
     };
     if (CRITICAL_KEYWORDS.test(c.dir)) mod.critical = true;
@@ -190,8 +204,9 @@ export interface StackInfo {
 }
 
 export function detectStack(paths: string[], read: (p: string) => string | undefined): StackInfo {
+  const excluded = excluder(paths);
   const pkgDeps = new Set<string>();
-  for (const p of paths.filter((p) => p.endsWith('package.json') && !EXCLUDED.test(p))) {
+  for (const p of paths.filter((p) => p.endsWith('package.json') && !excluded(p))) {
     const pkg = parseJsonc(read(p));
     for (const k of ['dependencies', 'devDependencies', 'peerDependencies']) Object.keys(pkg?.[k] ?? {}).forEach((d) => pkgDeps.add(d));
   }
@@ -230,11 +245,11 @@ export function detectStack(paths: string[], read: (p: string) => string | undef
 
   const counts = new Map<string, number>();
   for (const p of paths) {
-    if (!isCode(p) || EXCLUDED.test(p)) continue;
+    if (!isCode(p) || excluded(p)) continue;
     const ext = path.extname(p).slice(1) || path.basename(p);
     counts.set(ext, (counts.get(ext) ?? 0) + 1);
   }
-  const languages = [...counts].map(([name, files]) => ({ name, files })).sort((a, b) => b.files - a.files || a.name.localeCompare(b.name)).slice(0, 8);
+  const languages = [...counts].map(([name, files]) => ({ name, files })).sort((a, b) => b.files - a.files || cmp(a.name, b.name)).slice(0, 8);
   return { languages, frameworks, databases, apis };
 }
 

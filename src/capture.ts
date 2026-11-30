@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { cmp } from './analyzers/util.js';
 import type { UiCaptureConfig } from './map/project.js';
 
 export interface CaptureOptions {
@@ -140,7 +141,7 @@ export async function capture(opts: CaptureOptions): Promise<CaptureManifest> {
   } finally {
     await browser.close();
   }
-  entries.sort((a, b) => a.route.localeCompare(b.route) || a.viewport.localeCompare(b.viewport));
+  entries.sort((a, b) => cmp(a.route, b.route) || cmp(a.viewport, b.viewport));
   const manifest: CaptureManifest = { baseUrl, entries };
   writeFileSync(path.join(outDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2) + '\n');
   return manifest;

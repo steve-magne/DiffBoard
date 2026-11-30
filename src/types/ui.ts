@@ -2,6 +2,11 @@ import type { Finding } from './core.js';
 
 export interface UiRoute {
   route: string; // ex. /products/[id]
+  /**
+   * Dossier racine de l'application quand la route vient d'un monorepo (ex. `apps/admin`), absent sinon.
+   * Une route est identifiée par le couple (app, route) : deux applications peuvent servir la même URL.
+   */
+  app?: string;
   file: string;
   status: 'added' | 'modified' | 'deleted' | 'impacted';
   /** Fichiers modifiés qui impactent la route via le graphe d'imports (les 5 plus proches). */
@@ -16,7 +21,7 @@ export interface UiComponent {
   status: 'added' | 'modified' | 'deleted';
   /** Ancien chemin si le fichier a été renommé. */
   oldFile?: string;
-  /** Routes qui utilisent (transitivement) ce composant. */
+  /** Routes qui utilisent (transitivement) ce composant : l'URL, ou `app:URL` en monorepo (ex. `apps/admin:/settings`). */
   usedBy: string[];
   /** Props ajoutées/supprimées détectées statiquement (React/Vue/Svelte). */
   propsAdded: string[];
@@ -38,7 +43,7 @@ export interface UiStyleChange {
   /** Sélecteurs / variables CSS touchés. */
   selectors: string[];
   tokens: UiToken[];
-  /** Routes qui chargent (transitivement) cette feuille de style. */
+  /** Routes qui chargent (transitivement) cette feuille de style (même format que `UiComponent.usedBy`). */
   usedBy?: string[];
 }
 

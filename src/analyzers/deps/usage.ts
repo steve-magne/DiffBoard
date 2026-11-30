@@ -1,4 +1,4 @@
-import { languageOf } from '../../classify.js';
+import { languageOf, packageRoots } from '../../classify.js';
 import type { AnalysisContext } from '../../context.js';
 import { extractImports, isGraphFile } from '../../graph/imports.js';
 import type { Ecosystem } from '../../types/index.js';
@@ -76,8 +76,9 @@ export function usageIndex(ctx: AnalysisContext, manifest: string, ecosystem: Ec
   let index: Map<string, Set<string>> | undefined;
   const build = () => {
     const map = new Map<string, Set<string>>();
+    const roots = new Set(packageRoots(ctx.headPaths));
     for (const file of ctx.headPaths) {
-      if (!file.startsWith(dir) || !isGraphFile(file) || !accepts(languageOf(file) ?? '')) continue;
+      if (!file.startsWith(dir) || !isGraphFile(file, roots) || !accepts(languageOf(file) ?? '')) continue;
       if (ownerOf(file) !== dir) continue;
       const text = ctx.readHead(file);
       if (!text || text.length > 1024 * 1024) continue;

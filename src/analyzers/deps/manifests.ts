@@ -346,7 +346,13 @@ export function manifestKind(path: string, text?: string): ManifestKind | undefi
   return undefined;
 }
 
-/** Dépendances déclarées, dédupliquées par nom (la déclaration de production l'emporte). */
+/**
+ * Clé d'une déclaration : nom, plus un marqueur pour le dev. Un paquet peut être déclaré à la fois en
+ * production et en dev (`peerDependencies` + `devDependencies` d'une bibliothèque) : les deux sont suivis.
+ */
+export const depKey = (d: Pick<DeclaredDep, 'name' | 'dev'>) => (d.dev ? `${d.name}\0dev` : d.name);
+
+/** Dépendances déclarées par clé `depKey` (une de production, une de dev au plus ; la première section l'emporte). */
 export function declaredDeps(kind: ManifestKind, text: string | undefined): Map<string, DeclaredDep> {
   const out = new Map<string, DeclaredDep>();
   if (!text) return out;
@@ -357,9 +363,8 @@ export function declaredDeps(kind: ManifestKind, text: string | undefined): Map<
     return out; // manifeste illisible : on l'ignore plutôt que de faire échouer le rapport
   }
   for (const d of list) {
-    const prev = out.get(d.name);
-    if (!prev) out.set(d.name, d);
-    else if (prev.dev && !d.dev) out.set(d.name, d);
+    const prev = out.get(depKey(d));
+    if (!prev) out.set(depKey(d), d);
     else if (kind.ecosystem === 'actions' && prev.version !== d.version) {
       // Même action utilisée à plusieurs versions dans le workflow.
       prev.version = [...new Set([...prev.version.split(', '), d.version])].sort().join(', ');

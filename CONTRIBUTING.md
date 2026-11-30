@@ -11,7 +11,8 @@ npm ci            # installe et compile (script prepare)
 ```
 
 Node.js ≥ 20.12 et git sont requis. Playwright est optionnel (captures d'écran) :
-`npx playwright install chromium`.
+`npx playwright install chromium`. Les tests qui ouvrent un navigateur (captures, `viewer/src/viewer.e2e.test.ts`)
+utilisent Chromium de Playwright ou, à défaut, Google Chrome ; sans navigateur, ils sont ignorés.
 
 ## Scripts
 

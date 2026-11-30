@@ -203,6 +203,12 @@ export function ArchitectureTab({ report, route }: TabProps) {
     return (
       <div class="page arch">
         {head}
+        {/* Constats sans module affichable : erreur d'analyseur notamment. */}
+        {arch.findings.length > 0 && (
+          <Card title="Constats d’architecture" icon="architecture" flush actions={<span class="count">{fmt(arch.findings.length)}</span>}>
+            <Findings findings={arch.findings} />
+          </Card>
+        )}
         <Card>
           <Empty icon="architecture" title="Aucun module à afficher">
             La cartographie ne contient aucun module avec des fichiers. Lancez « diffboard init » pour la générer, puis « diffboard map --update » quand le projet évolue.

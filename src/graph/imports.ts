@@ -1,5 +1,5 @@
 import path from 'node:path/posix';
-import { languageOf } from '../classify.js';
+import { isBuildOutput, languageOf, packageRoots } from '../classify.js';
 
 // Graphe d'imports fichier → fichier, construit par analyse lexicale (regex) : rapide, déterministe,
 // multi-langages. ponytail: pas d'AST ; quelques imports exotiques (chaînes calculées) sont manqués,
@@ -13,6 +13,8 @@ export interface ImportGraph {
 }
 
 interface Alias {
+  /** Dossier du tsconfig qui le déclare (`''` : racine ou alias implicite) : l'alias ne vaut que pour ses fichiers. */
+  dir: string;
   /** Préfixe sans `*`, ex. `@/` */
   prefix: string;
   exact: boolean;
@@ -24,8 +26,10 @@ export interface ResolverEnv {
   paths: Set<string>;
   /** répertoire → fichiers qu'il contient directement */
   dirs: Map<string, string[]>;
+  /** Du tsconfig le plus profond au moins profond, puis du préfixe le plus long au plus court ; implicites en dernier. */
   aliases: Alias[];
-  baseUrls: string[];
+  /** `baseUrl` des tsconfig, du plus profond au moins profond. */
+  baseUrls: { dir: string; url: string }[];
   /** nom de paquet workspace → répertoire */
   packages: Map<string, string>;
   goModules: { module: string; dir: string }[];
@@ -36,7 +40,7 @@ export interface ResolverEnv {
 }
 
 const JS_EXTS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.vue', '.svelte', '.astro', '.json', '.css', '.scss', '.sass', '.less'];
-const IGNORED_DIRS = /(^|\/)(node_modules|vendor|dist|build|\.git|\.next|coverage)\//;
+const IGNORED_DIRS = /(^|\/)(node_modules|vendor|\.git|\.next)\//;
 
 /** Supprime les commentaires JSON (tsconfig) et virgules finales. */
 export function parseJsonc(text: string | undefined): any {
@@ -56,10 +60,12 @@ export function parseJsonc(text: string | undefined): any {
 }
 
 export function createResolverEnv(allPaths: Iterable<string>, read: (p: string) => string | undefined): ResolverEnv {
+  const all = [...allPaths];
+  const roots = new Set(packageRoots(all));
   const paths = new Set<string>();
   const dirs = new Map<string, string[]>();
-  for (const p of allPaths) {
-    if (IGNORED_DIRS.test(p)) continue;
+  for (const p of all) {
+    if (IGNORED_DIRS.test(p) || isBuildOutput(p, roots)) continue;
     paths.add(p);
     const d = path.dirname(p);
     let list = dirs.get(d);
@@ -76,10 +82,11 @@ export function createResolverEnv(allPaths: Iterable<string>, read: (p: string) 
       const opts = parseJsonc(read(p))?.compilerOptions;
       if (!opts) continue;
       const baseUrl = path.join(dir, opts.baseUrl ?? '.');
-      if (opts.baseUrl) env.baseUrls.push(baseUrl === '.' ? '' : baseUrl);
+      if (opts.baseUrl) env.baseUrls.push({ dir, url: baseUrl === '.' ? '' : baseUrl });
       for (const [key, targets] of Object.entries<string[]>(opts.paths ?? {})) {
         const exact = !key.endsWith('*');
         env.aliases.push({
+          dir,
           prefix: key.replace(/\*$/, ''),
           exact,
           targets: (Array.isArray(targets) ? targets : []).map((t) => {
@@ -110,10 +117,12 @@ export function createResolverEnv(allPaths: Iterable<string>, read: (p: string) 
     }
   }
   if (paths.has('src') || [...paths].some((p) => p.startsWith('src/'))) env.pythonRoots.push('src');
-  // Alias implicites très répandus (Next.js, Nuxt, Vite) si aucune config ne les déclare.
-  if (!env.aliases.some((a) => a.prefix === '@/')) env.aliases.push({ prefix: '@/', exact: false, targets: ['src', ''] });
-  if (!env.aliases.some((a) => a.prefix === '~/')) env.aliases.push({ prefix: '~/', exact: false, targets: ['src', 'app', ''] });
-  env.aliases.sort((a, b) => b.prefix.length - a.prefix.length);
+  // Monorepo : chaque application déclare souvent son propre `@/*` ; le tsconfig le plus proche du fichier l'emporte.
+  env.aliases.sort((a, b) => b.dir.length - a.dir.length || b.prefix.length - a.prefix.length);
+  env.baseUrls.sort((a, b) => b.dir.length - a.dir.length);
+  // Alias implicites très répandus (Next.js, Nuxt, Vite) si aucune config ne les déclare : en dernier recours.
+  if (!env.aliases.some((a) => a.prefix === '@/')) env.aliases.push({ dir: '', prefix: '@/', exact: false, targets: ['src', ''] });
+  if (!env.aliases.some((a) => a.prefix === '~/')) env.aliases.push({ dir: '', prefix: '~/', exact: false, targets: ['src', 'app', ''] });
   env.goModules.sort((a, b) => b.module.length - a.module.length);
   return env;
 }
@@ -224,8 +233,9 @@ function resolveJsLike(env: ResolverEnv, from: string, specRaw: string): string[
     const r = attempt(spec.startsWith('/') ? spec.slice(1) : path.join(dir, spec));
     return r ? [r] : [];
   }
+  const applies = (dir: string) => dir === '' || from.startsWith(`${dir}/`);
   for (const alias of env.aliases) {
-    if (alias.exact ? spec !== alias.prefix : !spec.startsWith(alias.prefix)) continue;
+    if (!applies(alias.dir) || (alias.exact ? spec !== alias.prefix : !spec.startsWith(alias.prefix))) continue;
     const rest = alias.exact ? '' : spec.slice(alias.prefix.length);
     for (const t of alias.targets) {
       const r = attempt(path.join(t || '.', rest));
@@ -243,8 +253,9 @@ function resolveJsLike(env: ResolverEnv, from: string, specRaw: string): string[
       if (r) return [r];
     }
   }
-  for (const baseUrl of env.baseUrls) {
-    const r = attempt(path.join(baseUrl || '.', spec));
+  for (const { dir: scope, url } of env.baseUrls) {
+    if (!applies(scope)) continue;
+    const r = attempt(path.join(url || '.', spec));
     if (r) return [r];
   }
   return [];
@@ -370,9 +381,15 @@ export function fileDeps(env: ResolverEnv, file: string, content: string): Set<s
 
 export const GRAPH_LANGUAGES = new Set(['typescript', 'javascript', 'vue', 'svelte', 'astro', 'css', 'scss', 'sass', 'less', 'python', 'go', 'java', 'kotlin', 'scala', 'rust', 'ruby', 'php']);
 
-export function isGraphFile(file: string): boolean {
+const NO_ROOTS: ReadonlySet<string> = new Set();
+
+/**
+ * Fichier analysé par le graphe d'imports. `roots` : racines des paquets (`packageRoots`), pour écarter leurs
+ * dossiers de build ; sans elles, seuls ceux de la racine du dépôt le sont.
+ */
+export function isGraphFile(file: string, roots: ReadonlySet<string> = NO_ROOTS): boolean {
   const lang = languageOf(file);
-  return lang !== undefined && GRAPH_LANGUAGES.has(lang) && !IGNORED_DIRS.test(file) && !file.endsWith('.d.ts');
+  return lang !== undefined && GRAPH_LANGUAGES.has(lang) && !IGNORED_DIRS.test(file) && !isBuildOutput(file, roots) && !file.endsWith('.d.ts');
 }
 
 export function buildGraph(env: ResolverEnv, contents: Map<string, string>): ImportGraph {

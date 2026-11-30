@@ -280,6 +280,42 @@ describe('analyzeArchitecture — cycles, rayon d’impact, imports cassés', ()
   });
 });
 
+describe('graphe de base incrémental', () => {
+  const MAP = yaml(
+    'version: 1',
+    'layers: [{ id: ui, name: Interface }, { id: data, name: Données }]',
+    'modules:',
+    '  - { id: web, name: Web, layer: ui, paths: ["ui/**"] }',
+    '  - { id: db, name: BD, layer: data, paths: ["data/**"] }',
+    'rules:',
+    '  - { from: ui, to: data }',
+  );
+  const DB = 'export const db = 1;\nexport const pool = 2;\nexport const query = 3;\n';
+
+  it('ne présente pas une violation existante comme nouvelle après un renommage JS → TS', async () => {
+    const ctx = makeContext(
+      { '.diffboard/map.yml': MAP, 'data/db.js': DB, 'ui/page.ts': imp('../data/db', 'db') },
+      { 'data/db.js': null, 'data/db.ts': DB },
+    );
+    expect([...ctx.graph.base.deps.get('ui/page.ts')!]).toEqual(['data/db.js']);
+    expect([...ctx.graph.head.deps.get('ui/page.ts')!]).toEqual(['data/db.ts']);
+    const r = await analyzeArchitecture(ctx);
+    expect(edgeOf(r, 'web', 'db')?.status).toBe('unchanged');
+    expect(edgeOf(r, 'web', 'db')?.newImports ?? 0).toBe(0);
+    expect(r.findings.filter((f) => f.id.startsWith('architecture.rule:'))).toEqual([]);
+  });
+
+  it('recalcule la résolution quand une cible prioritaire disparaît', () => {
+    // ui/page.ts (inchangé) importe '../data/db' : db.ts dans la base, db/index.ts au head.
+    const ctx = makeContext(
+      { 'data/db.ts': DB, 'data/db/index.ts': DB, 'ui/page.ts': imp('../data/db', 'db') },
+      { 'data/db.ts': null },
+    );
+    expect([...ctx.graph.base.deps.get('ui/page.ts')!]).toEqual(['data/db.ts']);
+    expect([...ctx.graph.head.deps.get('ui/page.ts')!]).toEqual(['data/db/index.ts']);
+  });
+});
+
 describe('primitives', () => {
   it('ruleViolation : la règle la plus spécifique gagne', () => {
     const rules = [
