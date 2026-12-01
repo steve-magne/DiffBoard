@@ -1,7 +1,13 @@
 /* Onglet « Guide de revue » — classes préfixées `gd-`.
    Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base double le sélecteur. */
 
-.gd-progress { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 66px; z-index: 5; }
+.gd-progress {
+  padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;
+  position: sticky; top: 68px; z-index: 5;
+  background: color-mix(in oklab, var(--surface) 88%, transparent);
+  backdrop-filter: saturate(1.6) blur(14px);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px);
+}
 .gd-progress-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .gd-progress-top strong { font-size: 15px; }
 .gd-progress-foot { display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; align-items: center; }

@@ -45,13 +45,17 @@ button.ui-region:hover { background: color-mix(in srgb, var(--c-warning) 22%, tr
 button.ui-region.sel { border-width: 3px; background: transparent; box-shadow: 0 0 0 9999px color-mix(in srgb, var(--text) 28%, transparent); cursor: default; }
 
 /* ───────────── Galerie ───────────── */
-.ui-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; }
+.ui-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(244px, 1fr)); gap: 16px; }
 .ui-shot {
   display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; text-align: left; cursor: pointer;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  transition: border-color 0.15s, box-shadow 0.15s;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.16s var(--ease-out), box-shadow 0.16s var(--ease-out), transform 0.16s var(--ease-out);
 }
 .ui-shot:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+@media (prefers-reduced-motion: no-preference) {
+  .ui-shot:hover { transform: translateY(-2px); }
+}
 .ui-shot.changed { border-color: color-mix(in srgb, var(--c-modified) 32%, var(--border)); }
 .ui-shot.removed { border-color: color-mix(in srgb, var(--c-deleted) 32%, var(--border)); }
 /* Fond blanc : une page plus courte que la vignette se termine sur du « blanc de page », comme dans le diff. */

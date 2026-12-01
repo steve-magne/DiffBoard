@@ -13,7 +13,7 @@
 
 .tst-gauge .card-body { display: flex; flex-direction: column; gap: 8px; }
 .tst-gauge-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.tst-gauge-v { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.tst-gauge-v { font-size: 1.95rem; font-weight: 750; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .tst-gauge-v.low { color: var(--c-warning); }
 .tst-gauge-v.mid { color: var(--c-info); }
 .tst-gauge-v.good { color: var(--c-ok); }

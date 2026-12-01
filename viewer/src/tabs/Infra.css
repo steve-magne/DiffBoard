@@ -7,11 +7,11 @@
 
 /* ── Bandeau de chiffres ── */
 .inf-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.inf-strip-item { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; min-width: 0; }
+.inf-strip-item { display: flex; flex-direction: column; gap: 3px; padding: 14px 18px; min-width: 0; }
 .inf-strip-item + .inf-strip-item { border-left: 1px solid var(--border); }
-.inf-strip-item .k { color: var(--muted); font-size: 12px; font-weight: 500; }
-.inf-strip-item .v { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
-.inf-strip-item .h { color: var(--muted); font-size: 12px; }
+.inf-strip-item .k { color: var(--muted); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; }
+.inf-strip-item .v { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.028em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.inf-strip-item .h { color: var(--muted); font-size: 0.75rem; }
 
 /* ── Catégories ── */
 .inf-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 16px; align-items: start; }
