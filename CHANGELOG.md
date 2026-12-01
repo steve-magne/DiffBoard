@@ -26,6 +26,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ### Fixed
 
 - UI section without screenshots: the command block no longer overflows the page at 390 px.
+- No more "High blast radius" warning on a file where the PR only adds, removes or rewrites comments (TypeScript,
+  JavaScript, Go, Java, Kotlin, Scala, Rust, C#, Swift, C, C++, Dart, PHP, Python, Ruby, shell).
 
 ## [1.0.0] — 2026-11-30
 
