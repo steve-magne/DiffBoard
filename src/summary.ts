@@ -189,11 +189,14 @@ export function buildGuide(ctx: AnalysisContext, results: Results): GuideItem[] 
   const findings = allFindings(results);
   const specFiles = new Set(results.api.specs.map((s) => s.file));
   const manifestFiles = new Set(results.dependencies.manifests.map((m) => m.file));
-  // Export retiré encore importé : c'est un contrat rompu. Signature modifiée : simple raison de relire.
+  // Export retiré encore utilisé (`usedBy`, et non `dependents` qui compte les importeurs du module) : c'est un
+  // contrat rompu. Signature modifiée : simple raison de relire.
   const removedApi = new Map<string, number>();
   const modifiedApi = new Map<string, number>();
+  // Un fichier supprimé n'a pas de `usedBy` : seuls les imports cassés disent s'il sert encore.
+  const brokenImports = results.architecture.findings.filter((x) => x.id.startsWith('architecture.broken-import:'));
   for (const p of results.api.publicApi) {
-    if (p.dependents === 0 || p.change === 'added') continue;
+    if (p.change === 'removed' ? !p.usedBy?.length : p.change === 'added' || p.dependents === 0) continue;
     const map = p.change === 'removed' ? removedApi : modifiedApi;
     map.set(p.file, (map.get(p.file) ?? 0) + 1);
   }
@@ -203,9 +206,10 @@ export function buildGuide(ctx: AnalysisContext, results: Results): GuideItem[] 
     const own = findings.filter((x) => x.file === f.path);
     const dependents = ctx.graph.head.rdeps.get(f.path)?.size ?? ctx.graph.base.rdeps.get(f.path)?.size ?? 0;
     const layer = layerOf(ctx, f.module);
+    const stillImported = brokenImports.some((x) => x.id.endsWith(`->${f.path}`));
     let group: GuideGroup;
     if (f.skippable || f.kind === 'asset' || f.binary) group = 'skim';
-    else if (f.kind === 'migration' || f.kind === 'schema' || specFiles.has(f.path) || manifestFiles.has(f.path) || removedApi.has(f.path)) group = 'contracts';
+    else if (f.kind === 'migration' || f.kind === 'schema' || specFiles.has(f.path) || manifestFiles.has(f.path) || removedApi.has(f.path) || stillImported) group = 'contracts';
     else if (f.kind === 'test') group = 'tests';
     else if (f.kind === 'docs') group = 'docs';
     else if (f.kind === 'config' || f.kind === 'ci' || f.kind === 'infra') group = 'config';
@@ -220,7 +224,7 @@ export function buildGuide(ctx: AnalysisContext, results: Results): GuideItem[] 
     if (dependents >= 3 && group !== 'skim') reasons.push(tr(`Importé par ${plural(dependents, 'fichier', 'file')}`, `Imported by ${plural(dependents, 'fichier', 'file')}`));
     if (criticalModules.has(f.module)) reasons.push(tr('Zone critique', 'Critical area'));
     if (f.status === 'added' && !f.skippable) reasons.push(tr('Nouveau fichier', 'New file'));
-    if (f.status === 'deleted') reasons.push(tr('Fichier supprimé', 'Deleted file'));
+    if (f.status === 'deleted') reasons.push(stillImported ? tr('Supprimé mais encore importé', 'Deleted but still imported') : tr('Fichier supprimé', 'Deleted file'));
     if (f.status === 'renamed' && f.oldPath && !f.skippable) reasons.push(tr(`Renommé depuis ${f.oldPath}`, `Renamed from ${f.oldPath}`));
     return { f, group, reasons, own, dependents, severity: maxSeverity(own) };
   });
