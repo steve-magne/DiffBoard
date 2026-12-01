@@ -63,7 +63,8 @@ function drawClouds(cy: cytoscape.Core, svg: SVGSVGElement, clouds: Cloud[], emp
   const z = cy.zoom();
   const pad = Math.min(12, Math.max(5, 9 * z));
   const bump = Math.min(24, Math.max(14, 20 * z));
-  const parts: string[] = [];
+  // Éléments SVG construits un à un (pas d'innerHTML) : aucun texte n'est jamais interprété comme du balisage.
+  const parts: SVGElement[] = [];
   for (const c of clouds) {
     const n = cy.getElementById(c.id);
     if (n.empty()) continue;
@@ -72,19 +73,26 @@ function drawClouds(cy: cytoscape.Core, svg: SVGSVGElement, clouds: Cloud[], emp
     const y0 = b.y1 - pad;
     const x1 = b.x2 + pad;
     const y1 = b.y2 + pad;
-    parts.push(`<path class="cloud${c.id === emph ? ' on' : ''}" d="${cloudPath(x0, y0, x1, y1, bump)}"/>`);
+    parts.push(svgEl('path', { class: c.id === emph ? 'cloud on' : 'cloud', d: cloudPath(x0, y0, x1, y1, bump) }));
     // Repères de droite à gauche, espacés selon leur largeur ; au-delà de MAX_TAGS, un repère « +n ».
     const labels = c.tags.length > MAX_TAGS ? [...c.tags.slice(0, MAX_TAGS - 1).map(String), `+${c.tags.length - MAX_TAGS + 1}`] : c.tags.map(String);
     let x = x1 - 4;
     for (const label of labels) {
       const half = 8 + label.length * 2.5;
-      parts.push(
-        `<g class="delta-tag" transform="translate(${(x - half).toFixed(1)} ${(y0 - 4).toFixed(1)})"><path d="M0 -17L${half} 1H-${half}Z"/><text y="-2.5">${label}</text></g>`,
-      );
+      const text = svgEl('text', { y: '-2.5' });
+      text.textContent = label;
+      parts.push(svgEl('g', { class: 'delta-tag', transform: `translate(${(x - half).toFixed(1)} ${(y0 - 4).toFixed(1)})` }, svgEl('path', { d: `M0 -17L${half} 1H-${half}Z` }), text));
       x -= half * 2 + 3;
     }
   }
-  svg.innerHTML = parts.join('');
+  svg.replaceChildren(...parts);
+}
+
+function svgEl(tag: string, attrs: Record<string, string>, ...children: SVGElement[]): SVGElement {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag) as SVGElement;
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  el.append(...children);
+  return el;
 }
 
 type Theme = Record<
