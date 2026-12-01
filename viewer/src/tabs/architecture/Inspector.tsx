@@ -6,8 +6,8 @@ import { fmt, plural } from '../../format';
 import { CHANGED_STATUSES, laneName, laneOf, type Selection } from './elements';
 import { tr } from '../../../../src/i18n.js';
 
-// Panneau latéral de l'onglet Architecture : détail du module, de la dépendance ou du fichier
-// sélectionné ; à défaut, la liste des modules touchés (alternative au graphe, accessible au clavier).
+// Side panel of the Architecture tab: detail of the selected module, dependency or file;
+// by default, the list of touched modules (keyboard-accessible alternative to the graph).
 
 export interface ArchIndex {
   arch: ArchitectureResult;
@@ -24,7 +24,7 @@ const EDGE_STATUS_CLASS: Record<ArchEdge['status'], string> = { added: 'added', 
 
 export const moduleName = (idx: ArchIndex, id: string) => idx.modules.get(id)?.name ?? id;
 
-/** Violation introduite ou aggravée par la PR (une violation préexistante n'est que du contexte). */
+/** Violation introduced or worsened by the PR (a pre-existing violation is only context). */
 export const isNewViolation = (e: ArchEdge) => !!e.violation && (e.status === 'added' || (e.status === 'unchanged' && !!e.newImports));
 
 function ModuleButton({ idx, id, onSelect }: { idx: ArchIndex; id: string; onSelect: Select }) {
@@ -64,7 +64,7 @@ function Head(props: { kicker: string; title: ComponentChildren; badges?: Compon
   );
 }
 
-/** Tri des dépendances : violations nouvelles, nouvelles, supprimées, puis par poids. */
+/** Sort of dependencies: new violations, new, removed, then by weight. */
 const RANK: Record<ArchEdge['status'], number> = { added: 0, removed: 1, unchanged: 2 };
 function sortEdges(edges: ArchEdge[], other: (e: ArchEdge) => string, idx: ArchIndex): ArchEdge[] {
   return [...edges].sort(
@@ -327,13 +327,13 @@ export function FilePanel({ idx, path, onSelect }: { idx: ArchIndex; path: strin
   );
 }
 
-/** Contenu par défaut : modules modifiés puis impactés, cliquables. */
+/** Default content: changed then impacted modules, clickable. */
 export function TouchedList({ idx, onSelect }: { idx: ArchIndex; onSelect: Select }) {
   const mods = idx.arch.modules;
   const changed = mods
     .filter((m) => CHANGED_STATUSES.has(m.status))
-    .sort((a, b) => Number(b.critical) - Number(a.critical) || b.additions + b.deletions - (a.additions + a.deletions) || a.name.localeCompare(b.name, 'fr'));
-  const impacted = mods.filter((m) => m.status === 'impacted').sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    .sort((a, b) => Number(b.critical) - Number(a.critical) || b.additions + b.deletions - (a.additions + a.deletions) || a.name.localeCompare(b.name, 'en'));
+  const impacted = mods.filter((m) => m.status === 'impacted').sort((a, b) => a.name.localeCompare(b.name, 'en'));
   const row = (m: ArchModule) => (
     <li key={m.id}>
       <button type="button" class="arch-mod" onClick={() => onSelect({ kind: 'module', id: m.id })}>

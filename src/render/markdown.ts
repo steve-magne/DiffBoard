@@ -3,7 +3,7 @@ import { allFindings } from '../summary.js';
 import { SPECTRA, type Report, type RiskLevel, type Severity, type Spectrum } from '../types/index.js';
 
 export const COMMENT_MARKER = '<!-- diffboard:summary -->';
-const FEEDBACK_URL = 'https://github.com/steve-magne/DiffBoard/issues/new?template=faux-positif.yml';
+const FEEDBACK_URL = 'https://github.com/steve-magne/DiffBoard/issues/new?template=false-positive.yml';
 
 const spectrumLabel = (s: Spectrum) =>
   ({
@@ -23,10 +23,10 @@ const SEV: Record<Severity | 'none', string> = { critical: '🔴', warning: '�
 
 const code = (s: string) => `\`${s.replace(/`/g, "'")}\``;
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
-/** Page d'une exécution GitHub Actions (rapport joint en artefact). */
+/** Page of a GitHub Actions run (report attached as an artifact). */
 const RUN_PAGE = /\/actions\/runs\/\d+\/?$/;
 
-/** Commentaire de PR compact : risque, spectres touchés, points d'attention, ordre de lecture, lien. */
+/** Compact PR comment: risk, touched spectra, points of attention, reading order, link. */
 export function renderMarkdown(report: Report, reportUrl?: string): string {
   const s = report.summary;
   const lines: string[] = [COMMENT_MARKER, tr('### 🧭 DiffBoard — synthèse d’impact', '### 🧭 DiffBoard — impact summary'), ''];
@@ -37,7 +37,7 @@ export function renderMarkdown(report: Report, reportUrl?: string): string {
       (skipPct ? tr(` · ${skipPct} % du diff à survoler`, ` · ${skipPct}% of the diff to skim`) : ''),
     '',
   );
-  // Mode artefact : l'URL est la page de l'exécution GitHub, qui n'héberge pas le rapport (pas de liens profonds).
+  // Artifact mode: the URL is the GitHub run page, which does not host the report (no deep links).
   const runPage = !!reportUrl && RUN_PAGE.test(reportUrl);
   if (reportUrl) {
     lines.push(runPage

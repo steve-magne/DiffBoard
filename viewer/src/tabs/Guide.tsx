@@ -106,7 +106,7 @@ export function GuideTab({ report }: TabProps) {
     setExpanded(next);
   };
   const toggleDone = (path: string) => {
-    // Le fichier va disparaître de la liste : on passe au suivant pour garder le fil.
+    // The file is about to leave the list: move to the next one to keep the thread.
     if (hideReviewed && !reviewed.has(path) && path === active) {
       const next = stepThrough(visible, path, 1);
       setActive(next !== path ? next : stepThrough(visible, path, -1));
@@ -123,7 +123,7 @@ export function GuideTab({ report }: TabProps) {
       e.preventDefault();
       toggleDone(current);
     } else if ((e.key === 'o' || e.key === 'Enter') && current) {
-      // Entrée sur un bouton ou un lien garde son comportement natif.
+      // Enter on a button or a link keeps its native behavior.
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (e.key === 'Enter' && (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT')) return;
       e.preventDefault();
@@ -207,7 +207,7 @@ export function GuideTab({ report }: TabProps) {
           )}
 
           {sections.map(({ group, items: all }) => {
-            const items = all.filter(inLens); // compteurs et lignes du groupe restreints à la lentille
+            const items = all.filter(inLens); // counts and rows of the group restricted to the lens
             if (!items.length) return null;
             const label = GROUP_LABEL[group];
             const lines = items.reduce((n, g) => n + changedLines(fileByPath.get(g.path)), 0);

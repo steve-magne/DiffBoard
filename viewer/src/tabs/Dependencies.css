@@ -1,5 +1,5 @@
-/* Onglet « Dépendances » — classes préfixées `dep-`.
-   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base renforce le sélecteur. */
+/* “Dependencies” tab — classes prefixed `dep-`.
+   This file is loaded BEFORE styles.css: any override of a base class strengthens the selector. */
 
 .dep-plus { color: var(--c-added); }
 .dep-minus { color: var(--c-deleted); }
@@ -44,7 +44,7 @@ a.dep-pkg:hover { color: var(--accent); }
 .dep-scope.prod { color: var(--text); border-color: var(--border-strong); }
 .dep-scope.dev { color: var(--muted); background: transparent; }
 
-/* Lignes qui portent un constat : liseré à gauche, fond légèrement teinté. */
+/* Rows carrying a finding: left edge, slightly tinted background. */
 .table tr.dep-row-critical td { background: color-mix(in srgb, var(--c-critical) 5%, transparent); }
 .table tr.dep-row-critical td { background: color-mix(in oklab, var(--c-critical) 7%, transparent); }
 .table tr.dep-row-critical:hover td { background: color-mix(in srgb, var(--c-critical) 8%, transparent); }

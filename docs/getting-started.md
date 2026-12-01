@@ -1,164 +1,165 @@
-# Prise en main
+# Getting started
 
-Ce guide va de l'installation au premier rapport publié sur une pull request. Comptez dix minutes, dont cinq pour
-relire la cartographie.
+This guide goes from installation to the first report published on a pull request. Allow ten minutes, five of them
+to review the project map.
 
-## Prérequis
+## Prerequisites
 
-- **Node.js 20.12 ou plus** et **git** dans le `PATH`.
-- Un dépôt git avec son historique : DiffBoard compare la base et le head d'une PR, il a besoin des deux commits
-  (en CI : `actions/checkout` avec `fetch-depth: 0`).
-- Optionnel, pour les captures d'écran de l'interface : [Playwright](https://playwright.dev) et un navigateur Chromium.
+- **Node.js 20.12 or later** and **git** on the `PATH`.
+- A git repository with its history: DiffBoard compares the base and the head of a PR, so it needs both commits
+  (in CI: `actions/checkout` with `fetch-depth: 0`).
+- Optional, for UI screenshots: [Playwright](https://playwright.dev) and a Chromium browser.
 
-## Installer DiffBoard
+## Install DiffBoard
 
-Trois façons, au choix :
+Pick one of three ways:
 
-| Méthode | Commande | Quand l'utiliser |
+| Method | Command | When to use it |
 |---|---|---|
-| À la volée | `npx --yes diffboard <commande>` | Essai rapide, sans rien installer dans le projet |
-| Dépendance de développement | `npm install --save-dev diffboard` puis `npx diffboard <commande>` | Usage régulier, version figée par le lockfile, captures d'écran |
-| Clone | `git clone https://github.com/steve-magne/DiffBoard.git && cd DiffBoard && npm ci` puis `node /chemin/DiffBoard/dist/cli.js <commande>` | Contribution, version modifiée |
+| On the fly | `npx --yes diffboard <command>` | Quick try, nothing installed in the project |
+| Development dependency | `npm install --save-dev diffboard` then `npx diffboard <command>` | Regular use, version pinned by the lockfile, screenshots |
+| Clone | `git clone https://github.com/steve-magne/DiffBoard.git && cd DiffBoard && npm ci` then `node /path/to/DiffBoard/dist/cli.js <command>` | Contributing, modified version |
 
-`npm ci` compile DiffBoard automatiquement (script `prepare`). Dans la suite, `diffboard` désigne l'une de ces trois
-formes. Pour figer une version : `npx diffboard@1.0.0`. Version de développement (branche `main`) :
+`npm ci` builds DiffBoard automatically (`prepare` script). Below, `diffboard` stands for any of these three forms.
+To pin a version: `npx diffboard@1.0.0`. Development version (`main` branch):
 `npx --yes github:steve-magne/DiffBoard`.
 
-## 1. Initialiser la cartographie
+## 1. Initialize the project map
 
-À la racine du dépôt à analyser :
+At the root of the repository to analyze:
 
 ```bash
 diffboard init
 ```
 
 ```text
-DiffBoard · initialisation de la cartographie (35 fichiers)
+DiffBoard · initializing the project map (35 files)
 
   Stack     : Next.js, React, Prisma, SQL, OpenAPI
-  Langages  : ts (11), tsx (10)
-  Modules   : 15 · couches : ui, api, domain, data, shared, infra, tests
+  Languages: ts (11), tsx (10)
+  Modules   : 15 · layers: ui, api, domain, data, shared, infra, tests
 
   ✔ .diffboard/map.yml
   ✔ .diffboard/config.yml
 ```
 
-`init` déduit les modules de l'arborescence (workspaces npm / pnpm / yarn, lerna, `go.work` et Cargo inclus), devine
-la couche de chaque module à partir des noms de répertoires et marque comme critiques les chemins qui évoquent
-l'authentification ou le paiement. Options :
+`init` infers modules from the directory tree (npm / pnpm / yarn workspaces, lerna, `go.work` and Cargo included),
+guesses the layer of each module from directory names and flags as critical the paths that suggest authentication or
+payment. The CLI messages and the generated files follow your system language (`--lang en|fr` to choose). Options:
 
-- `--github` ajoute le workflow `.github/workflows/diffboard.yml` ;
-- `--skill` ajoute la skill d'agent `.claude/skills/diffboard-map/SKILL.md` et la déclare dans `.agents/skills.json` (Claude Code et Antigravity) ;
-- `--force` écrase les fichiers existants (sans cette option, rien n'est écrasé).
+- `--github` adds the `.github/workflows/diffboard.yml` workflow;
+- `--skill` adds the `.claude/skills/diffboard-map/SKILL.md` agent skill and declares it in `.agents/skills.json` (Claude Code and Antigravity);
+- `--force` overwrites existing files (without it, nothing is overwritten).
 
-Sans `.diffboard/map.yml`, chaque rapport détecte une cartographie à la volée : tout fonctionne, mais avec des noms de
-répertoires au lieu du vocabulaire de l'équipe, et sans règles ni zones critiques.
+Without `.diffboard/map.yml`, each report detects a map on the fly: everything works, but with directory names instead
+of your team's vocabulary, and without rules or critical areas.
 
-## 2. Relire la cartographie
+## 2. Review the project map
 
-Ouvrez `.diffboard/map.yml` et, pour chaque module, vérifiez :
+Open `.diffboard/map.yml` and check, for each module:
 
-- `name` : un nom parlant (« Paiements » plutôt que « services/payments ») ;
-- `description` : une ou deux phrases sur sa responsabilité et les données qu'il manipule ;
-- `layer` : la couche (interface, API, domaine, données…) ;
-- `critical: true` sur les zones où une erreur coûte cher, et `owners` pour savoir qui doit relire.
+- `name`: a meaningful name ("Payments" rather than "services/payments");
+- `description`: one or two sentences about its responsibility and the data it handles;
+- `layer`: the layer (UI, API, domain, data…);
+- `critical: true` on areas where a mistake is expensive, and `owners` to know who should review.
 
-Ajoutez ensuite quelques **règles de dépendances** (`rules`), par exemple « l'interface n'importe jamais la couche de
-données ». Chaque PR qui introduit une dépendance interdite sera signalée.
+Then add a few **dependency rules** (`rules`), for instance "the UI never imports the data layer". Every PR that
+introduces a forbidden dependency will be flagged.
 
-Pour déléguer ce travail à un agent IA (Claude Code, Antigravity ou autre), installez la skill avec `diffboard init --skill`, puis
-demandez « enrichis la cartographie DiffBoard ». L'agent explore le code une fois, écrit les descriptions, propose des
-règles cohérentes avec le graphe actuel et valide le résultat. Les rapports de PR, eux, restent déterministes.
+To delegate this work to an AI agent (Claude Code, Antigravity or any other), install the skill with
+`diffboard init --skill`, then ask "enrich the DiffBoard map". The agent explores the code once, writes the
+descriptions, suggests rules consistent with the current graph and validates the result. PR reports remain
+deterministic.
 
-La référence complète du format est dans [configuration.md](configuration.md).
+The full format reference is in [configuration.md](configuration.md).
 
-## 3. Vérifier la couverture
+## 3. Check coverage
 
 ```bash
 diffboard map
 ```
 
-La commande liste les modules (nombre de fichiers, couche, zone critique, description manquante), calcule la part des
-fichiers couverts et signale les erreurs : couche inconnue, règle qui ne vise ni une couche ni un module. Elle sort en
-erreur (code 1) dans ce cas.
+The command lists the modules (file count, layer, critical area, missing description), computes the share of covered
+files and reports errors: unknown layer, rule that targets neither a layer nor a module. In that case it exits with an
+error (code 1).
 
-Après une réorganisation, `diffboard map --update` ajoute les répertoires non couverts sans toucher aux modules
-existants. Versionnez ensuite la cartographie :
+After a reorganization, `diffboard map --update` adds the uncovered directories without touching existing modules.
+Then commit the map:
 
 ```bash
-git add .diffboard/ && git commit -m "chore(diffboard): cartographie du projet"
+git add .diffboard/ && git commit -m "chore(diffboard): project map"
 ```
 
-## 4. Premier rapport local
+## 4. First local report
 
-Sur une branche de fonctionnalité :
+On a feature branch:
 
 ```bash
 diffboard report --open
 ```
 
-DiffBoard compare `HEAD` à la merge-base de la branche de base (`--base`, sinon `base` de `config.yml`, sinon
-`origin/HEAD`, puis la première branche existante parmi `origin/main`, `main`, `origin/master`, `master`,
-`origin/develop` et `develop`), écrit `diffboard-report/index.html` et l'ouvre dans le navigateur.
-Le terminal affiche un résumé :
+DiffBoard compares `HEAD` to the merge-base of the base branch (`--base`, else `base` from `config.yml`, else
+`origin/HEAD`, then the first existing branch among `origin/main`, `main`, `origin/master`, `master`,
+`origin/develop` and `develop`), writes `diffboard-report/index.html` and opens it in the browser.
+The terminal prints a summary:
 
 ```text
-DiffBoard · ff40865…0632980 · 27 fichiers (+345 −240)
-Risque critique (84/100) · ~19 min de revue · 4 fichier(s) à survoler
+DiffBoard · ff40865…0632980 · 27 files (+345 −240)
+Risk critical (84/100) · ~19 min review · 4 file(s) to skim
 
-  ▲ Architecture     11 modules modifiés, 1 nouvelle dépendance
-  ● API              3 endpoints, 1 contrat, 8 symboles publics, 2 changements cassants
-  ● Sécurité         5 points de vigilance
+  ▲ Architecture     11 modules changed, 1 new dependency
+  ● API              3 endpoints, 1 contract, 8 public symbols, 2 breaking changes
+  ● Security         5 points of attention
 ```
 
-Options utiles :
+Useful options:
 
-| Option | Effet |
+| Option | Effect |
 |---|---|
-| `--base origin/main` | Branche ou commit de base |
-| `--head <ref>` | Commit analysé (défaut : `HEAD`) |
-| `--no-merge-base` | Compare directement base et head, sans merge-base |
-| `--out <dir>` | Dossier de sortie (défaut : `diffboard-report`) |
-| `--json report.json` | Écrit aussi le rapport brut, pour vos propres scripts |
-| `--markdown comment.md` | Écrit la synthèse Markdown (celle du commentaire de PR) |
-| `--fail-on high` | Code de sortie 2 si le risque atteint ce niveau |
+| `--base origin/main` | Base branch or commit |
+| `--head <ref>` | Analyzed commit (default: `HEAD`) |
+| `--no-merge-base` | Compares base and head directly, without merge-base |
+| `--out <dir>` | Output folder (default: `diffboard-report`) |
+| `--json report.json` | Also writes the raw report, for your own scripts |
+| `--markdown comment.md` | Writes the Markdown summary (the PR comment) |
+| `--fail-on high` | Exit code 2 if the risk reaches this level |
+| `--lang fr` | Report language (`en` by default) |
 
-Ajoutez `diffboard-report/` à votre `.gitignore`.
+Add `diffboard-report/` to your `.gitignore`.
 
-## 5. Brancher la CI
+## 5. Wire up CI
 
 ```bash
 diffboard init --github
 ```
 
-Committez le workflow créé, ouvrez une PR : DiffBoard publie le rapport et un commentaire de synthèse. Par défaut
-(`deploy: auto`), un dépôt public est publié sur la branche `gh-pages` — activez alors GitHub Pages après la première
-exécution (**Settings → Pages → Deploy from a branch → `gh-pages` / (root)**) — et un dépôt privé reçoit le rapport en
-artefact de l'exécution, pour ne jamais exposer de code privé.
+Commit the created workflow and open a PR: DiffBoard publishes the report and a summary comment. By default
+(`deploy: auto`), a public repository is published to the `gh-pages` branch — then enable GitHub Pages after the first
+run (**Settings → Pages → Deploy from a branch → `gh-pages` / (root)**) — and a private repository gets the report as a
+run artifact, so private code is never exposed.
 
-Dépôt privé, PR de forks, autres hébergements, GitLab CI : voir [github-action.md](github-action.md).
+Private repository, fork PRs, other hosting options, GitLab CI: see [github-action.md](github-action.md).
 
-## 6. Lire un rapport
+## 6. Read a report
 
-Un parcours efficace :
+An efficient path:
 
-1. **Vue d'ensemble** : la carte de la PR, de haut en bas comme les couches de l'application — les écrans qui changent
-   (miniatures centrées sur les zones modifiées), la carte des modules (cliquez un module pour son détail), les tables
-   et colonnes touchées. « Avant » rejoue les trois calques sur la base. Suivent les points d'attention et les facteurs
-   du score de risque.
-2. **Guide de revue** : l'ordre de lecture conseillé. Cochez « relu » au fur et à mesure (mémorisé dans le navigateur).
-   La section « à survoler » regroupe ce qui ne mérite pas une lecture attentive.
-3. **Onglets des spectres** concernés : la navigation affiche le nombre de constats coloré par sévérité et estompe
-   les spectres que la PR ne touche pas.
-4. **Fichiers** : le diff complet, quand il faut descendre au niveau de la ligne.
+1. **Overview**: the PR map, from top to bottom like the application layers — the screens that change (thumbnails
+   focused on the changed areas), the module map (click a module for details), the touched tables and columns.
+   "Before" replays the three layers on the base. Then come the points of attention and the risk score factors.
+2. **Review guide**: the suggested reading order. Tick "reviewed" as you go (remembered in the browser).
+   The "to skim" section gathers what does not deserve a careful read.
+3. **Spectrum tabs** concerned: the navigation shows the number of findings colored by severity and dims the spectra
+   the PR does not touch.
+4. **Files**: the full diff, when you need to go down to the line.
 
-Le rapport est une page unique : le menu de gauche reste à l'écran, signale la section en cours de lecture et y mène en
-un clic. Chaque section a une adresse (`index.html#/architecture`) : les liens du commentaire de PR mènent directement au
-bon endroit.
+The report is a single page: the left menu stays on screen, highlights the section being read and jumps to it in one
+click. Each section has an address (`index.html#/architecture`): the links of the PR comment lead straight to the right
+place.
 
-## Et ensuite
+## What next
 
-- [Captures d'écran de l'interface](ui-captures.md) : comparer visuellement les pages avant / après.
-- [Configuration](configuration.md) : fichiers ignorés ou générés, seuils de risque, captures.
-- [Fonctionnement interne](architecture.md) : pipeline, score de risque, ajout d'un analyseur.
+- [UI screenshots](ui-captures.md): visually compare pages before / after.
+- [Configuration](configuration.md): ignored or generated files, risk thresholds, screenshots.
+- [Internals](architecture.md): pipeline, risk score, adding an analyzer.
 - [FAQ](faq.md).

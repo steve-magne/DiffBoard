@@ -1,4 +1,4 @@
-// Réécriture de l'historique : une migration déjà appliquée est modifiée, une autre supprimée.
+// History rewrite: an already applied migration is modified, another deleted.
 const init = 'CREATE TABLE users (id SERIAL PRIMARY KEY, email TEXT NOT NULL, phone TEXT);\n';
 
 export const base = {

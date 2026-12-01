@@ -1,4 +1,4 @@
-// Faux positifs à éviter : « logs », « events » sont des mots courants du code, seule « sessions » est vraiment lue.
+// False positives to avoid: “logs”, “events” are common words in code, only “sessions” is really read.
 export const base = {
   'db/migrations/001_init.sql': 'CREATE TABLE logs (id int PRIMARY KEY);\nCREATE TABLE events (id int PRIMARY KEY);\nCREATE TABLE sessions (id int PRIMARY KEY);\n',
   'src/server.ts': "console.log('listening');\n",
@@ -14,5 +14,5 @@ export const expected = {
   must: ['critical:database.drop-table:session', 'warning:database.drop-table:log', 'warning:database.drop-table:event'],
   mustNot: ['critical:database.drop-table:log', 'critical:database.drop-table:event'],
   maxFindings: 5,
-  level: 'low', // calibration : 1 critique + 2 avertissements (17 pts), juste sous le seuil medium
+  level: 'low', // calibration: 1 critical + 2 warnings (17 pts), just below the medium threshold
 };

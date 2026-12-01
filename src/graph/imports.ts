@@ -1,40 +1,40 @@
 import path from 'node:path/posix';
 import { isBuildOutput, languageOf, packageRoots } from '../classify.js';
 
-// Graphe d'imports fichier → fichier, construit par analyse lexicale (regex) : rapide, déterministe,
-// multi-langages. ponytail: pas d'AST ; quelques imports exotiques (chaînes calculées) sont manqués,
-// passer à tree-sitter si la précision devient un problème.
+// File → file import graph, built by lexical analysis (regex): fast, deterministic,
+// multi-language. ponytail: no AST; a few exotic imports (computed strings) are missed,
+// move to tree-sitter if accuracy becomes a problem.
 
 export interface ImportGraph {
-  /** fichier → fichiers du dépôt qu'il importe */
+  /** file → repository files it imports */
   deps: Map<string, Set<string>>;
-  /** fichier → fichiers du dépôt qui l'importent */
+  /** file → repository files importing it */
   rdeps: Map<string, Set<string>>;
 }
 
 interface Alias {
-  /** Dossier du tsconfig qui le déclare (`''` : racine ou alias implicite) : l'alias ne vaut que pour ses fichiers. */
+  /** Folder of the declaring tsconfig (`''`: root or implicit alias): the alias only applies to its files. */
   dir: string;
-  /** Préfixe sans `*`, ex. `@/` */
+  /** Prefix without `*`, e.g. `@/` */
   prefix: string;
   exact: boolean;
-  /** Cibles (répertoire relatif au dépôt) */
+  /** Targets (directory relative to the repository) */
   targets: string[];
 }
 
 export interface ResolverEnv {
   paths: Set<string>;
-  /** répertoire → fichiers qu'il contient directement */
+  /** directory → files it directly contains */
   dirs: Map<string, string[]>;
-  /** Du tsconfig le plus profond au moins profond, puis du préfixe le plus long au plus court ; implicites en dernier. */
+  /** From the deepest tsconfig to the shallowest, then from the longest prefix to the shortest; implicit ones last. */
   aliases: Alias[];
-  /** `baseUrl` des tsconfig, du plus profond au moins profond. */
+  /** `baseUrl` of the tsconfigs, from deepest to shallowest. */
   baseUrls: { dir: string; url: string }[];
-  /** nom de paquet workspace → répertoire */
+  /** workspace package name → directory */
   packages: Map<string, string>;
   goModules: { module: string; dir: string }[];
   pythonRoots: string[];
-  /** `com/acme/Foo` → fichier (Java/Kotlin/Scala) */
+  /** `com/acme/Foo` → file (Java/Kotlin/Scala) */
   jvmIndex: Map<string, string>;
   psr4: { prefix: string; dir: string }[];
 }
@@ -42,7 +42,7 @@ export interface ResolverEnv {
 const JS_EXTS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.vue', '.svelte', '.astro', '.json', '.css', '.scss', '.sass', '.less'];
 const IGNORED_DIRS = /(^|\/)(node_modules|vendor|\.git|\.next)\//;
 
-/** Supprime les commentaires JSON (tsconfig) et virgules finales. */
+/** Removes JSON comments (tsconfig) and trailing commas. */
 export function parseJsonc(text: string | undefined): any {
   if (!text) return undefined;
   try {
@@ -117,10 +117,10 @@ export function createResolverEnv(allPaths: Iterable<string>, read: (p: string) 
     }
   }
   if (paths.has('src') || [...paths].some((p) => p.startsWith('src/'))) env.pythonRoots.push('src');
-  // Monorepo : chaque application déclare souvent son propre `@/*` ; le tsconfig le plus proche du fichier l'emporte.
+  // Monorepo: each application often declares its own `@/*`; the tsconfig closest to the file wins.
   env.aliases.sort((a, b) => b.dir.length - a.dir.length || b.prefix.length - a.prefix.length);
   env.baseUrls.sort((a, b) => b.dir.length - a.dir.length);
-  // Alias implicites très répandus (Next.js, Nuxt, Vite) si aucune config ne les déclare : en dernier recours.
+  // Very common implicit aliases (Next.js, Nuxt, Vite) if no config declares them: as a last resort.
   if (!env.aliases.some((a) => a.prefix === '@/')) env.aliases.push({ dir: '', prefix: '@/', exact: false, targets: ['src', ''] });
   if (!env.aliases.some((a) => a.prefix === '~/')) env.aliases.push({ dir: '', prefix: '~/', exact: false, targets: ['src', 'app', ''] });
   env.goModules.sort((a, b) => b.module.length - a.module.length);
@@ -139,7 +139,7 @@ const CSS_IMPORT = /@(?:import|use|forward)\s+(?:url\()?\s*['"]?([^'")\s;]+)/g;
 
 export interface RawImport {
   spec: string;
-  /** Python : noms importés (`from x import a, b`) pour résoudre les sous-modules. */
+  /** Python: imported names (`from x import a, b`) to resolve submodules. */
   names?: string[];
 }
 
@@ -205,7 +205,7 @@ export function extractImports(file: string, content: string): RawImport[] {
   return out;
 }
 
-// ───────────────────────────── résolution ─────────────────────────────
+// ───────────────────────────── resolution ─────────────────────────────
 
 function tryFile(env: ResolverEnv, candidate: string, exts: string[]): string | undefined {
   let c = path.normalize(candidate).replace(/^\.\//, '').replace(/\/$/, '');
@@ -224,7 +224,7 @@ function resolveJsLike(env: ResolverEnv, from: string, specRaw: string): string[
   const attempt = (candidate: string): string | undefined => {
     const direct = tryFile(env, candidate, JS_EXTS);
     if (direct) return direct;
-    // Convention ESM TypeScript : `./foo.js` désigne `./foo.ts`.
+    // TypeScript ESM convention: `./foo.js` designates `./foo.ts`.
     const m = candidate.match(/^(.*)\.(m|c)?jsx?$/);
     return m ? tryFile(env, m[1], JS_EXTS) : undefined;
   };
@@ -242,7 +242,7 @@ function resolveJsLike(env: ResolverEnv, from: string, specRaw: string): string[
       if (r) return [r];
     }
   }
-  // Paquets du monorepo (workspaces) : `@acme/ui` ou `@acme/ui/button`.
+  // Monorepo packages (workspaces): `@acme/ui` or `@acme/ui/button`.
   const parts = spec.split('/');
   const pkgName = spec.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
   const pkgDir = env.packages.get(pkgName);
@@ -295,7 +295,7 @@ function resolveJvm(env: ResolverEnv, spec: string): string[] {
     const pkg = parts.slice(0, -1).join('/') + '/';
     return [...env.jvmIndex].filter(([k]) => k.startsWith(pkg) && !k.slice(pkg.length).includes('/')).map(([, f]) => f);
   }
-  // import com.acme.Foo ou import static com.acme.Foo.bar
+  // import com.acme.Foo or import static com.acme.Foo.bar
   for (let n = parts.length; n > 1; n--) {
     const f = env.jvmIndex.get(parts.slice(0, n).join('/'));
     if (f) return [f];
@@ -370,7 +370,7 @@ export function resolveImport(env: ResolverEnv, from: string, imp: RawImport): s
   }
 }
 
-/** Dépendances d'un fichier (dédupliquées, sans lui-même). */
+/** Dependencies of a file (deduplicated, without itself). */
 export function fileDeps(env: ResolverEnv, file: string, content: string): Set<string> {
   const deps = new Set<string>();
   for (const imp of extractImports(file, content)) {
@@ -384,8 +384,8 @@ export const GRAPH_LANGUAGES = new Set(['typescript', 'javascript', 'vue', 'svel
 const NO_ROOTS: ReadonlySet<string> = new Set();
 
 /**
- * Fichier analysé par le graphe d'imports. `roots` : racines des paquets (`packageRoots`), pour écarter leurs
- * dossiers de build ; sans elles, seuls ceux de la racine du dépôt le sont.
+  * File analyzed by the import graph. `roots`: package roots (`packageRoots`), to discard their build
+  * folders; without them, only those at the repository root are discarded.
  */
 export function isGraphFile(file: string, roots: ReadonlySet<string> = NO_ROOTS): boolean {
   const lang = languageOf(file);
@@ -410,7 +410,7 @@ export function withReverse(deps: Map<string, Set<string>>): ImportGraph {
   return { deps, rdeps };
 }
 
-/** Fichiers qui dépendent transitivement de `start` (BFS sur le graphe inverse). */
+/** Files depending transitively on `start` (BFS on the reverse graph). */
 export function transitiveDependents(graph: ImportGraph, start: Iterable<string>, limit = Infinity): Set<string> {
   const seen = new Set<string>();
   const queue = [...start];

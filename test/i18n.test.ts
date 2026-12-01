@@ -7,13 +7,13 @@ import { SPECTRA } from '../src/types/index.js';
 import { cleanup, makeReport } from './helpers.js';
 
 afterAll(cleanup);
-afterEach(() => setLang('fr'));
+afterEach(() => setLang('en'));
 
-// Vocabulaire propre aux textes de DiffBoard : absent des données (françaises) du dépôt de démo.
+// Vocabulary specific to DiffBoard's French texts: absent from the demo repository data.
 const FRENCH = /\b(retirée?s?|ajoutée?s?|modifiée?s?|supprimée?s?|fichiers?|vérifie[rz]|nouvel(le)?s?|nouveaux?|encore|sans|avec|dépendances?|à survoler|risque|aucune?)\b/i;
 
-describe('rapport en anglais', () => {
-  it('aucun texte de DiffBoard ne reste en français (démo : tous les spectres)', async () => {
+describe('report language', () => {
+  it('no DiffBoard text remains in French (demo: every spectrum)', async () => {
     setLang('en');
     const { report } = await makeReport(base, head);
     expect(report.lang).toBe('en');
@@ -25,15 +25,20 @@ describe('rapport en anglais', () => {
       ...report.infra.items.flatMap((i) => i.facts),
       ...report.security.signals.map((s) => s.advice),
       ...report.security.sensitiveFiles.map((s) => s.reason),
-      ...report.api.specs.flatMap((s) => s.changes.map((c) => c.detail)),
+      ...report.api.specs.flatMap((s) => s.changes.flatMap((c) => [c.target, c.detail])),
+      ...report.database.migrations.flatMap((m) => m.operations.map((o) => o.detail ?? '')),
       renderMarkdown(report, 'https://example.com/pr-1/'),
     ];
     expect(texts.filter((t) => FRENCH.test(t))).toEqual([]);
   });
 
-  it('français par défaut', async () => {
+  it('English by default, French on request', async () => {
     const { report } = await makeReport({ 'a.ts': 'export const a = 1;\n' }, { 'a.ts': 'export const a = 2;\n' });
-    expect(report.lang).toBe('fr');
-    expect(renderMarkdown(report)).toContain('synthèse d’impact');
+    expect(report.lang).toBe('en');
+    expect(renderMarkdown(report)).toContain('impact summary');
+    setLang('fr');
+    const french = await makeReport({ 'a.ts': 'export const a = 1;\n' }, { 'a.ts': 'export const a = 2;\n' });
+    expect(french.report.lang).toBe('fr');
+    expect(renderMarkdown(french.report)).toContain('synthèse d’impact');
   });
 });

@@ -1,7 +1,7 @@
-// Spectre « Infra & config » : CI/CD, conteneurs, Kubernetes/Helm, Terraform, variables
-// d'environnement et fichiers de configuration. Chaque fichier modifié est résumé en « faits »
-// courts et vérifiables (avant → après), calculés par lecture YAML/JSON ou par regex : aucun LLM.
-// Les problèmes de sécurité (USER root, pull_request_target…) relèvent du spectre sécurité.
+// “Infra & config” spectrum: CI/CD, containers, Kubernetes/Helm, Terraform, environment variables and
+// configuration files. Each changed file is summarized into short, verifiable “facts” (before → after),
+// computed by YAML/JSON reading or regex: no LLM.
+// Security problems (USER root, pull_request_target…) belong to the security spectrum.
 
 import YAML from 'yaml';
 import { isCode } from '../classify.js';
@@ -27,14 +27,14 @@ const dirname = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/'))
 // ───────────────────────────── utilitaires de faits ─────────────────────────────
 
 /**
- * Clé dont la valeur ne doit jamais apparaître dans un fait : mots de passe, jetons, `_authToken` (.npmrc),
- * `signing_key` / `hmacKey` (.tfvars, YAML), DSN, chaînes de connexion. `key` seul (clé de cache) reste lisible.
+  * Key whose value must never appear in a fact: passwords, tokens, `_authToken` (.npmrc),
+  * `signing_key` / `hmacKey` (.tfvars, YAML), DSN, connection strings. `key` alone (cache key) stays readable.
  */
 const SECRET_KEY = /pass(word|wd)?|secret|token|api[_-]?key|private[_-]?key|credential|auth(?!ors?\b)|dsn|connection[_-]?strings?|[^.\s[][_-]?key$/i;
 
 function short(v: unknown): string {
   const s = typeof v === 'string' ? v : v === undefined ? '' : JSON.stringify(v) ?? String(v);
-  // Un jeton collé dans une commande ou une valeur de config n'est jamais recopié en clair.
+  // A token pasted into a command or a config value is never copied in clear text.
   const one = redact(s.replace(/\s+/g, ' ').trim());
   if (!one) return '""';
   return one.length > MAX_VALUE ? `${one.slice(0, MAX_VALUE - 1)}…` : one;
@@ -42,7 +42,7 @@ function short(v: unknown): string {
 
 const blank = (v: unknown) => v === undefined || v === null || v === '';
 
-/** « label : avant → après », « label : après (ajouté) » ou « label : avant → (retiré) ». */
+/** “label: before → after”, “label: after (added)” or “label: before → (removed)”. */
 function change(label: string, before: unknown, after: unknown): string | undefined {
   const b = blank(before) ? undefined : short(before);
   const a = blank(after) ? undefined : short(after);
@@ -52,14 +52,14 @@ function change(label: string, before: unknown, after: unknown): string | undefi
   return tr(`${label} : ${b} → ${a}`, `${label}: ${b} → ${a}`);
 }
 
-/** Différence d'ensembles en conservant l'ordre d'apparition (déterministe). */
+/** Set difference keeping order of appearance (deterministic). */
 function setDiff<T>(before: Iterable<T>, after: Iterable<T>): { added: T[]; removed: T[] } {
   const b = new Set(before);
   const a = new Set(after);
   return { added: [...a].filter((x) => !b.has(x)), removed: [...b].filter((x) => !a.has(x)) };
 }
 
-/** Différence de multiensembles (étapes de CI en double, etc.). */
+/** Multiset difference (duplicate CI steps, etc.). */
 function bagDiff(before: string[], after: string[]): { added: string[]; removed: string[] } {
   const count = new Map<string, number>();
   for (const x of before) count.set(x, (count.get(x) ?? 0) + 1);
@@ -89,7 +89,7 @@ function lineOf(text: string | undefined, test: RegExp | string): number | undef
 
 const firstLine = (s: unknown) => String(s ?? '').trim().split('\n')[0].trim();
 
-/** Aplatissement déterministe d'un objet JSON/YAML en chemins de clés → valeur affichable. */
+/** Deterministic flattening of a JSON/YAML object into key paths → displayable value. */
 function flatten(v: unknown, prefix = '', out = new Map<string, string>(), depth = 0): Map<string, string> {
   if (Array.isArray(v)) {
     if (v.every((x) => x === null || typeof x !== 'object')) out.set(prefix || '(racine)', v.map((x) => String(x)).join(', ') || '[]');
@@ -116,7 +116,7 @@ function mapFacts(
     let a = after.get(k);
     if (b === a) continue;
     if (secret(k)) {
-      // Jamais de valeur sensible dans les faits.
+      // Never a sensitive value in facts.
       if (b !== undefined) b = '••••';
       if (a !== undefined) a = '••••';
     }
@@ -127,7 +127,7 @@ function mapFacts(
   return facts;
 }
 
-/** Repli : lignes ajoutées / retirées (fichiers ligne à ligne : .gitignore, CODEOWNERS…). */
+/** Fallback: added / removed lines (line-by-line files: .gitignore, CODEOWNERS…). */
 function lineFacts(before: string | undefined, after: string | undefined, noun: [string, string] = ['Ligne', 'Line'], max = 10): string[] {
   const norm = (t?: string) => (t ?? '').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   const { added, removed } = setDiff(norm(before), norm(after));
@@ -155,9 +155,9 @@ function parseYamlAll(text: string | undefined): unknown[] {
 }
 
 /**
- * TOML / INI / .properties : `[section]` + `clé = valeur`. `eqOnly` : seul `=` sépare (.npmrc, dont les
- * clés contiennent `:` : `//registry.npmjs.org/:_authToken=…`).
- * ponytail: pas de tableaux multi-lignes ni de tables inline, un vrai parseur TOML si besoin.
+  * TOML / INI / .properties: `[section]` + `key = value`. `eqOnly`: only `=` separates (.npmrc, whose keys
+  * contain `:`: `//registry.npmjs.org/:_authToken=…`).
+  * ponytail: no multi-line arrays nor inline tables, a real TOML parser if needed.
  */
 function parseIni(text: string | undefined, eqOnly = false): Map<string, string> {
   const out = new Map<string, string>();
@@ -209,7 +209,7 @@ const ENV_REFS: RegExp[] = [
   /(?<![\w.])env\s*\(\s*['"]([A-Z][A-Z0-9_]*)['"]/g,
 ];
 
-/** Variables fournies par l'environnement d'exécution : inutile de les documenter. */
+/** Variables provided by the runtime environment: no need to document them. */
 const WELL_KNOWN_ENV = new Set(['NODE_ENV', 'CI', 'HOME', 'PATH', 'PWD', 'TZ', 'LANG', 'USER', 'SHELL', 'TMPDIR', 'TEMP', 'TMP', 'HOSTNAME', 'MODE', 'DEV', 'PROD', 'SSR', 'BASE_URL', 'NEXT_RUNTIME', 'DEBUG']);
 const WELL_KNOWN_PREFIX = /^(GITHUB_|RUNNER_|npm_|VERCEL_|NETLIFY|CF_PAGES|RAILWAY_|RENDER_|K_SERVICE|AWS_LAMBDA_|LAMBDA_|FUNCTIONS_)/;
 
@@ -221,7 +221,7 @@ export function envRefs(line: string): string[] {
 
 const mentions = (text: string | undefined, name: string) => !!text && new RegExp(`(^|[^\\w])${name}([^\\w]|$)`).test(text);
 
-/** Première ligne (1-based) qui lit vraiment la variable dans l'environnement (process.env.X, os.getenv…), pas une simple homonyme. */
+/** First line (1-based) really reading the variable from the environment (process.env.X, os.getenv…), not a mere namesake. */
 function envReadLine(text: string | undefined, name: string): number | undefined {
   if (!mentions(text, name)) return undefined;
   const i = text!.split('\n').findIndex((l) => l.includes(name) && envRefs(l).includes(name));
@@ -254,7 +254,7 @@ function execForm(args: string): string {
   return args;
 }
 
-/** ponytail: on ne suit que la dernière étape (USER, CMD, EXPOSE… sont réinitialisés à chaque FROM), sans résoudre l'héritage `FROM builder`. */
+/** ponytail: only the last stage is followed (USER, CMD, EXPOSE… reset at each FROM), without resolving `FROM builder` inheritance. */
 export function parseDockerfile(text: string | undefined): DockerInfo | undefined {
   if (text === undefined) return undefined;
   const info: DockerInfo = { from: [], stages: [], expose: [], env: new Map(), args: [] };
@@ -442,7 +442,7 @@ function stepsDiff(job: string, before: unknown[], after: unknown[], facts: (str
 }
 
 function ghaTriggers(doc: Obj): string {
-  const on = doc.on; // YAML 1.2 (défaut de la lib `yaml`) : `on` reste une chaîne, pas un booléen.
+  const on = doc.on; // YAML 1.2 (default of the `yaml` lib): `on` stays a string, not a boolean.
   if (typeof on === 'string') return on;
   if (Array.isArray(on)) return on.map(String).join(', ');
   return Object.keys(obj(on)).join(', ');
@@ -497,7 +497,7 @@ function ghaFacts(beforeText: string | undefined, afterText: string | undefined,
     facts.push(change(`runs-on (${name})`, runsOn(o), runsOn(a)));
     facts.push(change(`Permissions (${name})`, ghaPermissions(o.permissions), ghaPermissions(a.permissions)));
     stepsDiff(name, arr(o.steps), arr(a.steps), facts, newSteps);
-    // Paramètres `with:` des actions présentes des deux côtés (ex. node-version 18 → 22).
+    // `with:` parameters of actions present on both sides (e.g. node-version 18 → 22).
     const withOf = (steps: unknown[]) => {
       const out = new Map<string, Obj>();
       for (const s of steps) {
@@ -668,9 +668,9 @@ function k8sFacts(file: string, beforeText: string | undefined, afterText: strin
       }
       for (const name of bc.keys()) if (!containersOf(after).has(name)) facts.push(`${key} — ${tr('conteneur retiré :', 'container removed:')} ${name}`);
     } else {
-      // Service, Ingress, ConfigMap… : chemins modifiés hors métadonnées volatiles.
+      // Service, Ingress, ConfigMap…: changed paths excluding volatile metadata.
       const strip = (r: Obj) => ({ ...r, metadata: { ...obj(r.metadata), annotations: undefined, labels: obj(r.metadata).labels } });
-      // Secret : toutes les valeurs de data / stringData sont sensibles, quel que soit le nom de la clé.
+      // Secret: every value of data / stringData is sensitive, whatever the key name.
       const secret = key.startsWith('Secret/') ? (k: string) => /^(data|stringData)\./.test(k) || SECRET_KEY.test(k) : undefined;
       facts.push(...mapFacts(flatten(strip(before)), flatten(strip(after)), (k) => `${key} — ${k}`, secret));
     }
@@ -687,7 +687,7 @@ interface TfBlock {
   body: string;
 }
 
-/** Nom français, accord féminin (« e »), nom anglais. */
+/** French name, feminine agreement (“e”), English name. */
 const TF_LABEL: Record<string, [string, string, string]> = {
   resource: ['Ressource', 'e', 'Resource'],
   data: ['Source de données', 'e', 'Data source'],
@@ -697,7 +697,7 @@ const TF_LABEL: Record<string, [string, string, string]> = {
   provider: ['Provider', '', 'Provider'],
 };
 
-/** ponytail: blocs de premier niveau repérés par regex + comptage d'accolades (pas de parseur HCL). */
+/** ponytail: top-level blocks located by regex + brace counting (no HCL parser). */
 export function parseTerraform(text: string | undefined): { blocks: TfBlock[]; moved: Set<string> } {
   const blocks: TfBlock[] = [];
   const moved = new Set<string>();
@@ -712,7 +712,7 @@ export function parseTerraform(text: string | undefined): { blocks: TfBlock[]; m
     }
     const body = src.slice(m.index! + m[0].length, end).replace(/\s+/g, ' ').trim();
     if (m[1] === 'moved') {
-      // moved { from = aws_instance.old  to = aws_instance.new } : l'ancienne adresse n'est pas détruite.
+      // moved { from = aws_instance.old  to = aws_instance.new }: the old address is not destroyed.
       const from = /from\s*=\s*([\w.[\]"-]+)/.exec(body)?.[1];
       if (from) moved.add(from);
       continue;
@@ -737,7 +737,7 @@ function terraformFacts(ctx: AnalysisContext, f: FileChange, before: string | un
   const a = parseTerraform(after);
   const bMap = new Map(b.blocks.map((x) => [x.key, x]));
   const aMap = new Map(a.blocks.map((x) => [x.key, x]));
-  // Un bloc retiré ici mais présent dans un autre fichier modifié du même dossier a été déplacé.
+  // A block removed here but present in another changed file of the same folder was moved.
   const dir = dirname(f.path);
   const elsewhere = new Map<string, string>();
   const allMoved = new Set(a.moved);
@@ -822,7 +822,7 @@ function structuredFacts(p: string, before: string | undefined, after: string | 
     return mapFacts(flatten(b), flatten(a));
   }
   if (/\.(toml|ini|cfg|conf|properties)$|(^|\/)\.(editorconfig|npmrc|yarnrc|pypirc)$/i.test(p)) {
-    // pyproject.toml : les dépendances sont détaillées dans l'onglet Dépendances, pas de doublon ici.
+    // pyproject.toml: dependencies are detailed in the Dependencies tab, no duplicate here.
     const keep = (m: Map<string, string>) =>
       basename(p) === 'pyproject.toml' ? new Map([...m].filter(([k]) => !/(^|[.-])(dependencies|requires)(\.|$)/i.test(k))) : m;
     const npmrc = /(^|\/)\.npmrc$/.test(p);
@@ -842,7 +842,7 @@ function structuredFacts(p: string, before: string | undefined, after: string | 
   return undefined;
 }
 
-// ───────────────────────────── catégorisation ─────────────────────────────
+// ───────────────────────────── categorization ─────────────────────────────
 
 const DOCKERFILE = /(^|\/)(Dockerfile[^/]*|[^/]+\.dockerfile)$/i;
 const COMPOSE = /(^|\/)(docker-)?compose[^/]*\.ya?ml$/i;
@@ -852,7 +852,7 @@ const SERVERLESS = /(^|\/)(serverless\.ya?ml|vercel\.json|now\.json|netlify\.tom
 const IAC = /\.bicep$|(^|\/)Pulumi[^/]*\.ya?ml$|(^|\/)cdk\.json$|(^|\/)(ansible|pulumi|cdk)\//i;
 const K8S_PATH = /(^|\/)(k8s|kubernetes|manifests|kustomize|overlays)\/|(^|\/)kustomization\.ya?ml$/i;
 const BUILD = /(^|\/)(package\.json|[tj]sconfig[^/]*\.json|Makefile|CMakeLists\.txt|build\.gradle(\.kts)?|settings\.gradle(\.kts)?|pom\.xml|\.nvmrc|\.node-version|\.python-version|\.tool-versions|\.babelrc(\.json)?|\.npmrc|\.yarnrc(\.yml)?|turbo\.json|nx\.json|lerna\.json|pnpm-workspace\.yaml|deno\.jsonc?|bunfig\.toml)$/;
-/** Manifestes purement « dépendances » : couverts par le spectre Dépendances. */
+/** Purely “dependency” manifests: covered by the Dependencies spectrum. */
 const DEP_MANIFEST = /(^|\/)(requirements[^/]*\.txt|Gemfile|Pipfile|go\.mod|go\.work|Cargo\.toml|composer\.json)$/;
 
 function isK8s(text: string | undefined): boolean {
@@ -1002,7 +1002,7 @@ export async function analyzeInfra(ctx: AnalysisContext): Promise<InfraResult> {
       if (DEP_MANIFEST.test(f.path)) continue;
       const described = describe(ctx, f, findings);
       if (!described) continue;
-      // package.json dont seules les dépendances changent : rien à dire ici (onglet Dépendances).
+      // package.json where only dependencies change: nothing to say here (Dependencies tab).
       if (described.category === 'build' && /(^|\/)package\.json$/.test(f.path) && !described.facts.length && f.status === 'modified') continue;
       items.push({ file: f.path, category: described.category, status: f.status, facts: capFacts(described.facts) });
       const headText = f.status === 'deleted' ? undefined : ctx.readHead(f.path);
@@ -1010,12 +1010,12 @@ export async function analyzeInfra(ctx: AnalysisContext): Promise<InfraResult> {
         if (DEPLOY_STEP.test(step.text)) deploySteps.push({ file: f.path, step, line: lineOf(headText, firstLine(step.label)) });
       }
     } catch {
-      // Un format inattendu ne doit jamais faire échouer le rapport : on liste le fichier sans faits.
+      // An unexpected format must never make the report fail: the file is listed without facts.
       items.push({ file: f.path, category: f.kind === 'ci' ? 'ci' : f.kind === 'infra' ? 'iac' : 'config', status: f.status, facts: [] });
     }
   }
 
-  // Étapes de déploiement / migration ajoutées en CI : un constat par fichier.
+  // Deployment / migration steps added in CI: one finding per file.
   const byFile = new Map<string, typeof deploySteps>();
   for (const d of deploySteps) byFile.set(d.file, [...(byFile.get(d.file) ?? []), d]);
   for (const [file, list] of byFile) {
@@ -1031,7 +1031,7 @@ export async function analyzeInfra(ctx: AnalysisContext): Promise<InfraResult> {
     );
   }
 
-  // Variables nouvellement lues par le code (lignes ajoutées uniquement).
+  // Variables newly read by the code (added lines only).
   const seen = new Set<string>();
   for (const f of ctx.files) {
     if (f.status === 'deleted' || f.binary || f.skippable || !isCode(f.path) || !['source', 'config', 'infra'].includes(f.kind)) continue;

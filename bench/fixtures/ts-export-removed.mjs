@@ -1,4 +1,4 @@
-// Export retiré encore importé (casse), signature incompatible, signature compatible (silence).
+// Removed export still imported (breaks), incompatible signature, compatible signature (silent).
 const lines = (...l) => l.join('\n') + '\n';
 
 export const base = {
@@ -16,5 +16,5 @@ export const expected = {
   must: ['critical:api.export-removed:src/pay.ts', 'warning:api.signature:src/pay.ts'],
   mustNot: [],
   maxFindings: 5,
-  level: 'low', // calibration : 1 critique + 1 avertissement (15 pts) restent sous le seuil medium
+  level: 'low', // calibration: 1 critical + 1 warning (15 pts) stay below the medium threshold
 };

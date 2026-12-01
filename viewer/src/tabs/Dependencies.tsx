@@ -13,7 +13,7 @@ const ECOSYSTEM_LABEL: Record<Ecosystem, string> = {
   composer: 'Composer', gem: 'RubyGems', nuget: 'NuGet', docker: 'Docker', actions: 'GitHub Actions',
 };
 
-/** Classe de badge et libellé de la nature du changement. */
+/** Badge class and label of the kind of change. */
 const KIND: Record<DependencyChange['kind'], { cls: string; label: string }> = {
   added: { cls: 'added', label: tr('Ajoutée', 'Added') },
   removed: { cls: 'removed', label: tr('Retirée', 'Removed') },
@@ -86,7 +86,7 @@ function ChangeRow({ c, manifest, findings }: { c: DependencyChange; manifest: M
         )}
       </td>
       <td class="nowrap">
-        <span class={`tag dep-scope ${c.dev ? 'dev' : 'prod'}`} title={c.section ? `Section : ${c.section}` : undefined}>
+        <span class={`tag dep-scope ${c.dev ? 'dev' : 'prod'}`} title={c.section ? `Section${tr(' : ', ': ')}${c.section}` : undefined}>
           {ci ? 'CI' : c.dev ? 'dev' : 'prod'}
         </span>
       </td>
@@ -97,7 +97,7 @@ function ChangeRow({ c, manifest, findings }: { c: DependencyChange; manifest: M
 function ManifestCard({ manifest, scope, findings }: { manifest: Manifest; scope: Scope; findings: Finding[] }) {
   const changes = manifest.changes.filter((c) => scope === 'all' || (scope === 'dev') === c.dev);
   const majors = manifest.changes.filter((c) => c.bump === 'major').length;
-  // Constats par paquet : leur id se termine par `:<nom du paquet>`.
+  // Findings per package: their id ends with `:<package name>`.
   const byName = (name: string) => findings.filter((f) => f.id.endsWith(`:${manifest.file}:${name}`));
   return (
     <Card
@@ -267,7 +267,7 @@ export function DependenciesTab({ report }: TabProps) {
     <div class="page dep">
       {head}
 
-      {/* Chiffres clés : seulement si un manifeste change (un lockfile seul n'a rien à y montrer). */}
+      {/* Key figures: only if a manifest changes (a lockfile alone has nothing to show there). */}
       {all.length > 0 && (
         <div class="dep-strip card" role="list">
           <div class="dep-strip-item" role="listitem">

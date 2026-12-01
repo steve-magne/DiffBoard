@@ -9,23 +9,23 @@ import type {
 import { finding } from './util.js';
 import { count as plural, tr } from '../i18n.js';
 
-// Spectre « architecture » : graphe des modules de la cartographie avant / après la PR, impact
-// transitif des fichiers modifiés, règles de dépendance violées, cycles introduits et rayon d'impact.
-// Tout est dérivé des graphes d'imports du contexte : aucune heuristique coûteuse, aucun réseau.
+// “Architecture” spectrum: graph of the map modules before / after the PR, transitive impact of the changed
+// files, violated dependency rules, introduced cycles and blast radius.
+// Everything derives from the import graphs of the context: no expensive heuristic, no network.
 
 const MAX_FILE_NODES = 150;
 const MAX_DEPENDENTS = 50;
 const MAX_BLAST = 30;
 const BLAST_WARNING = 25;
 const MAX_EXAMPLES = 10;
-/** Fichiers de DiffBoard lui-même : jamais attribués à un module. */
+/** DiffBoard's own files: never assigned to a module. */
 const TOOL_DIR = '.diffboard/';
 
 type Pair = [string, string];
 
 const SEP = '\u0000';
 const key = (a: string, b: string) => a + SEP + b;
-/** Comparaison par code UTF-16 : indépendante de la locale, donc stable d'une machine à l'autre. */
+/** Comparison by UTF-16 code units: locale-independent, hence stable from one machine to another. */
 const byStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 function push<K, V>(map: Map<K, V[]>, k: K, v: V) {
@@ -43,7 +43,7 @@ function countBy(paths: string[], moduleOf: (p: string) => string): Map<string, 
   return out;
 }
 
-/** Arêtes fichier→fichier d'un graphe, triées. */
+/** File→file edges of a graph, sorted. */
 function filePairs(graph: ImportGraph): Pair[] {
   const out: Pair[] = [];
   for (const from of [...graph.deps.keys()].sort(byStr)) {
@@ -52,7 +52,7 @@ function filePairs(graph: ImportGraph): Pair[] {
   return out;
 }
 
-/** Dépendants transitifs de `start`, niveau par niveau : les plus proches d'abord, ordre stable. */
+/** Transitive dependents of `start`, level by level: closest first, stable order. */
 export function dependentsOf(graph: ImportGraph, start: string): string[] {
   const seen = new Set([start]);
   const out: string[] = [];
@@ -73,7 +73,7 @@ export function dependentsOf(graph: ImportGraph, start: string): string[] {
   return out;
 }
 
-/** Composantes fortement connexes de plus d'un nœud (Tarjan), membres triés. */
+/** Strongly connected components of more than one node (Tarjan), members sorted. */
 export function stronglyConnected(adj: Map<string, Set<string>>): string[][] {
   let counter = 0;
   const index = new Map<string, number>();
@@ -81,7 +81,7 @@ export function stronglyConnected(adj: Map<string, Set<string>>): string[][] {
   const stack: string[] = [];
   const onStack = new Set<string>();
   const out: string[][] = [];
-  // ponytail: récursif ; la profondeur est bornée par le nombre de modules (quelques centaines au plus).
+  // ponytail: recursive; depth is bounded by the number of modules (a few hundred at most).
   const visit = (v: string) => {
     index.set(v, counter);
     low.set(v, counter);
@@ -113,7 +113,7 @@ interface RuleTarget {
   layer?: string;
 }
 
-/** 2 = id de module, 1 = id de couche, 0 = joker `*`, -1 = ne correspond pas. */
+/** 2 = module id, 1 = layer id, 0 = `*` wildcard, -1 = does not match. */
 function ruleScore(selector: string, m: RuleTarget): number {
   if (selector === m.id) return 2;
   if (m.layer !== undefined && selector === m.layer) return 1;
@@ -121,9 +121,9 @@ function ruleScore(selector: string, m: RuleTarget): number {
 }
 
 /**
- * Raison de la règle violée par la dépendance `from → to`, ou undefined.
- * La règle la plus spécifique gagne (module > couche > joker), puis la première déclarée :
- * une règle `allow: true` sur deux modules crée ainsi une exception à un interdit entre couches.
+  * Reason of the rule violated by the dependency `from → to`, or undefined.
+  * The most specific rule wins (module > layer > wildcard), then the first declared:
+  * an `allow: true` rule on two modules thus creates an exception to a ban between layers.
  */
 export function ruleViolation(rules: MapRule[], from: RuleTarget, to: RuleTarget): string | undefined {
   let best: { score: number; rule: MapRule } | undefined;
@@ -137,7 +137,7 @@ export function ruleViolation(rules: MapRule[], from: RuleTarget, to: RuleTarget
   return best.rule.reason ? String(best.rule.reason) : tr(`Dépendance interdite par la cartographie (${best.rule.from} → ${best.rule.to}).`, `Dependency forbidden by the map (${best.rule.from} → ${best.rule.to}).`);
 }
 
-/** Import de `file` (et sa ligne, 1-based) qui se résout vers `target` dans l'environnement `env`. */
+/** Import of `file` (and its line, 1-based) resolving to `target` in the environment `env`. */
 function importOf(env: ResolverEnv, file: string, text: string | undefined, target: string): { imp: RawImport; line?: number } | undefined {
   if (!text) return undefined;
   try {
@@ -147,7 +147,7 @@ function importOf(env: ResolverEnv, file: string, text: string | undefined, targ
       return { imp, line: i >= 0 ? i + 1 : undefined };
     }
   } catch {
-    /* analyse lexicale au mieux : un fichier illisible n'empêche pas le rapport */
+    /* best-effort lexical analysis: an unreadable file does not prevent the report */
   }
   return undefined;
 }
@@ -155,11 +155,11 @@ function importOf(env: ResolverEnv, file: string, text: string | undefined, targ
 const forbidden = (rules: MapRule[]) => new Map(rules.filter((r) => r.allow !== true).map((r) => [`${r.from} → ${r.to}`, r]));
 const allowed = (rules: MapRule[]) => new Set(rules.filter((r) => r.allow === true).map((r) => `${r.from} → ${r.to}`));
 
-/** Ce que la PR retire des garde-fous de la cartographie (règles, zones critiques). */
+/** What the PR removes from the map guardrails (rules, critical areas). */
 function relaxedMap(base: ProjectMap, head: ProjectMap): string[] {
   const out: string[] = [];
   const headForbidden = forbidden(head.rules);
-  for (const [k, r] of forbidden(base.rules)) if (!headForbidden.has(k)) out.push(`${tr('Règle supprimée :', 'Rule removed:')} ${k}${r.reason ? ` (« ${r.reason} »)` : ''}`);
+  for (const [k, r] of forbidden(base.rules)) if (!headForbidden.has(k)) out.push(`${tr('Règle supprimée :', 'Rule removed:')} ${k}${r.reason ? tr(` (« ${r.reason} »)`, ` (“${r.reason}”)`) : ''}`);
   const baseAllowed = allowed(base.rules);
   for (const k of allowed(head.rules)) if (!baseAllowed.has(k)) out.push(`${tr('Exception ajoutée :', 'Exception added:')} ${k}`);
   const headCritical = new Set(head.modules.filter((m) => m.critical).map((m) => m.id));
@@ -187,7 +187,7 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
   const ren = (p: string) => renamed.get(p) ?? p;
   const isTool = (p: string) => p.startsWith(TOOL_DIR);
 
-  // ── Fichiers modifiés par module (un déplacement inter-modules compte pour les deux) ──
+  // ── Changed files per module (a move between modules counts for both) ──
   const changedBy = new Map<string, FileChange[]>();
   for (const f of ctx.files) {
     if (isTool(f.path)) continue;
@@ -196,14 +196,14 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
     if (old !== f.module) push(changedBy, old, f);
   }
 
-  // ── Impact transitif des sources modifiées (graphe head ; base pour les fichiers supprimés) ──
+  // ── Transitive impact of changed sources (head graph; base for deleted files) ──
   const seeds = ctx.files.filter((f) => f.kind === 'source' && !f.skippable && !isTool(f.path));
   const reach = new Map<string, { deps: string[]; direct: number }>();
   const impactedBy = new Map<string, Set<string>>();
   for (const s of seeds) {
     const gone = s.status === 'deleted';
     const graph = gone ? ctx.graph.base : ctx.graph.head;
-    // Pour un fichier supprimé : ses anciens dépendants qui existent encore.
+    // For a deleted file: its former dependents that still exist.
     const alive = (list: Iterable<string>) => (gone ? [...new Set([...list].map(ren))].filter((p) => headSet.has(p)) : [...list]);
     const deps = alive(dependentsOf(graph, s.path));
     reach.set(s.path, { deps, direct: alive(graph.rdeps.get(s.path) ?? []).length });
@@ -216,11 +216,11 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
     }
   }
 
-  // ── Arêtes de modules agrégées depuis les arêtes fichier→fichier ──
+  // ── Module edges aggregated from file→file edges ──
   const headPairs = filePairs(ctx.graph.head);
   const basePairs = filePairs(ctx.graph.base);
   const headKeys = new Set(headPairs.map(([a, b]) => key(a, b)));
-  // Un renommage n'est pas une nouvelle dépendance : la base est comparée avec les nouveaux chemins.
+  // A rename is not a new dependency: the base is compared using the new paths.
   const baseKeys = new Set(basePairs.map(([a, b]) => key(ren(a), ren(b))));
   const agg = new Map<string, { from: string; to: string; head: Pair[]; base: Pair[] }>();
   const slot = (from: string, to: string) => {
@@ -248,11 +248,11 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
     }
   }
 
-  // ── Cycles introduits : composante du head non contenue dans une composante de la base ──
+  // ── Introduced cycles: head component not contained in a base component ──
   const baseCycles = stronglyConnected(baseAdj).map((c) => new Set(c));
   const newCycles = stronglyConnected(headAdj).filter((c) => !baseCycles.some((b) => c.every((m) => b.has(m))));
 
-  // ── Modules : cartographie + modules « hors cartographie » modifiés, impactés ou pris dans un nouveau cycle ──
+  // ── Modules: map + changed “unmapped” modules, impacted ones or caught in a new cycle ──
   const headCount = countBy(ctx.headPaths, moduleOf);
   const baseCount = countBy(ctx.basePaths, moduleOf);
   const defs: MapModule[] = [...map.modules];
@@ -299,8 +299,8 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
   });
   const moduleById = new Map(modules.map((m) => [m.id, m]));
 
-  // Couplage au head, compté entre modules listés : cohérent avec `edges` (un dossier hors
-  // cartographie non concerné par la PR n'apparaît pas, ses liens non plus).
+  // Coupling at the head, counted between listed modules: consistent with `edges` (an unmapped folder not
+  // concerned by the PR does not appear, nor do its links).
   for (const e of agg.values()) {
     const [from, to] = [moduleById.get(e.from), moduleById.get(e.to)];
     if (!e.head.length || !from || !to) continue;
@@ -308,7 +308,7 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
     to.fanIn++;
   }
 
-  // ── Couches : ordre de la cartographie (doublons ignorés), puis couches référencées mais non déclarées ──
+  // ── Layers: map order (duplicates ignored), then layers referenced but not declared ──
   const layers: ArchLayer[] = [];
   const addLayer = (id: string, name: string) => {
     if (!layers.some((l) => l.id === id)) layers.push({ id, name, order: layers.length });
@@ -318,7 +318,7 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
     if (m.layer !== undefined) addLayer(m.layer, defaultLayers().find((l) => l.id === m.layer)?.name ?? m.layer);
   }
 
-  // ── Arêtes listées (entre modules connus) ──
+  // ── Listed edges (between known modules) ──
   const edges: ArchEdge[] = [];
   const newPairsOf = new Map<string, Pair[]>();
   for (const e of [...agg.values()].sort((x, y) => byStr(x.from, y.from) || byStr(x.to, y.to))) {
@@ -339,7 +339,7 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
     newPairsOf.set(key(e.from, e.to), added);
   }
 
-  // ── Graphe de fichiers : fichiers de code modifiés + voisins directs ──
+  // ── File graph: changed code files + direct neighbors ──
   const fileGraph = buildFileGraph(ctx, renamed);
 
   // ── Rayon d'impact ──
@@ -367,7 +367,7 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
   for (const e of edges) {
     if (!e.violation) continue;
     const fresh = newPairsOf.get(key(e.from, e.to)) ?? [];
-    if (e.status !== 'added' && !fresh.length) continue; // violation préexistante : pas le sujet de cette PR
+    if (e.status !== 'added' && !fresh.length) continue; // pre-existing violation: not the topic of this PR
     const target = moduleById.get(e.to)!;
     const [first] = fresh.length ? fresh : (e.imports ?? []);
     const where = first ? importOf(ctx.env.head, first[0], ctx.readHead(first[0]), first[1]) : undefined;
@@ -413,7 +413,7 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
   }
 
   for (const b of blastRadius) {
-    // Seuls les dépendants qui existaient avant la PR comptent : du code tout neuf n'est pas « impacté ».
+    // Only dependents that existed before the PR count: brand new code is not “impacted”.
     const existing = (reach.get(b.file)?.deps ?? []).filter((d) => ctx.fileByPath.get(d)?.status !== 'added').length;
     if (existing < BLAST_WARNING) continue;
     const mods = b.modules.map(nameOf);
@@ -479,7 +479,7 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
       try {
         relaxed = relaxedMap(validateMap(YAML.parse(ctx.readBase(MAP_FILE) ?? '')), map);
       } catch {
-        /* cartographie de base invalide : rien à comparer */
+        /* invalid base map: nothing to compare */
       }
       if (relaxed.length) {
         report(
@@ -501,22 +501,22 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
   return { layers, modules, edges, fileGraph, blastRadius, newCycles, findings };
 }
 
-/** Nom significatif d'un fichier pour le filtre lexical : `lib/db.ts` → db, `cart/index.ts` → cart. */
+/** Meaningful name of a file for the lexical filter: `lib/db.ts` → db, `cart/index.ts` → cart. */
 function stemOf(p: string): string {
   const parts = p.split('/');
   const name = parts[parts.length - 1].replace(/\.[^.]+$/, '');
   return ['index', '__init__', 'mod', 'main'].includes(name) && parts.length > 1 ? parts[parts.length - 2] : name;
 }
 
-/** Imports du head qui visaient un fichier supprimé (ou renommé) et ne se résolvent plus. */
+/** Head imports that targeted a deleted (or renamed) file and no longer resolve. */
 function brokenImports(ctx: AnalysisContext, headSet: Set<string>): { importer: string; gone: string; spec: string; line?: number }[] {
   const gone = new Set(ctx.basePaths.filter((p) => !headSet.has(p)));
   if (!gone.size) return [];
   const candidates = new Set<string>();
   for (const d of gone) for (const x of ctx.graph.base.rdeps.get(d) ?? []) candidates.add(x);
-  // Le graphe de base réutilise les dépendances du head pour les fichiers inchangés : leurs imports vers
-  // un fichier disparu n'y figurent donc pas. On les retrouve par un filtre lexical sur les specs.
-  // ponytail: ré-extraction des imports des fichiers inchangés, seulement quand la PR supprime des fichiers.
+  // The base graph reuses the head dependencies for unchanged files: their imports to a vanished file therefore
+  // do not appear in it. They are found with a lexical filter on the specifiers.
+  // ponytail: imports of unchanged files are re-extracted, only when the PR deletes files.
   const stems = new Set([...gone].map(stemOf));
   const parse = (file: string) => {
     try {
@@ -540,7 +540,7 @@ function brokenImports(ctx: AnalysisContext, headSet: Set<string>): { importer: 
         const i = text.split('\n').findIndex((l) => l.includes(imp.spec));
         for (const t of targets) out.push({ importer, gone: t, spec: imp.spec, line: i >= 0 ? i + 1 : undefined });
       } catch {
-        /* analyse lexicale au mieux */
+        /* best-effort lexical analysis */
       }
     }
   }
@@ -548,7 +548,7 @@ function brokenImports(ctx: AnalysisContext, headSet: Set<string>): { importer: 
   return out.filter((b) => !seen.has(key(b.importer, b.gone)) && seen.add(key(b.importer, b.gone)));
 }
 
-/** Fichiers de code modifiés + voisins directs (dépendances et dépendants), plafonné à MAX_FILE_NODES. */
+/** Changed code files + direct neighbors (dependencies and dependents), capped at MAX_FILE_NODES. */
 function buildFileGraph(ctx: AnalysisContext, renamed: Map<string, string>): ArchitectureResult['fileGraph'] {
   const { head, base } = ctx.graph;
   const ren = (p: string) => renamed.get(p) ?? p;
@@ -561,7 +561,7 @@ function buildFileGraph(ctx: AnalysisContext, renamed: Map<string, string>): Arc
   const nodes = new Map<string, FileNode>();
   for (const f of changed.slice(0, MAX_FILE_NODES)) nodes.set(f.path, { id: f.path, module: f.module, status: 'changed', change: f.status });
 
-  // Voisins : dépendants (impactés) avant dépendances (contexte), puis par nombre de liens.
+  // Neighbors: dependents (impacted) before dependencies (context), then by number of links.
   const neighbours = new Map<string, { impacted: boolean; links: number }>();
   const touch = (p: string, impacted: boolean) => {
     if (nodes.has(p)) return;

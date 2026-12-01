@@ -3,9 +3,9 @@ import type { ApiSpecChange } from '../../types/index.js';
 import { cmp } from '../util.js';
 import { tr } from '../../i18n.js';
 
-// Diff structurel de contrats OpenAPI 3 / Swagger 2. Le sens compte : ce qui est cassant pour une
-// requête (champ obligatoire ajouté) ne l'est pas pour une réponse, et inversement.
-// ponytail: oneOf/anyOf, `nullable` et `$ref` externes (autres fichiers) ne sont pas comparés.
+// Structural diff of OpenAPI 3 / Swagger 2 contracts. Direction matters: what is breaking for a
+// request (added required field) is not for a response, and vice versa.
+// ponytail: oneOf/anyOf, `nullable` and external `$ref` (other files) are not compared.
 
 type Json = any;
 type Dir = 'request' | 'response';
@@ -14,16 +14,16 @@ const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'tr
 
 export function looksLikeOpenApi(text: string | undefined): boolean {
   if (!text) return false;
-  // Clé de PREMIER niveau suivie d'une version : YAML (`openapi: 3.0.3`) ou JSON, éventuellement minifié
-  // (`{"openapi":"3.0.3",…}`). Un service compose `swagger:` ou une option `openapi: { enabled: true }` n'en est pas un.
+  // TOP-level key followed by a version: YAML (`openapi: 3.0.3`) or JSON, possibly minified
+  // (`{"openapi":"3.0.3",…}`). A `swagger:` compose service or an `openapi: { enabled: true }` option is not one.
   return /^["']?(openapi|swagger)["']?\s*:\s*["']?\d/m.test(text) || /"(openapi|swagger)"\s*:\s*"\d/.test(text.slice(0, 4000));
 }
 
 const VERSION = (v: unknown) => typeof v === 'string' || typeof v === 'number';
 
 /**
- * Document OpenAPI / Swagger lu, `null` s'il en a l'air mais que le YAML/JSON est invalide,
- * undefined si ce n'est pas un contrat (document lisible sans `openapi` / `swagger` de premier niveau).
+  * OpenAPI / Swagger document read, `null` if it looks like one but the YAML/JSON is invalid,
+  * undefined if it is not a contract (readable document without top-level `openapi` / `swagger`).
  */
 export function readOpenApi(file: string, text: string | undefined): Json | null | undefined {
   if (!looksLikeOpenApi(text)) return undefined;
@@ -50,7 +50,7 @@ function pointer(doc: Json, ref: string): Json {
   return node;
 }
 
-/** Suit les `$ref` locaux (chaînes de références comprises, bornées). */
+/** Follows local `$ref` (reference chains included, bounded). */
 function deref(doc: Json, node: Json): { node: Json; ref?: string } {
   let ref: string | undefined;
   for (let hops = 0; node && typeof node === 'object' && typeof node.$ref === 'string' && hops < 20; hops++) {
@@ -60,7 +60,7 @@ function deref(doc: Json, node: Json): { node: Json; ref?: string } {
   return { node: node && typeof node === 'object' ? node : undefined, ref };
 }
 
-/** Aplatis `allOf` (propriétés et `required` fusionnés). */
+/** Flattens `allOf` (merged properties and `required`). */
 function flatten(doc: Json, node: Json, depth = 0): Json {
   const { node: s } = deref(doc, node);
   if (!s || !Array.isArray(s.allOf) || depth > 6) return s;
@@ -89,13 +89,13 @@ function typeOf(s: Json): string | undefined {
 
 interface Rel {
   kind: ApiSpecChange['kind'];
-  /** Chemin relatif au schéma comparé : `.currency`, `[].id`, `''`. */
+  /** Path relative to the compared schema: `.currency`, `[].id`, `''`. */
   sub: string;
   detail: string;
   breaking: boolean;
 }
 
-/** Comparateur de schémas mémoïsé par paire de `$ref`, protégé contre les cycles. */
+/** Schema comparator memoized by `$ref` pair, protected against cycles. */
 class SchemaDiff {
   private memo = new Map<string, Rel[]>();
   private stack = new Set<string>();
@@ -107,13 +107,13 @@ class SchemaDiff {
     if (--this.budget < 0 || depth > 15) return [];
     const ra = deref(this.a, x);
     const rb = deref(this.b, y);
-    // Mémo seulement si les DEUX côtés sont des `$ref` : face à un schéma inline, le même `$ref` donne un
-    // résultat différent à chaque opération (extraction d'un schéma partagé, par exemple).
+    // Memoize only if BOTH sides are `$ref`: against an inline schema, the same `$ref` gives a
+    // different result for each operation (extraction of a shared schema, for instance).
     const key = ra.ref && rb.ref ? `${dir}|${ra.ref}|${rb.ref}` : undefined;
     if (key) {
       const hit = this.memo.get(key);
       if (hit) return hit;
-      if (this.stack.has(key)) return []; // cycle : déjà en cours de comparaison plus haut
+      if (this.stack.has(key)) return []; // cycle: already being compared higher up
       this.stack.add(key);
     }
     const out = this.compare(flatten(this.a, ra.node), flatten(this.b, rb.node), dir, depth);
@@ -195,7 +195,7 @@ interface Operation {
   params: Map<string, Json>;
 }
 
-/** Opérations indexées par `METHODE /chemin` (segments `{param}` normalisés pour l'appariement). */
+/** Operations indexed by `METHOD /path` (`{param}` segments normalized for matching). */
 function operations(doc: Json): Map<string, Operation> {
   const out = new Map<string, Operation>();
   const paths = doc?.paths && typeof doc.paths === 'object' ? doc.paths : {};
@@ -216,7 +216,7 @@ function operations(doc: Json): Map<string, Operation> {
   return out;
 }
 
-/** Opérations décrites par le contrat : `{ method: 'GET', path: '/orders/{id}' }`. */
+/** Operations described by the contract: `{ method: 'GET', path: '/orders/{id}' }`. */
 export function operationList(doc: Json): { method: string; path: string }[] {
   return [...operations(doc ?? {}).values()].map((o) => {
     const sp = o.label.indexOf(' ');
@@ -252,7 +252,7 @@ const paramSchema = (p: Json) => p.schema ?? (p.type ? { type: p.type, enum: p.e
 function security(doc: Json, op: Json): string {
   const reqs = Array.isArray(op.security) ? op.security : Array.isArray(doc.security) ? doc.security : [];
   return reqs
-    .map((r: Json) => Object.keys(r ?? {}).sort().map((k) => (Array.isArray(r[k]) && r[k].length ? `${k}(${[...r[k]].sort().join(',')})` : k)).join(' + ') || 'aucune')
+    .map((r: Json) => Object.keys(r ?? {}).sort().map((k) => (Array.isArray(r[k]) && r[k].length ? `${k}(${[...r[k]].sort().join(',')})` : k)).join(' + ') || tr('aucune', 'none'))
     .sort()
     .join(' | ');
 }
@@ -292,7 +292,7 @@ export function diffOpenApi(a: Json | undefined, b: Json | undefined): OpenApiDi
     if (oa.label !== ob.label) push('modified', label, tr(`Paramètre de chemin renommé (${oa.label})`, `Path parameter renamed (${oa.label})`), false);
     if (!oa.op.deprecated && ob.op.deprecated) push('modified', label, tr('Opération dépréciée', 'Operation deprecated'), false);
 
-    // Paramètres (les paramètres de chemin sont couverts par l'appariement des chemins).
+    // Parameters (path parameters are covered by path matching).
     for (const k of [...new Set([...oa.params.keys(), ...ob.params.keys()])].sort()) {
       const [where, name] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
       if (where === 'path' || where === 'body') continue;
@@ -312,7 +312,7 @@ export function diffOpenApi(a: Json | undefined, b: Json | undefined): OpenApiDi
       for (const r of sd.diff(paramSchema(pa), paramSchema(pb), 'request')) push(r.kind, target + r.sub, r.detail, r.breaking);
     }
 
-    // Corps de requête.
+    // Request body.
     const ba = requestBody(docA, oa);
     const bb = requestBody(docB, ob);
     if (!ba && bb) push('added', `${label} · body`, bb.required ? tr('Corps de requête obligatoire ajouté', 'Required request body added') : tr('Corps de requête optionnel ajouté', 'Optional request body added'), bb.required);
@@ -322,23 +322,23 @@ export function diffOpenApi(a: Json | undefined, b: Json | undefined): OpenApiDi
       for (const r of sd.diff(ba.schema, bb.schema, 'request')) push(r.kind, `${label} · body${r.sub}`, r.detail, r.breaking);
     }
 
-    // Réponses.
+    // Responses.
     const ra = responses(docA, oa.op);
     const rb = responses(docB, ob.op);
     for (const code of [...new Set([...ra.keys(), ...rb.keys()])].sort()) {
-      const target = `${label} · réponse ${code}`;
+      const target = `${label} · ${tr('réponse', 'response')} ${code}`;
       if (!rb.has(code)) push('removed', target, tr(`Code de réponse ${code} retiré`, `Response code ${code} removed`), /^2/.test(code));
       else if (!ra.has(code)) push('added', target, tr(`Nouveau code de réponse ${code}`, `New response code ${code}`), false);
       else for (const r of sd.diff(ra.get(code), rb.get(code), 'response')) push(r.kind, target + r.sub, r.detail, r.breaking);
     }
 
-    // Sécurité effective (opération ou globale).
+    // Effective security (operation or global).
     const sa = security(docA, oa.op);
     const sb = security(docB, ob.op);
     if (sa !== sb) push('modified', `${label} · ${tr('sécurité', 'security')}`, `${tr('Sécurité :', 'Security:')} ${sa || tr('aucune', 'none')} → ${sb || tr('aucune', 'none')}`, !sa && !!sb);
   }
 
-  // Schémas nommés ajoutés / retirés (leurs modifications apparaissent via les opérations qui les utilisent).
+  // Named schemas added / removed (their modifications show through the operations using them).
   const schemas = (d: Json) => (d.components?.schemas && typeof d.components.schemas === 'object' ? d.components.schemas : d.definitions && typeof d.definitions === 'object' ? d.definitions : {});
   const prefix = docB.definitions || docA.definitions ? 'definitions' : 'components.schemas';
   const sa = schemas(docA);

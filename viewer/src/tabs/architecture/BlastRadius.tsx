@@ -7,7 +7,7 @@ import type { Selection } from './elements';
 import { moduleName, type ArchIndex } from './Inspector';
 import { tr } from '../../../../src/i18n.js';
 
-// Tableau « Rayon d'impact » : fichiers modifiés les plus importés (dépendants transitifs au head).
+// “Blast radius” table: changed files imported the most (transitive dependents at the head).
 
 const MAX_MODULES = 4;
 

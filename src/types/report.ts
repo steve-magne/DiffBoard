@@ -13,13 +13,13 @@ export const REPORT_VERSION = 1;
 export interface Report {
   version: typeof REPORT_VERSION;
   tool: { name: 'diffboard'; version: string };
-  /** Langue des textes du rapport (constats, synthèses) et du viewer. Absente : français. */
+  /** Language of the report texts (findings, summaries) and of the viewer. Absent: English. */
   lang?: 'fr' | 'en';
-  /** Date du commit head : le rapport ne dépend pas de l'heure d'exécution. */
+  /** Date of the head commit: the report does not depend on the execution time. */
   generatedAt: string;
   repo: { name: string; url?: string };
   project: { name: string; description?: string };
-  /** Origine de la cartographie : versionnée (`.diffboard/map.yml`) ou détectée à la volée. */
+  /** Origin of the project map: versioned (`.diffboard/map.yml`) or detected on the fly. */
   map: { source: 'file' | 'auto'; modules: number; layers: number };
   pr?: PullRequestInfo;
   base: CommitInfo;

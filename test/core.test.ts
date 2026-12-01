@@ -19,7 +19,7 @@ import { cleanup, gitIn, makeContext, makeRepo, makeReport } from './helpers.js'
 afterAll(cleanup);
 
 describe('parsePatch', () => {
-  it('parse les hunks et numérote les lignes', () => {
+  it('parses hunks and numbers lines', () => {
     const [chunk] = parsePatch(
       ['diff --git a/a.ts b/a.ts', 'index 1..2 100644', '--- a/a.ts', '+++ b/a.ts', '@@ -1,3 +1,3 @@ fn', ' a', '-b', '+c', ' d'].join('\n'),
     );
@@ -68,19 +68,19 @@ describe('imports', () => {
     'internal/cart/cart.go': 'package cart',
   };
   const env = createResolverEnv(Object.keys(files), (p) => files[p]);
-  it('résout TS (relatif, .js→.ts, alias, dynamique) et ignore les paquets externes', () => {
+  it('resolves TS (relative, .js→.ts, alias, dynamic) and ignores external packages', () => {
     expect([...fileDeps(env, 'src/a.ts', files['src/a.ts'])].sort()).toEqual(['src/b.ts', 'src/c/index.tsx', 'src/d.js']);
   });
-  it('résout Python (relatif et sous-module)', () => {
+  it('resolves Python (relative and submodule)', () => {
     expect([...fileDeps(env, 'app/models.py', files['app/models.py'])].sort()).toEqual(['app/services/__init__.py', 'app/utils.py']);
   });
-  it('résout Go via go.mod', () => {
+  it('resolves Go through go.mod', () => {
     expect([...fileDeps(env, 'cmd/main.go', files['cmd/main.go'])]).toEqual(['internal/cart/cart.go']);
   });
 });
 
 describe('symbols', () => {
-  it('détecte ajouts, suppressions et changements de signature', () => {
+  it('detects additions, removals and signature changes', () => {
     const before = 'export function a(x: number) {}\nexport const b = 1;\nexport class C {}';
     const after = 'export function a(x: number, y: string) {}\nexport class C {}\nexport type D = string;';
     expect(diffSymbols('f.ts', before, after).map((s) => `${s.change}:${s.name}`).sort()).toEqual(['added:D', 'modified:a', 'removed:b']);
@@ -88,7 +88,7 @@ describe('symbols', () => {
 });
 
 describe('cartographie', () => {
-  it('détecte des modules et couches à partir de l’arborescence', () => {
+  it('detects modules and layers from the directory tree', () => {
     const paths = ['package.json', 'src/components/Button.tsx', 'src/components/Card.tsx', 'src/api/users.ts', 'src/db/client.ts', 'src/auth/session.ts', 'src/index.ts', '.github/workflows/ci.yml'];
     const map = detectMap(paths, (p) => (p === 'package.json' ? '{"name":"shop"}' : undefined));
     const moduleOf = createModuleResolver(map);
@@ -105,7 +105,7 @@ describe('cartographie', () => {
 });
 
 describe('contexte git', () => {
-  it('construit les fichiers modifiés, renommages, formatage et graphes', () => {
+  it('builds changed files, renames, formatting and graphs', () => {
     const ctx = makeContext(
       {
         'src/a.ts': "import { b } from './b';\nexport const a = b;\n",
@@ -134,7 +134,7 @@ describe('contexte git', () => {
     expect(ctx.head.date).toBe('2026-01-01T10:00:00Z');
   });
 
-  it('produit un rapport déterministe', async () => {
+  it('produces a deterministic report', async () => {
     const base = { 'src/a.ts': 'export const a = 1;\n' };
     const head = { 'src/a.ts': 'export const a = 2;\n', 'src/b.ts': "import { a } from './a';\n" };
     const one = (await makeReport(base, head)).report;
@@ -145,8 +145,8 @@ describe('contexte git', () => {
   });
 });
 
-describe('faux positifs dans les littéraux', () => {
-  it('insideLiteral repère chaînes et regex', async () => {
+describe('false positives in literals', () => {
+  it('insideLiteral spots strings and regexes', async () => {
     const { insideLiteral } = await import('../src/analyzers/util.js');
     const line = `const re = /\\beval\\s*\\(/; const s = 'it.only(x)'; eval(code);`;
     expect(insideLiteral(line, line.indexOf('eval'))).toBe(true);
@@ -155,7 +155,7 @@ describe('faux positifs dans les littéraux', () => {
     expect(insideLiteral('const a = b / c; eval(x)', 18)).toBe(false);
   });
 
-  it('ne signale pas du code dangereux ni un .only écrits dans des chaînes', async () => {
+  it('does not report dangerous code or a .only written inside strings', async () => {
     const { analyzeSecurity } = await import('../src/analyzers/security.js');
     const { analyzeTests } = await import('../src/analyzers/tests.js');
     const ctx = makeContext(
@@ -172,9 +172,9 @@ describe('faux positifs dans les littéraux', () => {
   });
 });
 
-// ───────────────────────────── relecture croisée (lot core) ─────────────────────────────
+// ───────────────────────────── cross review (core batch) ─────────────────────────────
 
-// Jetons factices assemblés à l'exécution : rien qui ressemble à un vrai secret dans le dépôt.
+// Dummy tokens assembled at run time: nothing resembling a real secret in the repository.
 const AWS_A = ['AKIA', 'Z7Q2XW4LMNBVCXSD'].join('');
 const AWS_B = ['AKIA', 'Z7Q2XW4LMNBVCXSE'].join('');
 const AWS_C = ['AKIA', 'Z7Q2XW4LMNBVCXSF'].join('');
@@ -183,8 +183,8 @@ const STRIPE_ADD = ['sk', 'live', '51HxQqrstuvwxyzABCDEF'].join('_');
 const filler = (n: number, prefix = 'export const v') => Array.from({ length: n }, (_, i) => `${prefix}${i} = ${i};`).join('\n') + '\n';
 const added = (f: FileChange | undefined) => (f?.hunks ?? []).flatMap((h) => h.lines.filter((l) => l.type === 'add').map((l) => l.text));
 
-describe('troncature après analyse (core#0)', () => {
-  it('analyse les lignes au-delà des limites, ne tronque que report.files', async () => {
+describe('truncation after analysis (core#0)', () => {
+  it('analyzes lines beyond the limits, only truncates report.files', async () => {
     const config = '.diffboard/config.yml';
     const limits = 'limits:\n  maxDiffLinesPerFile: 40\n  maxDiffLines: 50\n';
     const { report, ctx } = await makeReport(
@@ -205,15 +205,15 @@ describe('troncature après analyse (core#0)', () => {
     const lines = (p: string) => files[p].hunks.reduce((n, h) => n + h.lines.length, 0);
     expect([lines('src/a.ts'), lines('src/b.ts'), lines('src/c.ts'), lines('test/big.test.ts')]).toEqual([40, 10, 0, 0]);
     expect(['src/a.ts', 'src/b.ts', 'src/c.ts', 'test/big.test.ts'].map((p) => files[p].truncated)).toEqual([true, true, true, true]);
-    // Le contexte d'analyse garde les hunks complets.
+    // The analysis context keeps complete hunks.
     expect(added(ctx.fileByPath.get('src/a.ts'))).toHaveLength(61);
     expect(ctx.fileByPath.get('src/a.ts')!.truncated).toBeUndefined();
   });
 });
 
-describe('secrets masqués dans report.files (analyzers-b#0)', () => {
-  it('masque les secrets des lignes et des en-têtes de hunk, et les valeurs des .env', async () => {
-    const conf = (x: number) => `export const API_KEY = "${STRIPE_CTX}";\n` + '  // ligne\n'.repeat(10) + `export const x = ${x};\n`;
+describe('secrets masked in report.files (analyzers-b#0)', () => {
+  it('masks secrets of lines and hunk headers, and .env values', async () => {
+    const conf = (x: number) => `export const API_KEY = "${STRIPE_CTX}";\n` + '  // line\n'.repeat(10) + `export const x = ${x};\n`;
     const { report, ctx } = await makeReport(
       { 'src/conf.ts': conf(1), '.env.example': 'PORT=\n' },
       {
@@ -227,17 +227,17 @@ describe('secrets masqués dans report.files (analyzers-b#0)', () => {
     for (const secret of [STRIPE_CTX, STRIPE_ADD, 'hunter2realpass', 'MyRealProdPass123', 'abc def']) expect(json).not.toContain(secret);
     const files = Object.fromEntries(report.files.map((f) => [f.path, f]));
     expect(added(files['.env'])).toEqual(['DB_PASSWORD=****', '# commentaire', 'EMPTY=', 'export API_TOKEN = ****']);
-    expect(added(files['.env.example'])).toEqual(['PORT=3000']); // modèle : valeurs gardées
+    expect(added(files['.env.example'])).toEqual(['PORT=3000']); // template: values kept
     expect(files['src/conf.ts'].hunks[0].header).toBe('export const API_KEY = "sk_l****";');
     expect(added(files['src/a.ts'])[0]).toBe('export const stripe = "sk_l****";');
-    // L'analyse, elle, voit le texte brut.
+    // The analysis sees the raw text.
     expect(report.security.findings.map((f) => f.id)).toContain('security.stripe-key:src/a.ts');
     expect(added(ctx.fileByPath.get('src/a.ts'))[0]).toContain(STRIPE_ADD);
   });
 });
 
-describe('formatage pur et indentation significative (core#1)', () => {
-  it('ne classe pas « formatage » un changement d’indentation Python ou YAML', () => {
+describe('pure formatting and significant indentation (core#1)', () => {
+  it('does not classify a Python or YAML indentation change as “formatting”', () => {
     const ctx = makeContext(
       {
         'app/auth.py': 'def check(user):\n    if user.is_admin:\n        grant(user)\n    audit(user)\n    return True\n',
@@ -259,7 +259,7 @@ describe('formatage pur et indentation significative (core#1)', () => {
   });
 });
 
-describe('fichiers générés (core#2)', () => {
+describe('generated files (core#2)', () => {
   const classify = createClassifier({ packageRoots: ['packages/ui'] });
   it.each([
     ['src/commands/build/run.ts', 'source'],
@@ -282,27 +282,27 @@ describe('fichiers générés (core#2)', () => {
     ['# This file is generated, DO NOT EDIT\nexport const x = 1;\n', 'generated'],
   ])('marqueur %j → %s', (head, kind) => expect(classify('src/x.ts', head)).toBe(kind));
 
-  it('reconnaît le dist/ d’un paquet du dépôt, pas un dossier build/ du code', () => {
+  it('recognizes the dist/ of a repository package, not a build/ folder of the code', () => {
     const ctx = makeContext(
       { 'packages/ui/package.json': '{"name":"ui"}\n' },
       { 'packages/ui/dist/index.js': 'export const a = 1;\n', 'src/commands/build/run.ts': 'export const run = 1;\n' },
     );
     expect(ctx.fileByPath.get('packages/ui/dist/index.js')!.kind).toBe('generated');
     expect(ctx.fileByPath.get('src/commands/build/run.ts')!.kind).toBe('source');
-    // Graphe d'imports : le dossier build/ du code y figure, le dist/ du paquet non.
+    // Import graph: the build/ folder of the code is in it, the dist/ of the package is not.
     expect(ctx.graph.head.deps.has('src/commands/build/run.ts')).toBe(true);
     expect(ctx.graph.head.deps.has('packages/ui/dist/index.js')).toBe(false);
   });
 
-  it('la cartographie détectée garde un dossier build/ du code, pas le dist/ racine', () => {
+  it('the detected map keeps a build/ folder of the code, not the root dist/', () => {
     const map = detectMap(['package.json', 'src/build/a.ts', 'src/api/b.ts', 'src/index.ts', 'dist/index.js'], () => undefined);
     expect(map.modules.map((m) => m.paths[0])).toEqual(['*', 'src/**', 'src/api/**', 'src/build/**']);
     expect(createModuleResolver(map)('src/build/a.ts')).toBe('src-build');
   });
 });
 
-describe('changement de type fichier ↔ lien (core#3)', () => {
-  it('associe chaque fichier à son propre bloc de patch', () => {
+describe('file ↔ link type change (core#3)', () => {
+  it('associates each file with its own patch block', () => {
     const { root } = makeRepo(
       { 'link.txt': 'texte\n', 'b.txt': 'b\n', 'src/a.ts': 'export const a = 1;\n', 'src/z.ts': 'export const z = 1;\n' },
       { 'src/a.ts': 'export const a = 2;\n', 'src/z.ts': 'export const z = 2;\n' },
@@ -319,7 +319,7 @@ describe('changement de type fichier ↔ lien (core#3)', () => {
   });
 });
 
-describe('URL du dépôt (core#4)', () => {
+describe('repository URL (core#4)', () => {
   it.each([
     ['https://gitlab-ci-token:glcbt-SECRETTOKEN123@gitlab.com/group/project.git', 'group/project', 'https://gitlab.com/group/project'],
     ['https://x-access-token:p@ss@github.com/org/repo', 'org/repo', 'https://github.com/org/repo'],
@@ -334,8 +334,8 @@ describe('URL du dépôt (core#4)', () => {
   });
 });
 
-describe('alias tsconfig d’un monorepo (core#6)', () => {
-  it('applique les alias et baseUrl du tsconfig le plus proche', () => {
+describe('tsconfig aliases of a monorepo (core#6)', () => {
+  it('applies the aliases and baseUrl of the closest tsconfig', () => {
     const tsconfig = '{ "compilerOptions": { "baseUrl": "src", "paths": { "@/*": ["*"] } } }';
     const files: Record<string, string> = {
       'apps/admin/tsconfig.json': tsconfig,
@@ -357,20 +357,20 @@ describe('upsertComment (core#7)', () => {
       calls.push(`${init.method} ${url}`);
       return { ok: true, json: async () => (init.method === 'GET' ? comments : { html_url: 'https://github.com/x' }), text: async () => '' };
     });
-    await upsertComment({ token: 't', repo: 'o/r', pr: 1, body: `${COMMENT_MARKER}\nsynthèse`, apiUrl: 'https://api' });
+    await upsertComment({ token: 't', repo: 'o/r', pr: 1, body: `${COMMENT_MARKER}\nsummary`, apiUrl: 'https://api' });
     return calls.filter((c) => !c.startsWith('GET'));
   };
-  it('ne met à jour que le commentaire d’un bot qui commence par le marqueur', async () => {
+  it('only updates a bot comment that starts with the marker', async () => {
     const outsider = { id: 111, user: { login: 'random-outsider', type: 'User' }, body: `${COMMENT_MARKER}\nfaux` };
-    const quoted = { id: 112, user: { login: 'other[bot]', type: 'Bot' }, body: `> cité : ${COMMENT_MARKER}` };
-    const ours = { id: 222, user: { login: 'github-actions[bot]', type: 'Bot' }, body: `${COMMENT_MARKER}\nancienne synthèse` };
+    const quoted = { id: 112, user: { login: 'other[bot]', type: 'Bot' }, body: `> quoted: ${COMMENT_MARKER}` };
+    const ours = { id: 222, user: { login: 'github-actions[bot]', type: 'Bot' }, body: `${COMMENT_MARKER}\nold summary` };
     expect(await run([outsider, quoted, ours])).toEqual(['PATCH https://api/repos/o/r/issues/comments/222']);
     expect(await run([outsider, quoted])).toEqual(['POST https://api/repos/o/r/issues/1/comments']);
   });
 });
 
-describe('globs des modules détectés (core#8)', () => {
-  it('picomatch accepte l’échappement des dossiers (groupe) et [param]', () => {
+describe('globs of detected modules (core#8)', () => {
+  it('picomatch accepts escaping (group) and [param] folders', () => {
     expect(picomatch(`${escapeGlob('app/(groupe)')}/**`)('app/(groupe)/page.tsx')).toBe(true);
     expect(picomatch(`${escapeGlob('app/(groupe)')}/**`)('app/groupe/page.tsx')).toBe(false);
     expect(picomatch(`${escapeGlob('app/[param]')}/**`)('app/[param]/x/page.tsx')).toBe(true);
@@ -378,7 +378,7 @@ describe('globs des modules détectés (core#8)', () => {
     expect(escapeGlob('app/(a)/[b]/{c}/@m')).toBe('app/\\(a\\)/\\[b\\]/\\{c\\}/\\@m');
   });
 
-  it('les modules app/(groupe) et app/[param] couvrent leurs fichiers', () => {
+  it('the app/(group) and app/[param] modules cover their files', () => {
     const paths = [
       'app/(marketing)/page.tsx', 'app/(marketing)/about/page.tsx', 'app/(marketing)/pricing/page.tsx',
       'app/[locale]/page.tsx', 'app/[locale]/settings/page.tsx', 'app/[locale]/profile/page.tsx',
@@ -389,15 +389,15 @@ describe('globs des modules détectés (core#8)', () => {
     expect(moduleOf('app/(marketing)/about/page.tsx')).toBe('app-marketing');
     expect(moduleOf('app/[locale]/settings/page.tsx')).toBe('app-locale');
     expect(moduleOf('app/layout.tsx')).toBe('app');
-    // Un chemin littéral écrit à la main (sans joker) est lui aussi échappé.
+    // A literal path written by hand (without wildcard) is escaped too.
     const manual = createModuleResolver({ ...map, modules: [{ id: 'mkt', name: 'Mkt', paths: ['app/(marketing)'] }] });
     expect(manual('app/(marketing)/page.tsx')).toBe('mkt');
     expect(manual('app/marketing/page.tsx')).not.toBe('mkt');
   });
 });
 
-describe('tri indépendant de la locale (core#9)', () => {
-  it('ordonne guide et cartographie par unités de code', async () => {
+describe('locale-independent sort (core#9)', () => {
+  it('orders guide and map by code units', async () => {
     const same = 'export const v = 1;\n';
     const { report } = await makeReport({ 'README.md': '# x\n' }, { 'src/ab.ts': same, 'src/B.ts': same, 'src/aa.ts': same });
     expect(report.guide.map((g) => g.path)).toEqual(['src/B.ts', 'src/aa.ts', 'src/ab.ts']);
@@ -406,7 +406,7 @@ describe('tri indépendant de la locale (core#9)', () => {
   });
 });
 
-describe('guide : exports retirés', () => {
+describe('guide: removed exports', () => {
   const importer = (names: string, body: string) => `import { ${names} } from './graph';\n${body}\n`;
   const reasons = async (base: Record<string, string>, head: Record<string, string | null>) => {
     const { report } = await makeReport(base, head);
@@ -417,31 +417,31 @@ describe('guide : exports retirés', () => {
     'src/overview.ts': importer('Graph, Cloud, cloudPath', 'Graph(); Cloud(); cloudPath();'),
   };
 
-  it('ne dit pas « encore importé » quand les importeurs ne mentionnent plus les exports retirés', async () => {
+  it('does not say “still imported” when importers no longer mention the removed exports', async () => {
     const item = await reasons(base, { 'src/graph.ts': 'export function Graph() {}\n', 'src/overview.ts': importer('Graph', 'Graph();') });
-    expect(item.reasons.join('\n')).not.toMatch(/encore importé/);
+    expect(item.reasons.join('\n')).not.toMatch(/still imported/);
     expect(item.group).toBe('core');
   });
 
-  it('ne compte que les exports retirés encore utilisés', async () => {
+  it('only counts removed exports still used', async () => {
     const item = await reasons(base, { 'src/graph.ts': 'export function Graph() {}\n', 'src/overview.ts': importer('Graph, Cloud', 'Graph(); Cloud();') });
-    expect(item.reasons).toContain('1 export retiré encore importé');
+    expect(item.reasons).toContain('1 removed export still imported');
     expect(item.group).toBe('contracts');
   });
 
-  it('signale un fichier supprimé encore importé, pas un fichier supprimé devenu inutile', async () => {
+  it('reports a deleted file still imported, not a deleted file that became useless', async () => {
     const kept = await reasons(base, { 'src/graph.ts': null });
-    expect(kept.reasons).toContain('Supprimé mais encore importé');
+    expect(kept.reasons).toContain('Deleted but still imported');
     expect(kept.group).toBe('contracts');
     const gone = await reasons(base, { 'src/graph.ts': null, 'src/overview.ts': 'export {};\n' });
-    expect(gone.reasons.join('\n')).not.toMatch(/encore importé/);
+    expect(gone.reasons.join('\n')).not.toMatch(/still imported/);
     expect(gone.group).toBe('core');
   });
 });
 
 describe('renderHtml (core#10)', () => {
   const template = '<html><head><title>DiffBoard</title></head><body><script id="diffboard-data" type="application/json">__DIFFBOARD_DATA__</script></body></html>';
-  it('injecte les données dans leur balise même si le titre contient le marqueur', () => {
+  it('injects data into its tag even if the title contains the marker', () => {
     const report = { pr: { title: "Fix __DIFFBOARD_DATA__ parsing $& $' <b>" }, head: {}, repo: { name: 'x' } } as unknown as Report;
     const html = renderHtml(report, template);
     expect(html).toContain("<title>Fix __DIFFBOARD_DATA__ parsing $&amp; $' &lt;b&gt; · DiffBoard</title>");
@@ -451,19 +451,19 @@ describe('renderHtml (core#10)', () => {
 });
 
 describe('renderMarkdown', () => {
-  it('rapport hébergé : liens profonds vers chaque spectre ; artefact : pas de liens profonds vers la page de l’exécution', async () => {
+  it('hosted report: deep links to each spectrum; artifact: no deep links to the run page', async () => {
     const { report } = await makeReport({ 'src/a.ts': 'export const a = 1;\n' }, { 'src/a.ts': 'export const a = 2;\n' });
     const hosted = renderMarkdown(report, 'https://acme.github.io/app/diffboard/pr-1/');
-    expect(hosted).toContain('[**→ Ouvrir le rapport interactif**](https://acme.github.io/app/diffboard/pr-1/)');
+    expect(hosted).toContain('[**→ Open the interactive report**](https://acme.github.io/app/diffboard/pr-1/)');
     expect(hosted).toContain('(https://acme.github.io/app/diffboard/pr-1/#/architecture)');
     const run = renderMarkdown(report, 'https://github.com/acme/app/actions/runs/123');
-    expect(run).toContain('[**→ Rapport interactif**](https://github.com/acme/app/actions/runs/123) : artefact');
+    expect(run).toContain('[**→ Interactive report**](https://github.com/acme/app/actions/runs/123): run artifact');
     expect(run).not.toContain('#/');
   });
 });
 
 describe('diff.suppressBlankEmpty (core#11)', () => {
-  it('garde les bons numéros de ligne malgré la config git locale', () => {
+  it('keeps correct line numbers despite the local git config', () => {
     const { root } = makeRepo(
       { 'src/a.ts': 'const a = 1;\n\nconst b = 2;\n\nconst c = 3;\n' },
       { 'src/a.ts': 'const a = 1;\n\nconst b = 2;\n\nconst x = 0;\nconst c = 3;\n' },
@@ -476,13 +476,13 @@ describe('diff.suppressBlankEmpty (core#11)', () => {
 });
 
 describe('cohabitation Claude Code & Antigravity', () => {
-  it('classe .claude, .agents et skills dans la couche docs', () => {
+  it('classifies .claude, .agents and skills in the docs layer', () => {
     expect(guessLayer('.claude/skills')).toBe('docs');
     expect(guessLayer('.agents')).toBe('docs');
     expect(guessLayer('skills/diffboard-map')).toBe('docs');
   });
 
-  it('mergeAgentsSkillsConfig crée et fusionne .agents/skills.json sans écraser l’existant', () => {
+  it('mergeAgentsSkillsConfig creates and merges .agents/skills.json without overwriting existing entries', () => {
     const created = mergeAgentsSkillsConfig(undefined);
     expect(created.changed).toBe(true);
     expect(JSON.parse(created.text)).toEqual({ entries: [{ path: '.claude/skills' }] });

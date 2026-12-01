@@ -2,130 +2,129 @@
 
 # DiffBoard
 
-**Relisez l'impact d'une pull request, pas seulement son diff.**
+**Review the impact of a pull request, not just its diff.**
 
 [![CI](https://github.com/steve-magne/DiffBoard/actions/workflows/ci.yml/badge.svg)](https://github.com/steve-magne/DiffBoard/actions/workflows/ci.yml)
-[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Node.js ≥ 20.12](https://img.shields.io/badge/node-%E2%89%A5%2020.12-339933.svg)
-![Sans LLM](https://img.shields.io/badge/analyse-100%20%25%20d%C3%A9terministe-4f46e5.svg)
+![No LLM](https://img.shields.io/badge/analysis-100%25%20deterministic-4f46e5.svg)
 
-[Démo en ligne](https://steve-magne.github.io/DiffBoard/demo/) ·
-[Démarrage rapide](#démarrage-rapide) ·
+[Live demo](https://steve-magne.github.io/DiffBoard/demo/) ·
+[Quick start](#quick-start) ·
 [Documentation](docs/getting-started.md) ·
-[GitHub Action](docs/github-action.md) ·
-[English](README.en.md)
+[GitHub Action](docs/github-action.md)
 
 </div>
 
-DiffBoard génère, pour chaque pull request, **une page web interactive** qui montre ce que la PR change vraiment :
-modules d'architecture touchés et impactés, pages de l'interface avec captures avant / après, migrations et schéma de
-base de données, contrats d'API, dépendances, infra, sécurité et tests. Il indique aussi **ce que vous pouvez
-survoler** : lockfiles, fichiers générés, reformatage, renommages purs.
+For every pull request, DiffBoard generates **an interactive web page** that shows what the PR really changes:
+architecture modules touched and impacted, UI pages with before / after screenshots, database migrations and schema,
+API contracts, dependencies, infra, security and tests. It also tells you **what you can skim**: lockfiles,
+generated files, reformatting, pure renames.
 
-Tout est calculé par des scripts **100 % déterministes**, dans votre CI : aucun appel à un LLM, aucun service externe,
-aucun coût par PR. Rapport et commentaire existent en **français** et en **anglais** (`lang: en`).
+Everything is computed by **100% deterministic** scripts, in your CI: no LLM call, no external service, no per-PR
+cost. Reports and PR comments are in **English** by default, and also available in **French** (`lang: fr`).
 
-## Le problème
+## The problem
 
-Avec le développement assisté par agents IA, les pull requests sont plus nombreuses, plus grosses et touchent plus
-de couches à la fois. Les équipes se retrouvent face à deux mauvaises options :
+With AI-assisted development, pull requests are more numerous, bigger, and touch more layers at once. Teams end up
+with two bad options:
 
-- **tout relire**, ligne à ligne, et passer l'essentiel de leur temps en revue de code ;
-- **approuver les yeux fermés**, en espérant que les tests attrapent le reste.
+- **review everything**, line by line, and spend most of their time in code review;
+- **approve blindly**, hoping the tests catch the rest.
 
-Un diff textuel répond mal aux vraies questions du relecteur. Quels modules sont impactés par ricochet ? Quelles pages
-changent visuellement ? Cette migration supprime-t-elle une colonne encore lue par le code ? Ce contrat d'API
-casse-t-il les clients ? Quels fichiers puis-je survoler ?
+A text diff answers the reviewer's real questions poorly. Which modules are impacted indirectly? Which pages change
+visually? Does this migration drop a column the code still reads? Does this API contract break clients? Which files
+can I skim?
 
-## La réponse
+## The answer
 
-DiffBoard transforme la PR en une vue d'ensemble navigable, avec un **ordre de lecture** :
+DiffBoard turns the PR into a navigable overview, with a **reading order**:
 
-1. un **score de risque explicable** (chaque point est justifié) et un temps de revue estimé ;
-2. les **points d'attention** classés par sévérité, avec le fichier et la ligne ;
-3. un onglet par **spectre** (architecture, interface, données, API…) qui met en évidence l'impact au lieu des lignes ;
-4. un **guide de revue** : contrats → cœur → interface → config → tests → à survoler, avec des cases « relu » ;
-5. un **commentaire de synthèse** sur la PR, mis à jour à chaque push, avec le lien vers le rapport.
+1. an **explainable risk score** (every point is justified) and an estimated review time;
+2. **points of attention** ranked by severity, with file and line;
+3. one tab per **spectrum** (architecture, UI, data, API…) that highlights impact instead of lines;
+4. a **review guide**: contracts → core → UI → config → tests → to skim, with "reviewed" checkboxes;
+5. a **summary comment** on the PR, updated on every push, with a link to the report.
 
-## Aperçu
+## Preview
 
-La [démo en ligne](https://steve-magne.github.io/DiffBoard/demo/) analyse une PR réaliste, « Remises et paiement en
-plusieurs fois », sur une boutique Next.js + Prisma + Stripe : migration SQL, contrat OpenAPI cassé, clé secrète codée
-en dur, dépendance interdite entre couches, captures d'écran avant / après.
+The [live demo](https://steve-magne.github.io/DiffBoard/demo/) analyzes a realistic PR, "Discounts and payment in
+installments", on a Next.js + Prisma + Stripe shop: SQL migration, broken OpenAPI contract, hard-coded secret key,
+forbidden dependency between layers, before / after screenshots.
 
-Extrait du commentaire publié sur la PR :
+Excerpt of the comment posted on the PR:
 
-> ### 🧭 DiffBoard — synthèse d’impact
+> ### 🧭 DiffBoard — impact summary
 >
-> **Risque 🔴 Critique · 84/100** — 27 fichiers · +345 −240 · 11 modules · ⏱ ~19 min de revue · 66 % du diff à survoler
+> **Risk 🔴 Critical · 84/100** — 27 files · +345 −240 · 11 modules · ⏱ ~19 min review · 66% of the diff to skim
 >
-> | | Spectre | Synthèse |
+> | | Spectrum | Summary |
 > |:-:|---|---|
-> | 🟠 | Architecture | 11 modules modifiés, 1 nouvelle dépendance |
-> | 🟠 | Interface | 4 pages impactées, 3 composants, 1 feuille de style |
-> | 🔴 | API & contrats | 3 endpoints, 1 contrat, 8 symboles publics, 2 changements cassants |
-> | 🔴 | Sécurité | 5 points de vigilance |
-> | 🟠 | Tests | 2 fichiers de test, 8 sources sans test |
+> | 🟠 | Architecture | 11 modules changed, 1 new dependency |
+> | 🟠 | UI | 4 pages impacted, 3 components, 1 stylesheet |
+> | 🔴 | API & contracts | 3 endpoints, 1 contract, 8 public symbols, 2 breaking changes |
+> | 🔴 | Security | 5 points of attention |
+> | 🟠 | Tests | 2 test files, 8 sources without tests |
 
 <p align="center">
-  <img src="docs/assets/overview.png" alt="Vue d'ensemble : la carte de la PR, écrans avant / après centrés sur les zones modifiées, modules et dépendance interdite en rouge" width="49%">
-  <img src="docs/assets/architecture.png" alt="Architecture : fichiers modifiés et leurs voisins, règle enfreinte et zone critique" width="49%">
-  <img src="docs/assets/ui.png" alt="Interface : pages impactées et captures avant / après avec zones changées" width="49%">
-  <img src="docs/assets/database.png" alt="Base de données : diagramme entité-relation des tables touchées" width="49%">
-  <img src="docs/assets/guide.png" alt="Guide de revue : ordre de lecture, raisons et cases « relu »" width="49%">
-  <img src="docs/assets/files.png" alt="Fichiers (thème sombre) : diff annoté des constats de tous les spectres" width="49%">
+  <img src="docs/assets/overview.png" alt="Overview: the PR map, before / after screens focused on changed areas, modules and forbidden dependency in red" width="49%">
+  <img src="docs/assets/architecture.png" alt="Architecture: changed files and their neighbors, broken rule and critical area" width="49%">
+  <img src="docs/assets/ui.png" alt="UI: impacted pages and before / after screenshots with changed areas" width="49%">
+  <img src="docs/assets/database.png" alt="Database: entity-relationship diagram of the touched tables" width="49%">
+  <img src="docs/assets/guide.png" alt="Review guide: reading order, reasons and “reviewed” checkboxes" width="49%">
+  <img src="docs/assets/files.png" alt="Files (dark theme): diff annotated with the findings of every spectrum" width="49%">
 </p>
 
-## Ce que DiffBoard analyse
+## What DiffBoard analyzes
 
-| Onglet | Ce qui est mis en évidence |
+| Tab | What is highlighted |
 |---|---|
-| **Vue d'ensemble** | La carte de la PR en trois calques : écrans avant / après (zones changées encadrées), carte des modules et nouvelles dépendances, tables et colonnes touchées ; bascule Avant / Après, points d'attention, facteurs du score de risque |
-| **Guide de revue** | Ordre de lecture conseillé (contrats → cœur → interface → config → tests → à survoler), raisons, cases « relu » mémorisées |
-| **Architecture** | Modules modifiés et impactés via le graphe d'imports multi-langages, nouvelles dépendances entre modules, violations des règles de couches, cycles introduits, rayon d'impact des fichiers |
-| **Interface** | Routes et pages impactées (conventions Next.js, Remix, SvelteKit, Nuxt, Astro, Gatsby…), composants et props, variables CSS, captures avant / après avec diff visuel (pixelmatch) et zones changées encadrées |
-| **Base de données** | Migrations SQL, Prisma, Rails, Django, Alembic, Knex, TypeORM ; schéma reconstruit et diagramme ER ; opérations destructives ou verrouillantes ; colonnes supprimées encore utilisées |
-| **API & contrats** | Diff OpenAPI, GraphQL et Protobuf avec changements cassants ; endpoints Express, NestJS, Next.js, FastAPI, Flask, Django, Spring, Rails, Go ; exports publics retirés encore importés |
-| **Dépendances** | npm, pip / Poetry, Go, Cargo, Maven, Gradle, Composer, Bundler, NuGet, actions GitHub ; montées majeures, retraits encore importés, lockfiles résumés |
-| **Infra & config** | Dockerfile, Compose, CI, Kubernetes, Terraform ; variables d'environnement ajoutées, retirées ou non documentées |
-| **Sécurité** | Secrets codés en dur (valeurs masquées), code dangereux, CI risquée (`pull_request_target`, injections, permissions), contrôles d'accès retirés |
-| **Tests** | Cas ajoutés et retirés, code modifié sans test associé, tests désactivés (`skip`, `only`, `todo`) |
-| **Fichiers** | Diff complet de chaque fichier avec ses constats : recherche, regroupement par dossier ou par module, filtres « masquer ce qui est à survoler » et « avec constats » |
+| **Overview** | The PR map in three layers: before / after screens (changed areas outlined), module map and new dependencies, touched tables and columns; Before / After toggle, points of attention, risk score factors |
+| **Review guide** | Suggested reading order (contracts → core → UI → config → tests → to skim), reasons, remembered "reviewed" checkboxes |
+| **Architecture** | Changed and impacted modules through the multi-language import graph, new dependencies between modules, layer rule violations, introduced cycles, blast radius of files |
+| **UI** | Impacted routes and pages (Next.js, Remix, SvelteKit, Nuxt, Astro, Gatsby… conventions), components and props, CSS variables, before / after screenshots with visual diff (pixelmatch) and changed areas outlined |
+| **Database** | SQL, Prisma, Rails, Django, Alembic, Knex, TypeORM migrations; rebuilt schema and ER diagram; destructive or locking operations; dropped columns still used |
+| **API & contracts** | OpenAPI, GraphQL and Protobuf diffs with breaking changes; Express, NestJS, Next.js, FastAPI, Flask, Django, Spring, Rails, Go endpoints; removed public exports still imported |
+| **Dependencies** | npm, pip / Poetry, Go, Cargo, Maven, Gradle, Composer, Bundler, NuGet, GitHub Actions; major bumps, removals still imported, summarized lockfiles |
+| **Infra & config** | Dockerfile, Compose, CI, Kubernetes, Terraform; environment variables added, removed or undocumented |
+| **Security** | Hard-coded secrets (masked values), dangerous code, risky CI (`pull_request_target`, injections, permissions), removed access checks |
+| **Tests** | Added and removed cases, changed code without tests, disabled tests (`skip`, `only`, `todo`) |
+| **Files** | Full diff of each file with its findings: search, grouping by folder or module, "hide what can be skimmed" and "with findings" filters |
 
-## Comment ça marche
+## How it works
 
 ```mermaid
 flowchart LR
-  I["diffboard init<br/>(une fois)"] --> M[".diffboard/map.yml<br/>cartographie versionnée"]
-  A["Agent IA (optionnel)<br/>skill diffboard-map"] -.->|enrichit une fois| M
-  P["Pull request"] --> C["GitHub Action<br/>analyse déterministe"]
+  I["diffboard init<br/>(once)"] --> M[".diffboard/map.yml<br/>versioned project map"]
+  A["AI agent (optional)<br/>diffboard-map skill"] -.->|enriches once| M
+  P["Pull request"] --> C["GitHub Action<br/>deterministic analysis"]
   M --> C
-  C --> R["Rapport HTML autonome<br/>GitHub Pages ou artefact"]
-  C --> K["Commentaire de synthèse<br/>sur la PR"]
-  K -.->|lien| R
+  C --> R["Standalone HTML report<br/>GitHub Pages or artifact"]
+  C --> K["Summary comment<br/>on the PR"]
+  K -.->|link| R
 ```
 
-1. **Une fois** : `diffboard init` détecte modules, couches et stack, puis écrit `.diffboard/map.yml`. Vous l'enrichissez
-   (noms, descriptions, zones critiques, règles), à la main ou avec un agent IA via la skill fournie, puis vous la
-   versionnez.
-2. **À chaque PR** : la GitHub Action lit l'historique git (base, merge-base, head), reconstruit les graphes d'imports
-   avant / après et exécute huit analyseurs en parallèle.
-3. **Sortie** : un fichier `index.html` autonome (le viewer et les données sont dans le même fichier, sans
-   dépendance réseau), publié sur GitHub Pages ou joint en artefact, et un commentaire « collant » sur la PR.
+1. **Once**: `diffboard init` detects modules, layers and stack, then writes `.diffboard/map.yml`. You enrich it
+   (names, descriptions, critical areas, rules), by hand or with an AI agent through the provided skill, then you
+   commit it.
+2. **On every PR**: the GitHub Action reads the git history (base, merge-base, head), rebuilds the before / after
+   import graphs and runs eight analyzers in parallel.
+3. **Output**: a standalone `index.html` file (the viewer and the data live in the same file, with no network
+   dependency), published to GitHub Pages or attached as an artifact, and a sticky comment on the PR.
 
-## Démarrage rapide
+## Quick start
 
-### GitHub Action, en 2 minutes
+### GitHub Action, in 2 minutes
 
-1. À la racine de votre dépôt, initialisez la cartographie et le workflow :
+1. At the root of your repository, create the project map and the workflow:
 
    ```bash
-   npx --yes diffboard init --github
+   npx --yes diffboard init --github --lang en
    ```
 
-   Cela crée `.diffboard/map.yml`, `.diffboard/config.yml` et `.github/workflows/diffboard.yml`.
+   This creates `.diffboard/map.yml`, `.diffboard/config.yml` (with `lang: en`) and `.github/workflows/diffboard.yml`.
 
-2. Committez, poussez, ouvrez une PR. Le workflow se résume à :
+2. Commit, push, open a PR. The workflow boils down to:
 
    ```yaml
    on:
@@ -144,83 +143,85 @@ flowchart LR
          - uses: steve-magne/DiffBoard@v1
    ```
 
-3. Dépôt public : après la première exécution, activez GitHub Pages (**Settings → Pages → Deploy from a branch →
-   `gh-pages` / (root)**). Chaque PR est alors publiée sous `https://<owner>.github.io/<repo>/diffboard/pr-<numéro>/`.
+3. Public repository: after the first run, enable GitHub Pages (**Settings → Pages → Deploy from a branch →
+   `gh-pages` / (root)**). The PR comment reminds you with a direct link until it is done. Every PR is then published
+   at `https://<owner>.github.io/<repo>/diffboard/pr-<number>/`.
 
 > [!IMPORTANT]
-> Le rapport contient des extraits du diff. Par défaut (`deploy: auto`), un dépôt **privé** reçoit le rapport en
-> artefact de l'exécution et rien n'est publié sur GitHub Pages, qui serait public hors GitHub Enterprise Cloud.
-> Voir [Hébergement](#hébergement-des-rapports).
+> The report contains diff excerpts. By default (`deploy: auto`), a **private** repository gets the report as a run
+> artifact and nothing is published to GitHub Pages, which would be public outside GitHub Enterprise Cloud.
+> See [Report hosting](#report-hosting).
 
-### CLI locale
+### Local CLI
 
-Depuis n'importe quel dépôt git, pour comparer la branche courante à sa base (`origin/HEAD`, sinon `main`) :
+From any git repository, to compare the current branch to its base (`origin/HEAD`, else `main`):
 
 ```bash
 npx --yes diffboard report --open
 ```
 
-Ou installé dans le projet (version figée par le lockfile) : `npm install --save-dev diffboard`, puis
-`npx diffboard report --open`. Depuis un clone :
+Or installed in the project (version pinned by the lockfile): `npm install --save-dev diffboard`, then
+`npx diffboard report --open`. From a clone:
 
 ```bash
 git clone https://github.com/steve-magne/DiffBoard.git
-cd DiffBoard && npm ci          # installe et compile (script prepare)
-cd ../mon-projet
+cd DiffBoard && npm ci          # installs and builds (prepare script)
+cd ../my-project
 node ../DiffBoard/dist/cli.js report --base origin/main --open
 ```
 
-## Cartographie
+## Project map
 
-La cartographie donne à DiffBoard le vocabulaire de votre équipe. Elle est détectée automatiquement si elle est
-absente, mais elle devient vraiment utile une fois relue.
+The map gives DiffBoard your team's vocabulary. It is detected automatically when missing, but becomes truly useful
+once reviewed.
 
-| Étape | Commande |
+| Step | Command |
 |---|---|
-| Détecter une première cartographie | `diffboard init` (`--force` pour écraser, `--github` pour le workflow, `--skill` pour la skill d'agent) |
-| L'enrichir une fois avec un agent IA | `diffboard init --skill`, puis demandez à votre agent « enrichis la cartographie DiffBoard » |
-| Vérifier couverture et erreurs | `diffboard map` |
-| Ajouter les nouveaux répertoires | `diffboard map --update` (les modules existants ne sont pas modifiés) |
+| Detect a first map | `diffboard init` (`--force` to overwrite, `--github` for the workflow, `--skill` for the agent skill, `--lang`) |
+| Enrich it once with an AI agent | `diffboard init --skill`, then ask your agent to "enrich the DiffBoard map" |
+| Check coverage and errors | `diffboard map` |
+| Add new directories | `diffboard map --update` (existing modules are left untouched) |
 
 ```yaml
 modules:
   - id: payments
-    name: Paiements
+    name: Payments
     layer: domain
     paths: ["services/payments/**"]
-    description: Intégration Stripe (intentions de paiement, remboursements, webhooks).
+    description: Stripe integration (payment intents, refunds, webhooks).
     owners: ["@acme/payments"]
     critical: true
 rules:
-  - { from: ui, to: data, reason: "L'interface passe par l'API ou les services, jamais directement par la base." }
+  - { from: ui, to: data, reason: "The UI goes through the API or services, never straight to the database." }
 ```
 
-La skill [`skills/diffboard-map`](skills/diffboard-map/SKILL.md) guide un agent (Claude Code, Antigravity ou autre) pour explorer
-le code, nommer et décrire chaque module, marquer les zones critiques depuis `CODEOWNERS` et proposer des règles
-cohérentes avec le graphe actuel. L'agent n'intervient **qu'une fois, sur la cartographie** : les rapports de PR, eux,
-n'appellent jamais de LLM. Référence complète : [docs/configuration.md](docs/configuration.md).
+The [`skills/diffboard-map`](skills/diffboard-map/SKILL.md) skill guides an agent (Claude Code, Antigravity or any
+other) to explore the code, name and describe each module, flag critical areas from `CODEOWNERS` and suggest rules
+consistent with the current graph. The agent only steps in **once, on the map**: PR reports never call an LLM. Full
+reference: [docs/configuration.md](docs/configuration.md).
 
-## Captures d'écran de l'interface
+## UI screenshots
 
-Quand l'application peut être démarrée en CI, DiffBoard capture les pages impactées par la PR sur la base et sur le
-head (Playwright), les compare pixel à pixel et encadre les zones qui changent.
+When the application can be started in CI, DiffBoard captures the pages impacted by the PR on both the base and the
+head (Playwright), compares them pixel by pixel and outlines the areas that change.
 
 ```bash
-diffboard report --json routes.json --quiet                        # routes impactées
+diffboard report --json routes.json --quiet                        # impacted routes
 diffboard capture --url http://localhost:3000 --from routes.json --out shots/head
 diffboard capture --url http://localhost:3001 --from routes.json --out shots/base
 diffboard report --shots-base shots/base --shots-head shots/head --open
 ```
 
-Le flux complet, avec un workflow qui démarre l'application de la base et du head : [docs/ui-captures.md](docs/ui-captures.md).
+The complete flow, with a workflow that starts the base and head applications:
+[docs/ui-captures.md](docs/ui-captures.md).
 
 ## Configuration
 
-`.diffboard/config.yml` règle les fichiers ignorés ou générés, les chemins sensibles, les captures (URL, routes,
-viewports, masques), les seuils du score de risque et la vitesse de relecture.
+`.diffboard/config.yml` sets the language, ignored or generated files, sensitive paths, screenshots (URL, routes,
+viewports, masks), risk score thresholds and review speed.
 
 ```yaml
-lang: fr                     # ou en : rapport, commentaire et viewer
+lang: en                     # or fr: report, comment and viewer
 ignore: ["docs/archive/**"]
 generated: ["src/api/client/**"]
 ui:
@@ -230,74 +231,76 @@ risk:
   thresholds: { medium: 20, high: 45, critical: 70 }
 ```
 
-Référence : [docs/configuration.md](docs/configuration.md).
+The language can also be set per run: `diffboard report --lang fr`, or the `lang` input of the action. Reference:
+[docs/configuration.md](docs/configuration.md).
 
-## Hébergement des rapports
+## Report hosting
 
-| `deploy` | Où est le rapport | Pour qui |
+| `deploy` | Where the report goes | For whom |
 |---|---|---|
-| `auto` (défaut) | `gh-pages` si le dépôt est public, `artifact` s'il est privé | Tous : le bon choix sans configuration |
-| `gh-pages` | Branche `gh-pages`, dossier `diffboard/pr-<n>/`, servi par GitHub Pages | Dépôts publics, ou Pages privées (Enterprise Cloud) |
-| `artifact` | Artefact de l'exécution GitHub Actions (zip à ouvrir localement) | Dépôts privés, PR de forks |
-| `none` | Dossier local `report-path` (sortie de l'action) | Hébergement maison : S3, Netlify, serveur interne… |
+| `auto` (default) | `gh-pages` if the repository is public, `artifact` if private | Everyone: the right choice without configuration |
+| `gh-pages` | `gh-pages` branch, folder `diffboard/pr-<n>/`, served by GitHub Pages | Public repositories, or private Pages (Enterprise Cloud) |
+| `artifact` | GitHub Actions run artifact (zip to open locally) | Private repositories, fork PRs |
+| `none` | Local folder `report-path` (action output) | Self-hosting: S3, Netlify, internal server… |
 
-Dépôt privé et lien direct depuis le commentaire : publiez avec `deploy: none` sur **Cloudflare Pages protégé par
-Cloudflare Access** ([recette](docs/github-action.md#exemple--cloudflare-pages-protégé-par-cloudflare-access-dépôts-privés)).
+Private repository and a direct link from the comment: publish with `deploy: none` to **Cloudflare Pages protected by
+Cloudflare Access** ([recipe](docs/github-action.md#example-cloudflare-pages-protected-by-cloudflare-access-private-repositories)).
 
-Le rapport est un dossier statique (`index.html` et, avec des captures, `shots/`) : il se publie n'importe où.
-Détails, PR de forks, nettoyage des PR fermées et exemple GitLab CI : [docs/github-action.md](docs/github-action.md).
+The report is a static folder (`index.html` and, with screenshots, `shots/`): it can be published anywhere. Details,
+fork PRs, cleanup of closed PRs and a GitLab CI example: [docs/github-action.md](docs/github-action.md).
 
-## Déterminisme et confidentialité
+## Determinism and privacy
 
-- **Aucun LLM, aucun réseau pendant l'analyse.** DiffBoard lit les objets git et le contenu des fichiers ; il
-  n'exécute jamais le code de la PR (seul le job optionnel de captures démarre l'application, dans votre CI).
-- **Mêmes entrées, même rapport, à l'octet près.** Les dates viennent des commits, toutes les listes sont triées, les
-  identifiants des constats sont stables. La CI de DiffBoard le vérifie à chaque commit.
-- **Votre code reste chez vous.** Les seuls échanges réseau sont ceux que vous activez : le commentaire de PR (API
-  GitHub) et la publication du rapport. Les secrets reconnus sont masqués partout dans le rapport, diff de l'onglet
-  Fichiers compris, et les valeurs d'un fichier `.env` versionné n'y sont jamais recopiées (`CLÉ=****`). Le reste du
-  diff y figure en clair, y compris un secret de format inconnu : hébergez le rapport avec la même visibilité que le code.
+- **No LLM, no network during analysis.** DiffBoard reads git objects and file contents; it never runs the PR's code
+  (only the optional screenshot job starts the application, in your CI).
+- **Same inputs, same report, byte for byte.** Dates come from commits, every list is sorted, finding identifiers are
+  stable. DiffBoard's CI checks it on every commit.
+- **Your code stays with you.** The only network exchanges are the ones you enable: the PR comment (GitHub API) and
+  report publication. Recognized secrets are masked everywhere in the report, including the diff of the Files tab,
+  and the values of a versioned `.env` file are never copied into it (`KEY=****`). The rest of the diff appears in
+  clear text, including a secret of an unknown format: host the report with the same visibility as the code.
 
 ## CLI
 
-| Commande | Rôle | Options principales |
+| Command | Role | Main options |
 |---|---|---|
-| `diffboard init` | Détecte la cartographie → `.diffboard/map.yml` et `config.yml` | `--force`, `--github`, `--skill` |
-| `diffboard report` | Génère le rapport HTML autonome | `--base`, `--head`, `--out`, `--json`, `--markdown`, `--url`, `--pr`, `--title`, `--shots-base`, `--shots-head`, `--no-merge-base`, `--fail-on`, `--open`, `--quiet` |
-| `diffboard capture` | Capture des pages d'une application démarrée (Playwright) | `--url`, `--out`, `--routes`, `--from` |
-| `diffboard map` | Vérifie la cartographie (couverture, couches inconnues) | `--update` |
-| `diffboard comment` | Publie ou met à jour le commentaire DiffBoard d'une PR GitHub | `--body`, `--pr`, `--repo` |
+| `diffboard init` | Detects the map → `.diffboard/map.yml` and `config.yml` | `--force`, `--github`, `--skill`, `--lang` |
+| `diffboard report` | Generates the standalone HTML report | `--base`, `--head`, `--out`, `--json`, `--markdown`, `--url`, `--pr`, `--title`, `--lang`, `--shots-base`, `--shots-head`, `--no-merge-base`, `--fail-on`, `--open`, `--quiet` |
+| `diffboard capture` | Screenshots pages of a running application (Playwright) | `--url`, `--out`, `--routes`, `--from` |
+| `diffboard map` | Checks the map (coverage, unknown layers) | `--update` |
+| `diffboard comment` | Posts or updates the DiffBoard comment of a GitHub PR | `--body`, `--pr`, `--repo` |
 
-`diffboard --help` affiche le détail. Avec `--fail-on <low|medium|high|critical>`, `report` sort avec le code 2
-quand le risque atteint le seuil.
+`diffboard --help` prints the details (in French when your system language is French). With
+`--fail-on <low|medium|high|critical>`, `report` exits with code 2 when the risk reaches the threshold.
 
-## Limites connues
+## Known limits
 
-- **Analyse lexicale.** Les imports, exports, routes et endpoints sont extraits par expressions régulières, pas par un
-  compilateur : imports dynamiques calculés, injection de dépendances ou réflexion peuvent échapper au graphe.
-- **Graphe d'imports** : TypeScript / JavaScript (avec Vue, Svelte, Astro, CSS / SCSS / Less), Python, Go, Java,
-  Kotlin, Scala, Rust, Ruby et PHP. Les autres langages apparaissent dans le diff et les statistiques, sans graphe.
-- **Captures** : il faut pouvoir démarrer l'application en CI ; le contenu dynamique (dates, avatars, publicités) doit
-  être masqué (`ui.mask`) pour éviter les faux positifs.
-- **Très grosses PR** : les hunks affichés sont tronqués au-delà des limites `limits.*` ; l'analyse porte sur le
-  diff complet.
-- **Commentaire** : GitHub uniquement. La CLI et le rapport fonctionnent avec n'importe quelle forge
-  (voir l'exemple GitLab CI).
+- **Lexical analysis.** Imports, exports, routes and endpoints are extracted with regular expressions, not a
+  compiler: computed dynamic imports, dependency injection or reflection may escape the graph.
+- **Import graph**: TypeScript / JavaScript (with Vue, Svelte, Astro, CSS / SCSS / Less), Python, Go, Java, Kotlin,
+  Scala, Rust, Ruby and PHP. Other languages show up in the diff and the statistics, without a graph.
+- **Screenshots**: the application must be startable in CI; dynamic content (dates, avatars, ads) must be masked
+  (`ui.mask`) to avoid false positives.
+- **Very large PRs**: displayed hunks are truncated beyond the `limits.*` limits; the analysis covers the full diff.
+- **Comment**: GitHub only. The CLI and the report work with any forge (see the GitLab CI example).
 
-## Développement
+Found a false positive? [Report it](https://github.com/steve-magne/DiffBoard/issues/new?template=false-positive.yml):
+it is the fastest way to make DiffBoard better.
+
+## Development
 
 ```bash
-npm ci                 # dépendances + build
-npm run demo           # dépôt de démonstration → .diffboard-out/demo-report/index.html
-npm run dev            # viewer en mode dev (http://localhost:5173), données de la démo
-npm test               # tests vitest sur de vrais dépôts git temporaires
-npm run typecheck      # TypeScript strict (CLI et viewer)
-npm run build          # CLI (dist/) et viewer autonome (dist/viewer/index.html)
+npm ci                 # dependencies + build
+npm run demo           # demo repository → .diffboard-out/demo-report/index.html
+npm run dev            # viewer in dev mode (http://localhost:5173), demo data
+npm test               # vitest tests on real temporary git repositories
+npm run typecheck      # strict TypeScript (CLI and viewer)
+npm run build          # CLI (dist/) and standalone viewer (dist/viewer/index.html)
 ```
 
-Architecture interne : [docs/architecture.md](docs/architecture.md). Contribuer : [CONTRIBUTING.md](CONTRIBUTING.md).
-Questions fréquentes : [docs/faq.md](docs/faq.md).
+Internal architecture: [docs/architecture.md](docs/architecture.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
+Frequently asked questions: [docs/faq.md](docs/faq.md).
 
-## Licence
+## License
 
 [MIT](LICENSE)

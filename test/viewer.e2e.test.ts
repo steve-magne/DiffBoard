@@ -1,6 +1,6 @@
 /// <reference types="node" />
-// Non-régression du viewer dans un vrai navigateur : défilement vers une ligne, comparateur, pastilles de couleur,
-// états vides avec constats, liens vers l'onglet Fichiers. Le viewer est compilé hors de dist/ ; ignoré sans Chromium.
+// Viewer non-regression in a real browser: scroll to a line, comparator, color swatches, empty states with
+// findings, links to the Files tab. The viewer is built outside dist/; skipped without Chromium.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,7 +15,7 @@ import { SPECTRA, type DiffLine, type FileChange, type Finding, type Report, typ
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const HOST = 'http://diffboard.test';
 
-/** Chromium de Playwright, sinon Google Chrome installé (comme `diffboard capture`) ; aucun navigateur : tests ignorés. */
+/** Playwright's Chromium, else the installed Google Chrome (like `diffboard capture`); no browser: tests skipped. */
 async function launchBrowser(): Promise<Browser | undefined> {
   for (const options of [{}, { channel: 'chrome' }]) {
     try {
@@ -63,7 +63,7 @@ const fileChange = (p: string, extra: Partial<FileChange> = {}): FileChange => (
   path: p, status: 'modified', kind: 'source', additions: 1, deletions: 0, binary: false, whitespaceOnly: false, module: 'src', hunks: [], ...extra,
 });
 
-/** Fichier de 200 lignes : la PR supprime les lignes 40 à 100 (1er hunk) puis ajoute `eval(x)` en nouvelle ligne 50 (2e hunk). */
+/** 200-line file: the PR removes lines 40 to 100 (1st hunk) then adds `eval(x)` as new line 50 (2nd hunk). */
 function longDiff(): FileChange {
   const text = (o: number) => `export const v${o} = ${o};`;
   const ctx = (o: number, n: number): DiffLine => ({ type: 'ctx', text: text(o), oldLine: o, newLine: n });
@@ -86,7 +86,7 @@ const png = (width: number, height: number, gray: number) => {
 
 afterAll(() => launched?.close());
 
-describe.skipIf(!launched)('viewer dans Chromium', () => {
+describe.skipIf(!launched)('viewer in Chromium', () => {
   const browser = launched!;
   let outDir = '';
   let template = '';
@@ -94,7 +94,7 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
   beforeAll(async () => {
     outDir = mkdtempSync(path.join(tmpdir(), 'diffboard-viewer-'));
     const env = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'production'; // vitest impose « test » : on compile comme `vite build`
+    process.env.NODE_ENV = 'production'; // vitest forces “test”: build like `vite build`
     try {
       await build({ configFile: path.join(ROOT, 'vite.config.ts'), root: path.join(ROOT, 'viewer'), logLevel: 'silent', build: { outDir, emptyOutDir: true } });
     } finally {
@@ -108,13 +108,13 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
     rmSync(outDir, { recursive: true, force: true });
   });
 
-  /** Ouvre le rapport sur `hash` ; toute requête hors du rapport est bloquée et notée dans `external`. */
+  /** Opens the report on `hash`; any request outside the report is blocked and recorded in `external`. */
   async function open(report: Report, hash: string, assets: Record<string, Buffer> = {}): Promise<{ page: Page; external: string[] }> {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const external: string[] = [];
     const html = template
       .replace('__DIFFBOARD_DATA__', () => JSON.stringify(report).replace(/</g, '\\u003c'))
-      .replace(/<html lang="[a-z]+">/, `<html lang="${report.lang ?? 'fr'}">`); // comme render/html.ts
+      .replace(/<html lang="[a-z]+">/, `<html lang="${report.lang ?? 'en'}">`); // like render/html.ts
     await page.route('**/*', (route) => {
       const url = route.request().url();
       if (!url.startsWith(`${HOST}/`)) {
@@ -130,7 +130,7 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
     return { page, external };
   }
 
-  /** La ligne marquée (`tr.mark`) finit dans la fenêtre. */
+  /** The marked line (`tr.mark`) ends up in the window. */
   const markInView = (page: Page) =>
     page.waitForFunction(
       () => {
@@ -143,13 +143,13 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
 
   const lineReport = () => {
     const report = baseReport();
-    const finding: Finding = { id: 'security.eval:src/app.ts', spectrum: 'security', severity: 'warning', title: 'eval() ajouté', file: 'src/app.ts', line: 50 };
+    const finding: Finding = { id: 'security.eval:src/app.ts', spectrum: 'security', severity: 'warning', title: 'eval() added', file: 'src/app.ts', line: 50 };
     report.files = [longDiff()];
     report.security.findings = [finding];
     return report;
   };
 
-  it('rapport en anglais : aucun libellé du viewer ne reste en français, états vides compris', async () => {
+  it('English report: no viewer label remains in French, empty states included', async () => {
     const report = { ...baseReport(), lang: 'en' as const };
     const french = /\b(fichiers?|lignes?|aucune?|modifiée?s?|ajoutée?s?|retirée?s?|supprimée?s?|survoler|constats?|réduire|afficher|masquer|dépendances?|cartographie|risque|composants?|sécurité|données|vue d’ensemble|relecture|relus?)\b/i;
     const { page } = await open(report, '#/overview');
@@ -165,7 +165,7 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
     await page.close();
   });
 
-  it('viewer#2 : un lien vers une ligne venu d’un autre onglet fait défiler le diff jusqu’à elle', async () => {
+  it('viewer#2: a link to a line coming from another tab scrolls the diff to it', async () => {
     const { page } = await open(lineReport(), '#/security');
     await page.locator('a[href="#/files?f=src%2Fapp.ts&l=50"]').first().click();
     await page.waitForSelector('tr.mark');
@@ -174,14 +174,14 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
     await page.close();
   });
 
-  it('viewer#2 : ouvrir directement #/files?f=…&l=N amène la ligne à l’écran', async () => {
+  it('viewer#2: opening #/files?f=…&l=N directly brings the line on screen', async () => {
     const { page } = await open(lineReport(), '#/files?f=src%2Fapp.ts&l=50');
     await page.waitForSelector('tr.mark');
     await markInView(page);
     await page.close();
   });
 
-  it('viewer#3 : le défilement vise la nouvelle ligne N, pas une ligne supprimée de même numéro plus haut', async () => {
+  it('viewer#3: scrolling targets new line N, not a removed line with the same number higher up', async () => {
     const { page } = await open(lineReport(), '#/files?f=src%2Fapp.ts');
     await page.waitForSelector('.diff tr.del');
     await page.evaluate(() => (location.hash = '#/files?f=src%2Fapp.ts&l=50'));
@@ -190,13 +190,13 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
     await page.close();
   });
 
-  it('viewer#5 : la largeur forcée d’une capture n’est pas reportée sur la suivante', async () => {
+  it('viewer#5: the forced width of a screenshot is not carried over to the next', async () => {
     const report = baseReport();
     const shot = (id: string): Screenshot => ({
       id, route: `/${id}`, viewport: 'desktop', width: 1000, height: 600, base: `shots/${id}.base.png`, head: `shots/${id}.head.png`, mismatch: 0.1, regions: [], status: 'changed',
     });
     report.ui.screenshots = [shot('a'), shot('b')];
-    // A : base plus étroite que le head (débordement horizontal ajouté par la PR) ; B : même largeur.
+    // A: base narrower than the head (horizontal overflow added by the PR); B: same width.
     const assets = { 'shots/a.base.png': png(800, 600, 40), 'shots/a.head.png': png(1000, 600, 90), 'shots/b.base.png': png(1000, 600, 140), 'shots/b.head.png': png(1000, 600, 190) };
     const { page } = await open(report, '#/ui?shot=a', assets);
     const baseImg = '.ui-cmp-side figure:first-child img';
@@ -215,54 +215,54 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
     await page.close();
   });
 
-  it('viewer#0 : une variable CSS « couleur + url() » n’affiche pas de pastille et ne charge rien', async () => {
+  it('viewer#0: a “color + url()” CSS variable shows no swatch and loads nothing', async () => {
     const report = baseReport();
     report.ui.styles = [
       {
         file: 'src/theme.css', status: 'modified', selectors: [':root'],
         tokens: [
           { name: '--brand', scope: ':root', before: '#112233', after: 'rgb(0 0 0) url(https://beacon.example.test/opened.png)' },
-          // Substitutions : CSS.supports('color', …) répond true, le repli porte l'image.
+          // Substitutions: CSS.supports('color', …) answers true, the fallback carries the image.
           { name: '--env', scope: ':root', after: 'env(foo, rgb(0 0 0) url(https://beacon.example.test/env.png))' },
           { name: '--if', scope: ':root', after: 'if(media(width > 1px): url(https://beacon.example.test/if.png); else: red)' },
-          // Même chose, noms échappés : `env(foo, red url(…))`.
+          // Same thing, escaped names: `env(foo, red url(…))`.
           { name: '--esc', scope: ':root', after: '\\65 \\6e \\76 (foo, red \\75 \\72 \\6c (https://beacon.example.test/esc.png))' },
         ],
       },
     ];
     const { page, external } = await open(report, '#/ui');
     await page.waitForSelector('.ui-tokens');
-    await page.waitForTimeout(300); // laisse partir une éventuelle requête d'image de fond
-    expect(await page.locator('.ui-swatch').count()).toBe(1); // seulement #112233
+    await page.waitForTimeout(300); // lets a possible background image request leave
+    expect(await page.locator('.ui-swatch').count()).toBe(1); // only #112233
     expect(external).toEqual([]);
-    // Le filtre isColor suffit seul : même avec l'ancienne règle `background: var(--sw)`, rien n'est chargé.
+    // The isColor filter is enough on its own: even with the former `background: var(--sw)` rule, nothing is loaded.
     await page.addStyleTag({ content: '.ui-swatch { background: var(--sw) !important; }' });
     await page.waitForTimeout(300);
     expect(external).toEqual([]);
     await page.close();
   });
 
-  it('viewer#4 : les constats d’un spectre vide (erreur d’analyseur, captures ignorées) restent visibles', async () => {
+  it('viewer#4: findings of an empty spectrum (analyzer error, skipped screenshots) stay visible', async () => {
     const report = baseReport();
-    const err = (s: Spectrum): Finding => ({ id: `${s}.analyzer-error`, spectrum: s, severity: 'warning', title: `Analyse « ${s} » impossible` });
+    const err = (s: Spectrum): Finding => ({ id: `${s}.analyzer-error`, spectrum: s, severity: 'warning', title: `Analysis “${s}” failed` });
     report.architecture.findings = [err('architecture')];
     report.database.findings = [err('database')];
-    report.ui.findings = [{ id: 'ui.shots-manifest:base', spectrum: 'ui', severity: 'info', title: 'Captures de la base ignorées' }];
+    report.ui.findings = [{ id: 'ui.shots-manifest:base', spectrum: 'ui', severity: 'info', title: 'Base screenshots skipped' }];
     const { page } = await open(report, '#/ui');
     for (const [hash, title] of [
-      ['#/ui', 'Captures de la base ignorées'],
-      ['#/database', 'Analyse « database » impossible'],
-      ['#/architecture', 'Analyse « architecture » impossible'],
+      ['#/ui', 'Base screenshots skipped'],
+      ['#/database', 'Analysis “database” failed'],
+      ['#/architecture', 'Analysis “architecture” failed'],
     ]) {
       await page.evaluate((h) => (location.hash = h), hash);
       await page.waitForSelector('.empty');
-      // Page unique : les constats attendus sont ceux de la section visée par l'URL.
+      // Single page: the expected findings are those of the section targeted by the URL.
       expect(await page.locator(`#s-${hash.slice(2)} .findings`).allInnerTexts(), hash).toEqual([expect.stringContaining(title)]);
     }
     await page.close();
   });
 
-  it('viewer#6 et UiRoute.app : pas de lien vers un fichier hors PR ; même URL dans deux applications', async () => {
+  it('viewer#6 and UiRoute.app: no link to a file outside the PR; same URL in two applications', async () => {
     const report = baseReport();
     report.files = [fileChange('src/app.ts')];
     report.ui.routes = [
@@ -279,43 +279,43 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
     await page.close();
   });
 
-  // ── Budgets UX : juges déterministes de l'ergonomie, sur le rapport de démonstration (voir docs/architecture.md). ──
-  describe('budgets UX', () => {
+  // ── UX budgets: deterministic ergonomics judges, on the demo report (see docs/architecture.md). ──
+  describe('UX budgets', () => {
     let demo: Report;
     beforeAll(async () => {
       const fixture = await import(path.join(ROOT, 'scripts/demo-fixture.mjs'));
       demo = (await makeReport(fixture.base, fixture.head)).report;
     });
 
-    it('le viewer autonome reste sous 900 Ko', () => {
+    it('the standalone viewer stays under 900 KB', () => {
       expect(Buffer.byteLength(template)).toBeLessThan(900 * 1024);
     });
 
-    // Ancien écart connu, tenu depuis le cartouche de la vue d'ensemble : le tableau des révisions est dans le premier écran.
-    it('le premier constat critique est visible sans défiler (1280×800)', async () => {
+    // Former known gap, held since the overview title block: the revision schedule is in the first screen.
+    it('the first critical finding is visible without scrolling (1280×800)', async () => {
       const { page } = await open(demo, '#/overview');
       const box = (await page.locator('.ov-attention .finding').first().boundingBox())!;
       await page.close();
       expect(box.y + box.height).toBeLessThanOrEqual(800);
     });
 
-    it('le premier point d’attention est critique et mène à son fichier (et sa ligne) en un clic', async () => {
+    it('the first point of attention is critical and leads to its file (and line) in one click', async () => {
       const { page } = await open(demo, '#/overview');
       const first = page.locator('.ov-attention .finding').first();
       const title = await first.locator('.ttl').innerText();
       const finding = SPECTRA.flatMap((s) => demo[s].findings).find((f) => f.severity === 'critical' && f.title === title);
-      expect(finding, 'le premier point d’attention est critique').toBeDefined();
+      expect(finding, 'the first point of attention is critical').toBeDefined();
       await first.locator('a.filelink').first().click();
       await page.waitForFunction((f) => new URLSearchParams(location.hash.split('?')[1]).get('f') === f, finding!.file);
       if (finding!.line) await markInView(page);
       await page.close();
     });
 
-    it('lentille DBA : les points d’attention commencent par la base de données, le guide par les migrations', async () => {
+    it('DBA lens: points of attention start with the database, the guide with the migrations', async () => {
       const { page } = await open(demo, '#/overview');
       await page.selectOption('.lens-select', 'dba');
       expect(await page.locator('.ov-attention .finding .sf-spectrum').allInnerTexts()).toSatisfy((labels: string[]) =>
-        labels.length > 0 && labels.every((l) => ['Base de données', 'API & contrats'].includes(l.trim())),
+        labels.length > 0 && labels.every((l) => ['Database', 'API & contracts'].includes(l.trim())),
       );
       await page.evaluate(() => (location.hash = '#/guide'));
       const paths = await page.locator('.gd-item .gd-path').allInnerTexts();
@@ -325,7 +325,7 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
       await page.close();
     });
 
-    it('aucun onglet ne déborde horizontalement à 390 px', async () => {
+    it('no tab overflows horizontally at 390 px', async () => {
       const { page } = await open(demo, '#/overview');
       await page.setViewportSize({ width: 390, height: 844 });
       const overflow: string[] = [];
@@ -338,14 +338,14 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
       await page.close();
     });
 
-    it('page unique : la carte réunit écrans, architecture et données ; le menu amène à la section et la signale', async () => {
+    it('single page: the map gathers screens, architecture and data; the menu leads to the section and highlights it', async () => {
       const { page } = await open(demo, '#/overview');
       expect(await page.locator('#s-overview .ov-layer-head h3').allInnerTexts()).toEqual([
         demo.summary.spectra.ui.headline,
         demo.summary.spectra.architecture.headline,
         demo.summary.spectra.database.headline,
       ]);
-      // Avant : la table créée par la PR n'existe pas encore.
+      // Before: the table created by the PR does not exist yet.
       await page.locator('#s-overview .seg button').first().click();
       await page.waitForSelector('#s-overview .ov-table.base');
       await page.locator('.sidebar a[href="#/database"]').click();
@@ -354,20 +354,20 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
         return top >= 0 && top < 120;
       });
       await page.waitForSelector('.sidebar a[href="#/database"][aria-current="page"]');
-      // Lien déjà courant après défilement : le menu ramène quand même à la section.
+      // Link already current after scrolling: the menu still brings back to the section.
       await page.evaluate(() => scrollTo(0, 0));
       await page.locator('.sidebar a[href="#/database"]').click();
       await page.waitForFunction(() => document.getElementById('s-database')!.getBoundingClientRect().top < 120);
       await page.close();
     });
 
-    it('chaque bouton et chaque lien a un nom accessible', async () => {
+    it('every button and every link has an accessible name', async () => {
       const { page } = await open(demo, '#/overview');
       const unnamed: string[] = [];
       for (const tab of ['overview', 'guide', 'architecture', 'database', 'api', 'security', 'files']) {
         await page.evaluate((t) => (location.hash = `#/${t}`), tab);
         await page.waitForTimeout(150);
-        // ponytail: nom accessible approché (texte, aria-label, title, alt) ; axe-core si les règles a11y se multiplient.
+        // ponytail: approximate accessible name (text, aria-label, title, alt); axe-core if a11y rules multiply.
         const found = await page.$$eval('button, a[href]', (els) =>
           els.filter((e) => !(e.textContent?.trim() || e.getAttribute('aria-label') || e.getAttribute('title') || e.querySelector('img[alt]'))).map((e) => e.outerHTML.slice(0, 80)),
         );

@@ -2,27 +2,27 @@ import cytoscape from 'cytoscape';
 import dagre from 'cytoscape-dagre';
 import { useEffect, useRef } from 'preact/hooks';
 
-// Enveloppe Cytoscape : création / destruction, styles lus dans les variables CSS du thème
-// (ré-appliqués quand <html data-theme> change), survol, sélection, zoom.
+// Cytoscape wrapper: creation / destruction, styles read from the theme CSS variables
+// (re-applied when <html data-theme> changes), hover, selection, zoom.
 
 let dagreRegistered = false;
 
 export interface GraphApi {
   zoomBy(factor: number): void;
   fit(): void;
-  /** Centre la vue sur un élément et fait ressortir son nuage un instant. */
+  /** Centers the view on an element and makes its cloud stand out for a moment. */
   focus(id: string): void;
 }
 
 export interface GraphProps {
   elements: cytoscape.ElementDefinition[];
   layout: 'preset' | 'dagre';
-  /** Id Cytoscape de l'élément sélectionné. */
+  /** Cytoscape id of the selected element. */
   selected?: string;
   onSelect: (id: string | undefined) => void;
   apiRef: { current: GraphApi | null };
   label: string;
-  /** Nuages de révision : id Cytoscape d'un module et numéros Δ des constats qui le visent. */
+  /** Revision clouds: Cytoscape id of a module and Δ numbers of the findings targeting it. */
   clouds?: Cloud[];
 }
 
@@ -32,10 +32,10 @@ export interface Cloud {
 }
 
 const MAX_TAGS = 3;
-/** Profondeur des festons, variée de façon déterministe : le trait se lit comme dessiné à la main. */
+/** Depth of the scallops, deterministically varied: the line reads as hand-drawn. */
 const LOBES = [0.7, 0.82, 0.76];
 
-/** Contour en festons autour d'un rectangle, parcouru dans le sens horaire : chaque arc bombe vers l'extérieur. */
+/** Scalloped outline around a rectangle, walked clockwise: each arc bulges outward. */
 export function cloudPath(x0: number, y0: number, x1: number, y1: number, bump = 16): string {
   const pts: [number, number][] = [];
   const edge = (ax: number, ay: number, bx: number, by: number) => {
@@ -57,13 +57,13 @@ export function cloudPath(x0: number, y0: number, x1: number, y1: number, bump =
   return d + 'Z';
 }
 
-/** Redessine les nuages sur le calque SVG, en coordonnées écran : ils suivent le zoom et le déplacement du graphe. */
+/** Redraws the clouds on the SVG layer, in screen coordinates: they follow the graph zoom and pan. */
 function drawClouds(cy: cytoscape.Core, svg: SVGSVGElement, clouds: Cloud[], emph?: string) {
-  // Festons et marge suivent le zoom, bornés pour rester lisibles : des modules voisins ne fusionnent pas.
+  // Scallops and margin follow the zoom, bounded to stay legible: neighboring modules do not merge.
   const z = cy.zoom();
   const pad = Math.min(12, Math.max(5, 9 * z));
   const bump = Math.min(24, Math.max(14, 20 * z));
-  // Éléments SVG construits un à un (pas d'innerHTML) : aucun texte n'est jamais interprété comme du balisage.
+  // SVG elements built one by one (no innerHTML): no text is ever interpreted as markup.
   const parts: SVGElement[] = [];
   for (const c of clouds) {
     const n = cy.getElementById(c.id);
@@ -74,7 +74,7 @@ function drawClouds(cy: cytoscape.Core, svg: SVGSVGElement, clouds: Cloud[], emp
     const x1 = b.x2 + pad;
     const y1 = b.y2 + pad;
     parts.push(svgEl('path', { class: c.id === emph ? 'cloud on' : 'cloud', d: cloudPath(x0, y0, x1, y1, bump) }));
-    // Repères de droite à gauche, espacés selon leur largeur ; au-delà de MAX_TAGS, un repère « +n ».
+    // Markers from right to left, spaced according to their width; beyond MAX_TAGS, a “+n” marker.
     const labels = c.tags.length > MAX_TAGS ? [...c.tags.slice(0, MAX_TAGS - 1).map(String), `+${c.tags.length - MAX_TAGS + 1}`] : c.tags.map(String);
     let x = x1 - 4;
     for (const label of labels) {
@@ -109,7 +109,7 @@ const VARS: Record<keyof Theme, string> = {
 
 function readTheme(): Theme {
   const cs = getComputedStyle(document.documentElement);
-  // Cytoscape refuse une famille entre guillemets et retombe sur Helvetica : on les retire.
+  // Cytoscape rejects a quoted family and falls back to Helvetica: quotes are removed.
   return Object.fromEntries(Object.entries(VARS).map(([k, v]) => [k, cs.getPropertyValue(v).trim().replace(/['"]/g, '') || '#888'])) as Theme;
 }
 
@@ -128,7 +128,7 @@ function rgb(c: string): [number, number, number] {
   return [136, 136, 136];
 }
 
-/** Équivalent de `color-mix(in srgb, a w%, b)` (Cytoscape ne comprend pas color-mix). */
+/** Equivalent of `color-mix(in srgb, a w%, b)` (Cytoscape does not understand color-mix). */
 function mix(a: string, b: string, w: number): string {
   const x = rgb(a);
   const y = rgb(b);
@@ -147,9 +147,9 @@ function stylesheet(t: Theme): cytoscape.StylesheetJson {
       'overlay-opacity': 0, 'font-family': t.font, 'font-size': 10, color: t.text2, 'text-background-color': t.surface,
       'text-background-opacity': 1, 'text-background-padding': '2px', 'text-background-shape': 'rectangle', 'text-rotation': 'autorotate',
     }),
-    // Arêtes entre modules d'une même rangée : arc au-dessus des modules intermédiaires (voir arcDistance).
+    // Edges between modules of the same row: arc above the intermediate modules (see arcDistance).
     rule('edge.same-lane', { 'curve-style': 'unbundled-bezier', 'control-point-distances': (e: cytoscape.EdgeSingular) => e.data('cpd') ?? 34, 'control-point-weights': 0.5 }),
-    // Arêtes qui sautent des couloirs : points de passage calculés par laneLayout (voir segmentStyle).
+    // Edges skipping lanes: waypoints computed by laneLayout (see segmentStyle).
     rule('edge.routed', {
       'curve-style': 'round-segments', 'edge-distances': 'node-position', 'segment-radii': 18,
       'segment-weights': (e: cytoscape.EdgeSingular) => e.data('sw'), 'segment-distances': (e: cytoscape.EdgeSingular) => e.data('sd'),
@@ -164,7 +164,7 @@ function stylesheet(t: Theme): cytoscape.StylesheetJson {
     // ── Vue Modules ──
     rule('node.lane', { shape: 'rectangle', width: 'data(w)', height: 'data(h)', 'background-color': t.surface, 'background-opacity': 0, 'border-width': 0, events: 'no', 'z-index': 0 }),
     rule('node.lane.alt', { 'background-color': t.surface2, 'background-opacity': 0.45 }),
-    // Toujours dessiné, même dézoomé : c'est le repère de lecture du graphe.
+    // Always drawn, even zoomed out: it is the reading landmark of the graph.
     rule('node.lane-label', {
       width: 1, height: 1, 'background-opacity': 0, label: 'data(label)', color: t.muted, 'font-size': 11, 'font-weight': 700, 'min-zoomed-font-size': 0,
       'text-transform': 'uppercase', 'text-halign': 'right', 'text-valign': 'center', events: 'no', 'z-index': 1,
@@ -189,7 +189,7 @@ function stylesheet(t: Theme): cytoscape.StylesheetJson {
       color: '#fff', 'font-size': 10, 'font-weight': 800, 'text-valign': 'center', 'text-halign': 'center', events: 'no', 'z-index': 5,
     }),
 
-    // ── Vue Fichiers ──
+    // ── Files view ──
     rule('node.group', {
       shape: 'rectangle', 'background-color': t.surface2, 'background-opacity': 0.55, 'border-width': 1,
       'border-color': t.border, label: 'data(label)', color: t.muted, 'font-size': 11, 'font-weight': 700, 'text-valign': 'top',
@@ -215,14 +215,14 @@ function stylesheet(t: Theme): cytoscape.StylesheetJson {
 
 const FOCUSABLE = 'node.module, node.file, edge';
 
-/** Atténue tout sauf l'élément `id` et son voisinage immédiat. */
+/** Dims everything except element `id` and its immediate neighborhood. */
 function focus(cy: cytoscape.Core, id: string | undefined) {
   cy.batch(() => {
     cy.elements().removeClass('faded hl');
     if (!id) return;
     const el = cy.getElementById(id);
     if (el.empty()) return;
-    // `isNode()` est un garde de type qui rend la branche « arête » inatteignable pour TS : on teste le groupe.
+    // `isNode()` is a type guard that makes the “edge” branch unreachable for TS: the group is tested.
     const keep = el.group() === 'nodes' ? el.closedNeighborhood() : el.union(el.connectedNodes());
     cy.elements(FOCUSABLE).not(keep).addClass('faded');
     keep.addClass('hl');
@@ -259,7 +259,7 @@ export function Graph(props: GraphProps) {
       layout,
       minZoom: 0.08,
       maxZoom: 3,
-      // La molette ne zoome qu'après un clic dans le graphe : la page reste défilable.
+      // The wheel only zooms after a click in the graph: the page stays scrollable.
       userZoomingEnabled: false,
       boxSelectionEnabled: false,
       selectionType: 'single',
@@ -299,11 +299,11 @@ export function Graph(props: GraphProps) {
     el.addEventListener('pointerleave', disableZoom);
 
     const theme = new MutationObserver(() => cy.style(stylesheet(readTheme())));
-    // Le canevas ne demande jamais lui-même la police embarquée : on la charge, puis on redessine.
+    // The canvas never requests the embedded font itself: load it, then redraw.
     document.fonts
       ?.load(`700 12px ${readTheme().font}`)
       .then(() => document.fonts.load(`400 11px ${readTheme().font}`))
-      // Même famille, clé de style différente : Cytoscape jette ses textures de libellés dessinées en police de repli.
+      // Same family, different style key: Cytoscape discards its label textures drawn with the fallback font.
       .then(() => cyRef.current === cy && cy.style(stylesheet({ ...readTheme(), font: `${readTheme().font}, B612` })))
       .catch(() => undefined);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

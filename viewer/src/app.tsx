@@ -25,7 +25,7 @@ function ThemeToggle() {
   );
 }
 
-/** Libellés courts du bandeau : les onze planches tiennent dès 1280 px ; le nom complet reste en infobulle. */
+/** Short labels of the band: the eleven sheets fit from 1280 px; the full name stays in the tooltip. */
 const SHORT_LABEL: Record<string, string> = { overview: tr('Synthèse', 'Summary'), guide: tr('Guide', 'Guide'), database: tr('Données', 'Data'), api: 'API', infra: 'Infra' };
 
 function NavItem({ tab, active, report }: { tab: TabDef; active: boolean; report: Report }) {
@@ -44,7 +44,7 @@ function NavItem({ tab, active, report }: { tab: TabDef; active: boolean; report
       class={`nav-item ${active ? 'active' : ''} ${status && !status.touched ? 'dim' : ''}`}
       href={href(tab.id)}
       aria-current={active ? 'page' : undefined}
-      // Lien déjà courant (#/files après défilement) : pas de hashchange, on défile nous-mêmes.
+      // Link already current (#/files after scrolling): no hashchange, so scroll ourselves.
       onClick={() => scrollToSection(tab.id)}
       title={[tab.label, status?.headline].filter(Boolean).join(' — ')}
     >
@@ -55,7 +55,7 @@ function NavItem({ tab, active, report }: { tab: TabDef; active: boolean; report
   );
 }
 
-/** Marque : un trait entouré d'un nuage de révision. */
+/** Brand: a line circled by a revision cloud. */
 const BrandMark = () => (
   <svg class="brand-mark" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
     <path d="M5 6.5a3 3 0 0 1 5-2.2 3 3 0 0 1 5 0 3 3 0 0 1 5 1 3 3 0 0 1 1.5 5 3 3 0 0 1-2 4.6 3 3 0 0 1-5 .8 3 3 0 0 1-5 0 3 3 0 0 1-5-1.4 3 3 0 0 1-.8-5A3 3 0 0 1 5 6.5Z" />
@@ -63,7 +63,7 @@ const BrandMark = () => (
   </svg>
 );
 
-/** Lentille de revue : persona ou langage ; restreint les points d'attention et le guide. */
+/** Review lens: persona or language; restricts the points of attention and the guide. */
 function LensSelect({ value, languages, onChange }: { value: Lens; languages: string[]; onChange: (v: Lens) => void }) {
   const label = tr('Lentille de revue', 'Review lens');
   return (
@@ -89,7 +89,7 @@ function LensSelect({ value, languages, onChange }: { value: Lens; languages: st
   );
 }
 
-/** Section dont le haut a franchi la barre supérieure : élément actif du menu pendant le défilement. */
+/** Section whose top has crossed the top bar: active menu item while scrolling. */
 function useSectionInView(initial: string): string {
   const [current, setCurrent] = useState(initial);
   useEffect(() => {
@@ -116,15 +116,15 @@ function useSectionInView(initial: string): string {
 
 const emptyRoute = (tab: string): Route => ({ tab, params: new URLSearchParams() });
 
-/** Nom de branche lisible, ou SHA court quand la ref est un SHA ou HEAD. */
+/** Readable branch name, or short SHA when the ref is a SHA or HEAD. */
 const refLabel = (c: Report['head']) => (c.ref && c.ref !== 'HEAD' && !/^[0-9a-f]{40}$/i.test(c.ref) ? c.ref : c.shortSha);
 
 export function App({ report }: { report: Report }) {
   const route = useRoute();
   const tab = ALL_TABS.find((t) => t.id === route.tab) ?? ALL_TABS[0];
   const inView = useSectionInView(tab.id);
-  // Chaque section garde la dernière URL qui la visait (fichier ouvert, module choisi) quand on navigue ailleurs ;
-  // sauf l'Interface : son comparateur plein écran suit l'URL courante et se ferme dès qu'on la quitte.
+  // Each section keeps the last URL that targeted it (open file, chosen module) when navigating elsewhere;
+  // except UI: its full-screen comparator follows the current URL and closes as soon as it is left.
   const sectionRoutes = useRef<Record<string, Route>>({});
   for (const t of ALL_TABS) {
     const last = sectionRoutes.current[t.id];
@@ -135,16 +135,16 @@ export function App({ report }: { report: Report }) {
   const title = pr?.title ?? head.subject ?? `${refLabel(base)} → ${refLabel(head)}`;
   const prFiles = useMemo(() => new Set(report.files.map((f) => f.path)), [report]);
   const languages = useMemo(() => languagesOf(report.files), [report]);
-  // ponytail: lentille mémorisée dans ce navigateur, pas dans l'URL ; l'ajouter au hash si on veut la partager.
+  // ponytail: lens remembered in this browser, not in the URL; add it to the hash to make it shareable.
   const [savedLens, setLens] = usePersistentState<Lens>('diffboard:lens', '');
   const lens = savedLens in PERSONAS || languages.includes(savedLens.replace(/^lang:/, '')) ? savedLens : '';
 
   useEffect(() => {
     document.title = `${pr?.number ? `#${pr.number} ` : ''}${title} · DiffBoard`;
   }, [title]);
-  // Effet de mise en page : il passe avant les `useEffect` des sections (enfants), donc avant le défilement
-  // de DiffView vers la ligne d'un lien `#/files?f=…&l=N` venu d'une autre section ou ouvert directement.
-  // Le comparateur de captures (`#/ui?shot=…`) se superpose à la page : elle ne bouge pas dessous.
+  // Layout effect: it runs before the `useEffect`s of the sections (children), hence before DiffView scrolls
+  // to the line of a `#/files?f=…&l=N` link coming from another section or opened directly.
+  // The screenshot comparator (`#/ui?shot=…`) overlays the page: the page does not move underneath.
   useLayoutEffect(() => {
     if (!(tab.id === 'ui' && route.params.has('shot'))) scrollToSection(tab.id);
   }, [tab.id]);

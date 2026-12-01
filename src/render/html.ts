@@ -1,9 +1,10 @@
+import { tr } from '../i18n.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Report } from '../types/index.js';
 
 const MARKER = '__DIFFBOARD_DATA__';
-// La balise de données exacte : un titre de PR qui contient le marqueur ne doit pas recevoir le JSON.
+// The exact data tag: a PR title containing the marker must not receive the JSON.
 const DATA_TAG = `>${MARKER}</script>`;
 
 function templatePath(): string {
@@ -18,17 +19,17 @@ function templatePath(): string {
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-/** Injecte le rapport dans le viewer compilé : un seul fichier HTML, sans dépendance réseau. */
+/** Injects the report into the compiled viewer: a single HTML file, without network dependency. */
 export function renderHtml(report: Report, template = readFileSync(templatePath(), 'utf8')): string {
-  if (!template.includes(DATA_TAG)) throw new Error('Gabarit du viewer invalide (marqueur de données absent).');
-  // `<` échappé : impossible de fermer la balise <script> depuis les données.
+  if (!template.includes(DATA_TAG)) throw new Error(tr('Gabarit du viewer invalide (marqueur de données absent).', 'Invalid viewer template (data marker missing).'));
+  // `<` escaped: impossible to close the <script> tag from the data.
   const json = JSON.stringify(report).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const title = `${report.pr?.number ? `#${report.pr.number} ` : ''}${report.pr?.title ?? report.head.subject ?? report.repo.name} · DiffBoard`;
-  // Données d'abord (le JSON ne contient aucun `<`, il ne peut donc pas fournir de <title>), puis titre.
-  // Remplacements par fonction : aucun motif `$&` ou `$'` du titre ou des données n'est interprété.
-  // `<html lang>` : le viewer y lit la langue avant d'évaluer ses libellés (constantes de module).
+  // Data first (the JSON contains no `<`, so it cannot provide a <title>), then the title.
+  // Function replacements: no `$&` or `$'` pattern of the title or data is interpreted.
+  // `<html lang>`: the viewer reads the language there before evaluating its labels (module constants).
   return template
     .replace(DATA_TAG, () => `>${json}</script>`)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`)
-    .replace(/<html lang="[a-z]+">/, `<html lang="${report.lang ?? 'fr'}">`);
+    .replace(/<html lang="[a-z]+">/, `<html lang="${report.lang ?? 'en'}">`);
 }

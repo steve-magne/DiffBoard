@@ -5,27 +5,27 @@ export interface TestFileChange {
   status: 'added' | 'modified' | 'deleted' | 'renamed';
   additions: number;
   deletions: number;
-  /** Cas de test ajoutés / supprimés (it/test/def test_…). */
+  /** Added / removed test cases (it/test/def test_…). */
   casesAdded: string[];
   casesRemoved: string[];
-  /** Fichiers source couverts (import direct ou convention de nommage). */
+  /** Covered source files (direct import or naming convention). */
   covers: string[];
-  /** Nombre de cas de test dans la version finale du fichier (base si supprimé). */
+  /** Number of test cases in the final version of the file (base if deleted). */
   cases?: number;
-  /** Modules remplacés par un mock (vi.mock / jest.mock) : importés mais pas réellement exercés. */
+  /** Modules replaced by a mock (vi.mock / jest.mock): imported but not really exercised. */
   mocked?: string[];
 }
 
 export interface UntestedChange {
   file: string;
   additions: number;
-  /** Un fichier de test associé existe dans le dépôt (mais n'a pas été modifié). */
+  /** A matching test file exists in the repository (but was not changed). */
   testFile?: string;
-  /** Le fichier appartient à une zone critique de la cartographie. */
+  /** The file belongs to a critical area of the project map. */
   critical?: boolean;
 }
 
-/** Test désactivé (`skip`), focalisé (`only` : seul ce test s'exécute) ou à écrire (`todo`). */
+/** Disabled (`skip`), focused (`only`: only this test runs) or to-be-written (`todo`) test. */
 export type DisabledKind = 'skip' | 'only' | 'todo';
 
 export interface DisabledTest {
@@ -38,14 +38,14 @@ export interface DisabledTest {
 export interface TestsResult {
   changedTests: TestFileChange[];
   untested: UntestedChange[];
-  /** Lignes de test ajoutées / lignes de source ajoutées. */
+  /** Added test lines / added source lines. */
   ratio: number;
-  /** Tests désactivés ou focalisés ajoutés (.skip, .only, xit, @Disabled…). */
+  /** Disabled or focused tests added (.skip, .only, xit, @Disabled…). */
   disabled: DisabledTest[];
   findings: Finding[];
-  /** Numérateur et dénominateur de `ratio`. */
+  /** Numerator and denominator of `ratio`. */
   testAdditions?: number;
   sourceAdditions?: number;
-  /** Fichiers de snapshots modifiés (régénérés). */
+  /** Changed (regenerated) snapshot files. */
   snapshots?: string[];
 }

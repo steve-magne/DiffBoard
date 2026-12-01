@@ -1,6 +1,6 @@
 ---
 name: DiffBoard
-description: « Jeu de plans révisé » — le rapport d'impact d'une pull request se lit comme l'indice B d'un jeu de plans d'architecte.
+description: "“Revised drawing set” — a pull request impact report reads like revision B of an architect's drawing set."
 colors:
   prussian-blue: "#12355b"
   prussian-line: "#2c5683"
@@ -251,215 +251,215 @@ components:
 
 ## Overview
 
-**Creative North Star: "Le jeu de plans révisé"**
+**Creative North Star: "The revised drawing set"**
 
-La pull request est l'indice B d'un jeu de plans. Chaque section du rapport est une planche numérotée (A-00 à A-10) dont l'onglet pend d'un bandeau bleu de Prusse ; le verdict vit dans un cartouche ; ce qui change est entouré, comme sur un plan d'architecte, de nuages de révision rouges marqués de triangles Δ numérotés qui renvoient au tableau des révisions. Le lecteur pressé lit le cartouche (score, tampon, ampleur), parcourt le tableau des révisions, puis clique un Δ : la carte se recentre sur le module et son nuage s'épaissit un instant ; le chemin `fichier:ligne` mène au diff.
+The pull request is revision B of a drawing set. Each report section is a numbered sheet (A-00 to A-10) whose tab hangs from a Prussian blue band; the verdict lives in a title block; what changes is circled, as on an architect's drawing, with red revision clouds marked with numbered Δ triangles that point to the revision schedule. The hurried reader reads the title block (score, stamp, scale), scans the revision schedule, then clicks a Δ: the map recenters on the module and its cloud thickens for a moment; the `file:line` path leads to the diff.
 
-Le monde est tracé, pas empilé : un calque de dessin (#f4f3ee) sous un trait encre, des cadres en filets d'un ou deux pixels, aucun arrondi, aucune ombre, une seule famille de caractères (B612, conçue pour la lisibilité des cockpits, sous licence OFL) embarquée dans le fichier HTML pour que le rapport reste hors ligne. La densité est celle d'un plan : petits corps (13 px pour le texte courant), chiffres tabulaires, étiquettes de champ en petites capitales espacées, beaucoup d'information par écran sans bruit décoratif. La couleur est rare : encre, bleu de Prusse, rouge de révision, et trois couleurs de signal (vert, bleu, ocre). Le thème sombre n'est pas une inversion : c'est un cyanotype, trait blanc sur fond bleu de Prusse.
+The world is drawn, not stacked: drafting film (#f4f3ee) under ink linework, frames ruled with one or two pixels, no rounding, no shadow, a single typeface (B612, designed for cockpit legibility, under the OFL license) embedded in the HTML file so the report stays offline. Density is that of a drawing: small type (13 px for body text), tabular figures, field labels in spaced small caps, a lot of information per screen without decorative noise. Color is scarce: ink, Prussian blue, revision red, and three signal colors (green, blue, ochre). The dark theme is not an inversion: it is a cyanotype, white line on a Prussian blue ground.
 
-Le monde refuse explicitement le squelette du tableau de bord SaaS : barre latérale, cartes arrondies empilées, pastilles colorées.
+The world explicitly refuses the SaaS dashboard skeleton: sidebar, stacked rounded cards, coloured pills.
 
 **Key Characteristics:**
-- Onglets de planches A-00…A-10 numérotés par compteur CSS, libellés courts, compteurs en exposant ; l'onglet actif prend la couleur du calque et son numéro passe au rouge de révision.
-- Planche principale à double cadre (filet de 2 px plus contour décalé de 3 px), carte des modules à gauche, cartouche à droite.
-- Nuages de révision en festons et repères Δ triangulaires dessinés en SVG au-dessus du graphe, qui suivent son zoom et son déplacement.
-- Rouge de révision réservé au changement et au critique.
-- Zéro arrondi, zéro ombre ; la profondeur vient des filets et de la teinte du calque.
-- Statistiques en bande réglée unique : cellules séparées par un filet encre d'un pixel.
-- B612 partout, chasse fixe du système pour le code et les chemins.
-- Cyanotype en sombre : trait blanc sur bleu de Prusse.
+- Sheet tabs A-00…A-10 numbered by a CSS counter, short labels, superscript counts; the active tab takes the film color and its number turns revision red.
+- Main sheet with a double frame (2 px rule plus an outline offset by 3 px), module map on the left, title block on the right.
+- Scalloped revision clouds and triangular Δ markers drawn in SVG above the graph, following its zoom and pan.
+- Revision red reserved for change and critical.
+- Zero rounding, zero shadow; depth comes from rules and film tint.
+- Statistics as a single ruled strip: cells separated by a one-pixel ink rule.
+- B612 everywhere, system monospace for code and paths.
+- Cyanotype in dark mode: white line on Prussian blue.
 
 ## Colors
 
-Une palette de bureau d'études : calque crème légèrement chaud, encre bleu-noir, bleu de Prusse pour le bandeau, un unique rouge de révision qui ne sert qu'à signaler, et trois encres de signal.
+A drawing office palette: slightly warm cream film, blue-black ink, Prussian blue for the band, a single revision red used only to signal, and three signal inks.
 
 ### Primary
-- **Bleu de Prusse** (prussian-blue) : fond du bandeau des planches, couleur d'accent des liens et de la barre de progression en clair, et fond de page du cyanotype en sombre.
-- **Filet de Prusse** (prussian-line) : cadre de l'onglet actif et des contrôles posés sur le bandeau, survol des boutons du bandeau ; second accent.
-- **Bleu de bandeau atténué** (band-muted) : libellés et compteurs des onglets inactifs sur le bandeau.
+- **Prussian blue** (prussian-blue): background of the sheet band, accent color of links and of the progress bar in light mode, and page background of the cyanotype in dark mode.
+- **Prussian rule** (prussian-line): frame of the active tab and of the controls on the band, hover of band buttons; second accent.
+- **Muted band blue** (band-muted): labels and counts of inactive tabs on the band.
 
 ### Secondary
-- **Rouge de révision** (revision-red) : nuages de révision, repères Δ, numéros de planche (en tête de section et sur l'onglet actif), anneau de focus, sélection de texte, ligne de diff ciblée (contour tireté), cadre d'une vignette d'écran survolée.
-- **Corail de révision** (cyanotype-red) : rouge de révision du cyanotype ; sert aussi, dans les deux thèmes, aux compteurs critiques des onglets, car il reste lisible sur le bandeau bleu.
+- **Revision red** (revision-red): revision clouds, Δ markers, sheet numbers (section headers and active tab), focus ring, text selection, targeted diff line (dashed outline), frame of a hovered screen thumbnail.
+- **Revision coral** (cyanotype-red): revision red of the cyanotype; also used, in both themes, for the critical counts of the tabs, because it stays legible on the blue band.
 
 ### Tertiary
-Encres de changement et de gravité, portées par le trait (bordure, texte) ou par un voile léger, jamais par un aplat de décor :
-- **Vert ajouté** (change-added) : ajouts, état sain (`ok`).
-- **Bleu modifié** (change-modified) : modifications, information (`info`) et renommages (`--c-renamed` partage cette encre).
-- **Rouge supprimé** (change-deleted) : suppressions et gravité critique (`critical`) ; un ton plus sombre que le rouge de révision.
-- **Ardoise impactée** (change-impacted) : modules et fichiers impactés sans être modifiés ; une encre neutre que la bordure tiretée distingue de l'inchangé.
-- **Gris inchangé** (change-unchanged) : arêtes et pastilles neutres du graphe.
-- **Ocre avertissement** (severity-warning) : gravité « attention », colonnes de schéma modifiées, calque Données de la vue d'ensemble.
+Change and severity inks, carried by the stroke (border, text) or by a light wash, never by a decorative fill:
+- **Added green** (change-added): additions, healthy state (`ok`).
+- **Modified blue** (change-modified): modifications, information (`info`) and renames (`--c-renamed` shares this ink).
+- **Deleted red** (change-deleted): deletions and critical severity (`critical`); a shade darker than revision red.
+- **Impacted slate** (change-impacted): modules and files impacted without being modified; a neutral ink that the dashed border distinguishes from the unchanged.
+- **Unchanged grey** (change-unchanged): neutral edges and dots of the graph.
+- **Warning ochre** (severity-warning): "warning" severity, modified schema columns, Data layer of the overview.
 
-Voiles : diff ajouté 9 % / 18 %, supprimé 8 % / 17 %, en-tête de bloc en bleu de Prusse à 7 % ; lignes de tableau critiques ou d'attention (API, dépendances, tests) en voile de 7 % de leur encre sur toute la ligne ; tuile de sécurité critique à 6 %.
+Washes: diff added 9% / 18%, deleted 8% / 17%, hunk header in Prussian blue at 7%; critical or warning table rows (API, dependencies, tests) with a 7% wash of their ink across the row; critical security tile at 6%.
 
-Seule exception aux encres du système : la légende du comparateur de captures (#ff0000, #ffff00, #d9d9d9) reproduit les couleurs de l'image de différence pixel à pixel qu'elle commente ; ce ne sont pas des couleurs d'interface.
+Only exception to the system inks: the legend of the screenshot comparator (#ff0000, #ffff00, #d9d9d9) reproduces the colors of the pixel-by-pixel difference image it comments on; these are not UI colors.
 
 ### Neutral
-- **Calque de dessin** (drafting-film) : fond de page et fond de l'onglet actif, qui se raccorde ainsi à la planche.
-- **Calque clair** (film-surface) : intérieur des cartes, du cartouche, des tableaux, des champs et des notes posées sur un dessin.
-- **Calque ombré** (film-shade) : fonds secondaires (vignettes, cartes de routes et de tables, survol des tuiles).
-- **Calque profond** (film-deep) : pistes de barres de progression et de barres de delta.
-- **Encre** (ink) : texte principal, tous les filets forts (cadres, séparateurs de section, en-têtes de tableau) et filet des bandes de statistiques.
-- **Encre douce** (ink-soft) : texte secondaire, chemins de fichiers, badges neutres.
-- **Graphite** (graphite) : texte atténué, étiquettes de champ, numéros de ligne.
-- **Filet fin** (hairline) : séparateurs de lignes de tableau, de constats et de listes ; points de la trame de dessin.
-- **Blanc papier** (paper-white) : texte sur le bandeau et sur les aplats critiques.
+- **Drafting film** (drafting-film): page background and background of the active tab, which thus joins the sheet.
+- **Light film** (film-surface): inside of cards, title block, tables, fields and notes placed on a drawing.
+- **Shaded film** (film-shade): secondary backgrounds (thumbnails, route and table cards, tile hover).
+- **Deep film** (film-deep): tracks of progress and delta bars.
+- **Ink** (ink): main text, every strong rule (frames, section separators, table headers) and rule of statistic strips.
+- **Soft ink** (ink-soft): secondary text, file paths, neutral badges.
+- **Graphite** (graphite): muted text, field labels, line numbers.
+- **Hairline** (hairline): separators of table rows, findings and lists; dots of the drafting grid.
+- **Paper white** (paper-white): text on the band and on critical fills.
 
-### Cyanotype (thème sombre)
-Le thème sombre réaffecte les mêmes rôles : fond de page bleu de Prusse, cartes en cyanotype-surface, bandeau plus profond (cyanotype-band), trait blanc bleuté (cyanotype-line) pour les filets forts, texte cyanotype-text. Le rouge de révision devient le corail (cyanotype-red), les encres de signal passent à leurs versions claires (cyanotype-added, cyanotype-modified, cyanotype-warning) ; l'impacté prend cyanotype-text-soft et l'inchangé cyanotype-muted. L'accent devient blanc pur. Sur les aplats critiques et les badges pleins, le texte prend la couleur du bandeau (cyanotype-band) au lieu du blanc.
+### Cyanotype (dark theme)
+The dark theme reassigns the same roles: Prussian blue page background, cards in cyanotype-surface, deeper band (cyanotype-band), bluish white line (cyanotype-line) for strong rules, cyanotype-text text. Revision red becomes coral (cyanotype-red), the signal inks switch to their light versions (cyanotype-added, cyanotype-modified, cyanotype-warning); impacted takes cyanotype-text-soft and unchanged cyanotype-muted. The accent becomes pure white. On critical fills and solid badges, text takes the band color (cyanotype-band) instead of white.
 
 ### Named Rules
-**The Revision Red Rule.** Le rouge de révision ne marque que ce qui change et ce qui est critique : nuages, Δ, numéros de planche, focus, cible de diff, compteurs critiques. Jamais un décor, jamais un fond de section.
+**The Revision Red Rule.** Revision red only marks what changes and what is critical: clouds, Δ, sheet numbers, focus, diff target, critical counts. Never decoration, never a section background.
 
-**The Three Inks Rule.** Hors encre, bleu de Prusse et rouge de révision, le signal n'a que trois encres : vert (ajouté), bleu (modifié, renommé, info) et ocre (attention). Pas de violet, pas de sarcelle, pas de nouvelle teinte par catégorie.
+**The Three Inks Rule.** Besides ink, Prussian blue and revision red, the signal has only three inks: green (added), blue (modified, renamed, info) and ochre (warning). No purple, no teal, no new hue per category.
 
-**The Stroke Not Fill Rule.** Les encres de changement et de gravité s'expriment par le trait (bordure, texte) ou par un voile de 6 à 9 % ; l'aplat plein est réservé au compteur et au badge critiques.
+**The Stroke Not Fill Rule.** Change and severity inks express themselves through the stroke (border, text) or a 6 to 9% wash; solid fill is reserved for the critical count and badge.
 
-**The Cyanotype Rule.** Le thème sombre est un tirage cyanotype, pas une inversion : fond bleu de Prusse, trait blanc, mêmes rôles, mêmes filets.
+**The Cyanotype Rule.** The dark theme is a cyanotype print, not an inversion: Prussian blue ground, white line, same roles, same rules.
 
 ## Typography
 
-**Display Font:** B612 400 et 700, embarquée en woff2 (`viewer/src/fonts/`, licence OFL jointe), repli ui-sans-serif, system-ui.
+**Display Font:** B612 400 and 700, embedded as woff2 (`viewer/src/fonts/`, OFL license attached), fallback ui-sans-serif, system-ui.
 **Body Font:** B612.
-**Label/Mono Font:** chasse fixe du système (ui-monospace, SF Mono, Menlo, Consolas) pour le code, les chemins, les SHA et les compteurs hors bandeau.
+**Label/Mono Font:** system monospace (ui-monospace, SF Mono, Menlo, Consolas) for code, paths, SHAs and counts outside the band.
 
-**Character:** B612, dessinée pour les écrans de cockpit, donne une lecture technique et sans ambiguïté, proche du lettrage de plan ; la chasse fixe du système, plus étroite que B612 Mono, garde les noms de fichiers lisibles en colonne. Le contrat de direction prévoyait B612 Mono pour les chemins ; le code a retenu la chasse système, c'est elle qui fait foi. Le graphe Cytoscape lit la même pile de polices dans `--font`, guillemets retirés (Cytoscape rejette les noms entre guillemets).
+**Character:** B612, drawn for cockpit screens, gives a technical, unambiguous read, close to drawing lettering; the system monospace, narrower than B612 Mono, keeps file names legible in columns. The direction contract planned B612 Mono for paths; the code kept the system monospace, which is authoritative. The Cytoscape graph reads the same font stack from `--font`, quotes removed (Cytoscape rejects quoted names).
 
 ### Hierarchy
-- **Display** (700, 3.75rem, interligne 0.9) : le score de risque dans le cartouche, seul chiffre géant de la page.
-- **Headline** (700, 1.375rem, interligne 1.25) : titre de planche (`h1`, titre de section), précédé de son numéro A-0x en rouge de révision, 0.8125rem, graisse 400.
-- **Title** (700, 1.05rem) : titres `h2` internes. **Title small** (700, 0.8125rem) : `h3`.
-- **Body** (400, 0.8125rem, interligne 1.55, chiffres tabulaires) : tout le texte courant ; descriptions de planche limitées à 72ch.
-- **Body small** (400, 0.75rem) : contrôles, tableaux, détails de constats.
-- **Sheet tab** (400, 0.71875rem) : libellé d'onglet ; **sheet number** (400, 0.6875rem) : numéro A-0x de l'onglet ; **sheet count** (400, 0.625rem, en exposant) : compteur de l'onglet, 700 quand il est critique.
-- **Label caps** (700, 0.75rem, 0.06em, capitales) : en-têtes de cartes. Variante 0.6875rem, 0.08em pour « Tableau des révisions » et « D'où viennent les points ».
-- **Label field** (400, 0.625rem, 0.08em, capitales) : noms de champs du cartouche ; 0.6875rem / 0.06em pour les clés de statistiques, 0.65625rem / 0.07em pour les en-têtes de tableau.
-- **Stamp** (700, 0.9375rem, 0.08em, capitales) : tampon du verdict (Faible, Modéré, Élevé, Critique).
-- **Badge** (700, 0.65625rem, 0.05em, capitales) : tampons rectangulaires de statut.
-- **Mono** (400, 0.75rem) : code, diff (interligne 1.65), chemins, compteurs (0.6875rem).
-- **Graphe** : modules en 700, 12.5 px ; libellés de couloir en 700, 11 px, capitales ; fichiers en chasse fixe 11 px.
+- **Display** (700, 3.75rem, line height 0.9): the risk score in the title block, the only giant figure of the page.
+- **Headline** (700, 1.375rem, line height 1.25): sheet title (`h1`, section title), preceded by its A-0x number in revision red, 0.8125rem, weight 400.
+- **Title** (700, 1.05rem): inner `h2` titles. **Title small** (700, 0.8125rem): `h3`.
+- **Body** (400, 0.8125rem, line height 1.55, tabular figures): all body text; sheet descriptions limited to 72ch.
+- **Body small** (400, 0.75rem): controls, tables, finding details.
+- **Sheet tab** (400, 0.71875rem): tab label; **sheet number** (400, 0.6875rem): A-0x number of the tab; **sheet count** (400, 0.625rem, superscript): tab count, 700 when critical.
+- **Label caps** (700, 0.75rem, 0.06em, uppercase): card headers. 0.6875rem, 0.08em variant for "Revision schedule" and "Where the points come from".
+- **Label field** (400, 0.625rem, 0.08em, uppercase): title block field names; 0.6875rem / 0.06em for statistic keys, 0.65625rem / 0.07em for table headers.
+- **Stamp** (700, 0.9375rem, 0.08em, uppercase): verdict stamp (Low, Medium, High, Critical).
+- **Badge** (700, 0.65625rem, 0.05em, uppercase): rectangular status stamps.
+- **Mono** (400, 0.75rem): code, diff (line height 1.65), paths, counts (0.6875rem).
+- **Graph**: modules in 700, 12.5 px; lane labels in 700, 11 px, uppercase; files in monospace 11 px.
 
 ### Named Rules
-**The One Family Rule.** Tout le texte est en B612, de la marque au tampon ; seuls le code et les chemins passent à la chasse fixe du système. Aucune police externe ni chargée par le réseau.
+**The One Family Rule.** All text is in B612, from the brand to the stamp; only code and paths switch to the system monospace. No external or network-loaded font.
 
-**The Two Weights Rule.** B612 n'est embarquée qu'en 400 et 700 : la hiérarchie se fait avec ces deux graisses, la taille et les capitales espacées.
+**The Two Weights Rule.** B612 is only embedded in 400 and 700: hierarchy is built with these two weights, size and spaced caps.
 
-**The Drafting Caps Rule.** Les capitales espacées (0.05 à 0.08em) sont réservées aux étiquettes de champ, en-têtes de carte et de tableau, badges et tampons, comme le lettrage d'un cartouche ; les titres restent en casse normale avec un interlettrage nul.
+**The Drafting Caps Rule.** Spaced caps (0.05 to 0.08em) are reserved for field labels, card and table headers, badges and stamps, like title block lettering; titles stay in normal case with zero letter spacing.
 
 ## Layout
 
-Une seule page qui défile : chaque section est une planche ancrée (`#/<section>`), séparée de la précédente par 56 px de marge, un filet encre de 2 px et 36 px de retrait. Le bandeau des planches (48 px) reste collé en haut ; l'ancre de section compense sa hauteur plus 16 px.
+A single scrolling page: each section is an anchored sheet (`#/<section>`), separated from the previous one by a 56 px margin, a 2 px ink rule and 36 px of padding. The sheet band (48 px) stays stuck at the top; the section anchor compensates its height plus 16 px.
 
-Le bandeau porte la marque, les onze onglets puis, à droite, la lentille de revue (124 px au plus) et le bouton de thème. Les onglets à libellé long prennent un libellé court (Synthèse, Guide, Données, API, Infra) pour que les onze planches tiennent dès 1280 px ; le nom complet et le résumé de la section restent dans l'infobulle.
+The band carries the brand, the eleven tabs then, on the right, the review lens (124 px at most) and the theme button. Tabs with a long label use a short one (e.g. Overview, Guide, Data, API, Infra) so the eleven sheets fit from 1280 px; the full name and the section summary stay in the tooltip.
 
-Le contenu est centré dans une largeur maximale de 1480 px, avec 28 px de marge haute et 32 px de marge latérale. Les éléments d'une planche s'empilent à 20 px d'écart ; les grilles de cartes à 2 colonnes utilisent 16 px de gouttière, tandis que les rangées de statistiques (grilles 3 et 4 colonnes, résumé de sécurité) forment une bande réglée unique : 1 px d'écart sur fond encre, cadre encre, cellules sans bordure propre. L'en-tête de planche aligne titre et actions sur la ligne de base et se ferme par un filet encre de 1 px.
+Content is centered within a maximum width of 1480 px, with a 28 px top margin and 32 px side margins. The elements of a sheet stack with a 20 px gap; 2-column card grids use a 16 px gutter, while statistic rows (3 and 4 column grids, security summary) form a single ruled strip: 1 px gap on an ink background, ink frame, cells without their own border. The sheet header aligns title and actions on the baseline and closes with a 1 px ink rule.
 
-La vue d'ensemble est une planche unique à double cadre : colonne fluide pour les calques (écrans, carte des modules) et colonne fixe de 400 px pour le cartouche, le tableau des révisions et les facteurs. La carte des modules repose sur une trame de points (1 px tous les 18 px, couleur du filet fin), seul endroit où la trame de dessin apparaît.
+The overview is a single double-framed sheet: a fluid column for the layers (screens, module map) and a fixed 400 px column for the title block, the revision schedule and the factors. The module map rests on a dot grid (1 px every 18 px, hairline color), the only place where the drafting grid appears.
 
-Rythme interne : cellules à 8 px × 14 px, en-têtes de carte à 10 px × 16 px, corps de carte à 16 px, statistiques à 14 px × 16 px, champs du cartouche à 7 px × 14 px. L'échelle d'espacement n'est pas formalisée en variables : les valeurs du frontmatter sont celles que le code réutilise.
+Internal rhythm: cells at 8 px × 14 px, card headers at 10 px × 16 px, card bodies at 16 px, statistics at 14 px × 16 px, title block fields at 7 px × 14 px. The spacing scale is not formalized as variables: the frontmatter values are the ones the code reuses.
 
-Comportement responsive :
-- **≤ 1279 px** : la rangée d'onglets défile horizontalement et se termine par un fondu de 48 px à droite (masque) qui signale le débordement ; l'onglet actif est ramené dans la vue.
-- **≤ 1100 px** : les bandes de 3 et 4 statistiques passent à 2 colonnes ; la planche de la vue d'ensemble passe sur une colonne et le cartouche remonte au-dessus de la carte (le verdict d'abord).
-- **≤ 760 px** : le bandeau se replie sur deux rangées (marque et contrôles, puis onglets) ; toutes les grilles passent à une colonne ; marges de 18 px × 14 px ; écart entre sections réduit à 36 px + 24 px.
-- **390 px** : largeur minimale qui doit rester utilisable sans défilement horizontal de la page.
+Responsive behavior:
+- **≤ 1279 px**: the tab row scrolls horizontally and ends with a 48 px fade on the right (mask) signalling the overflow; the active tab is brought back into view.
+- **≤ 1100 px**: strips of 3 and 4 statistics switch to 2 columns; the overview sheet switches to one column and the title block moves above the map (verdict first).
+- **≤ 760 px**: the band folds into two rows (brand and controls, then tabs); every grid switches to one column; margins of 18 px × 14 px; gap between sections reduced to 36 px + 24 px.
+- **390 px**: minimum width that must remain usable without horizontal page scroll.
 
 ## Elevation & Depth
 
-Le système est plat. Aucune ombre portée ni soulèvement : les quatre jetons `--shadow-xs` à `--shadow-lg` valent `none`, et aucun survol ne déplace un élément. La profondeur se lit dans les filets et la teinte du calque. Un cadre fort (ink, 1 ou 2 px) délimite ce qui est une planche, une carte ou une bande ; un filet fin (hairline) sépare les lignes à l'intérieur ; la teinte (drafting-film → film-surface → film-shade → film-deep) distingue le fond, l'intérieur et les zones secondaires. Les notes posées sur un dessin (note du graphe, barre de progression collante du guide) sont opaques, en film-surface, sans flou d'arrière-plan. La planche principale gagne son importance par un double cadre (filet de 2 px plus contour de 1 px décalé de 3 px), pas par une élévation.
+The system is flat. No drop shadow nor lift: the four tokens `--shadow-xs` to `--shadow-lg` are `none`, and no hover moves an element. Depth reads through rules and film tint. A strong frame (ink, 1 or 2 px) delimits what is a sheet, a card or a strip; a hairline separates rows inside; tint (drafting-film → film-surface → film-shade → film-deep) distinguishes the background, the inside and secondary areas. Notes placed on a drawing (graph note, sticky progress bar of the guide) are opaque, in film-surface, without backdrop blur. The main sheet gains importance through a double frame (2 px rule plus 1 px outline offset by 3 px), not through elevation.
 
 ### Named Rules
-**The Drawn Not Stacked Rule.** Le plan est tracé, pas empilé : un élément se distingue par son cadre, son filet ou sa teinte de calque, jamais par une ombre, un flou ou un soulèvement. Au survol, on change la teinte, la couleur du cadre ou on inverse l'encre.
+**The Drawn Not Stacked Rule.** The drawing is drawn, not stacked: an element stands out through its frame, rule or film tint, never through a shadow, a blur or a lift. On hover, change the tint or the frame color, or invert the ink.
 
-**The Double Frame Rule.** Seule la planche principale porte le double cadre ; les cartes ont un cadre simple d'un pixel encre, et les cellules d'une bande réglée n'en ont pas.
+**The Double Frame Rule.** Only the main sheet carries the double frame; cards have a single one-pixel ink frame, and the cells of a ruled strip have none.
 
 ## Shapes
 
-Angles vifs partout : rayon nul (`--radius`, `--radius-md`, `--radius-sm` à 0), imposé en fin de feuille de styles par une remise à zéro globale `border-radius: 0 !important` sur tous les éléments et pseudo-éléments ; les tables du schéma (ERD, SVG) sont elles aussi des rectangles. Les formes du monde sont celles du dessin technique : rectangles à filet d'encre, tampons rectangulaires (badges, verdict), carrés de 8 px pour les pastilles (`dot`) et de 7 px pour les barres de delta, triangles Δ pour les repères de révision, festons du nuage de révision.
+Sharp corners everywhere: zero radius (`--radius`, `--radius-md`, `--radius-sm` at 0), enforced at the end of the stylesheet by a global reset `border-radius: 0 !important` on all elements and pseudo-elements; schema tables (ERD, SVG) are rectangles too. The shapes of this world are those of technical drawing: ink-ruled rectangles, rectangular stamps (badges, verdict), 8 px squares for dots and 7 px squares for delta bars, Δ triangles for revision markers, revision cloud scallops.
 
-Le nuage de révision entoure la boîte du module à une marge de 9 px × zoom (bornée entre 5 et 12 px). Ses festons ont un pas de 20 px × zoom (borné entre 14 et 24 px, pour que des modules voisins ne fusionnent pas) et une profondeur qui alterne de façon déterministe entre 0.7, 0.82 et 0.76 fois la corde, ce qui donne un trait de main sans hasard.
+The revision cloud surrounds the module box with a margin of 9 px × zoom (bounded between 5 and 12 px). Its scallops have a pitch of 20 px × zoom (bounded between 14 and 24 px, so neighboring modules do not merge) and a depth that deterministically alternates between 0.7, 0.82 and 0.76 times the chord, which gives a hand-drawn line without randomness.
 
-Dans le graphe Cytoscape, les modules et fichiers sont des rectangles : bordure de 1,5 px encre au repos, 2 px de l'encre de changement pour un ajout, tiretée pour une suppression ou un impact. Les arêtes routées utilisent des segments à rayon de 18 px : c'est le tracé d'une conduite, pas un arrondi d'interface.
+In the Cytoscape graph, modules and files are rectangles: 1.5 px ink border at rest, 2 px of the change ink for an addition, dashed for a deletion or an impact. Routed edges use segments with an 18 px radius: it is the path of a conduit, not UI rounding.
 
-**The Zero Radius Rule.** Aucun arrondi nulle part. Les rayons qui subsistent dans les CSS des onglets sont neutralisés par la remise à zéro globale ; ne pas en ajouter de nouveaux.
+**The Zero Radius Rule.** No rounding anywhere. The radii remaining in tab CSS files are neutralized by the global reset; do not add new ones.
 
 ## Components
 
 ### Buttons
-Contrôles tracés : un cadre encre, un fond transparent, une inversion encre sur calque à l'action.
-- **Shape:** angles vifs (0), hauteur minimale 30 px, filet encre de 1 px.
-- **Default:** fond transparent, texte encre, B612 0.75rem, marge 0 × 11 px ; variante icône carrée de 30 px.
-- **Hover / Pressed:** inversion complète, fond encre et texte couleur du calque (`aria-pressed`, `.active`), transition de couleur 150 ms `cubic-bezier(0.16, 1, 0.3, 1)`.
-- **Focus:** contour de 2 px rouge de révision décalé de 2 px.
-- **Sur le bandeau:** fond transparent, texte blanc, cadre prussian-line ; au survol, fond prussian-line.
-- **Disabled:** opacité 0.45.
+Drawn controls: an ink frame, a transparent background, an ink-on-film inversion on action.
+- **Shape:** sharp corners (0), minimum height 30 px, 1 px ink rule.
+- **Default:** transparent background, ink text, B612 0.75rem, padding 0 × 11 px; 30 px square icon variant.
+- **Hover / Pressed:** full inversion, ink background and film-colored text (`aria-pressed`, `.active`), 150 ms color transition `cubic-bezier(0.16, 1, 0.3, 1)`.
+- **Focus:** 2 px revision red outline offset by 2 px.
+- **On the band:** transparent background, white text, prussian-line frame; on hover, prussian-line background.
+- **Disabled:** opacity 0.45.
 
 ### Segmented control
-Groupe Avant / Après dans un seul cadre encre, options séparées par un filet vertical ; option inactive en graphite, option pressée inversée (fond encre, texte calque), marge 4 × 12 px.
+Before / After group in a single ink frame, options separated by a vertical rule; inactive option in graphite, pressed option inverted (ink background, film text), padding 4 × 12 px.
 
-### Chips (badges et compteurs)
-- **Style:** tampon rectangulaire à cadre `currentColor`, fond transparent, capitales 0.65625rem en 700 ; l'encre de changement ou de gravité colore texte et cadre ensemble.
-- **Solid:** seuls les badges critiques et d'avertissement passent en aplat (texte blanc, ou couleur du bandeau en cyanotype).
-- **Count:** compteur en chasse fixe 0.6875rem, 20 × 18 px, filet fin ; plein rouge quand critique, cadre ocre quand avertissement.
-- **Count sur un onglet:** pas de boîte : un chiffre en exposant (B612 0.625rem, opacité 0.75) dans la couleur de l'onglet ; corail en 700 quand il est critique.
+### Chips (badges and counts)
+- **Style:** rectangular stamp with a `currentColor` frame, transparent background, 0.65625rem uppercase in 700; the change or severity ink colors text and frame together.
+- **Solid:** only critical and warning badges become filled (white text, or band color in cyanotype).
+- **Count:** monospace count 0.6875rem, 20 × 18 px, hairline; solid red when critical, ochre frame when warning.
+- **Count on a tab:** no box: a superscript figure (B612 0.625rem, opacity 0.75) in the tab color; coral in 700 when critical.
 
 ### Cards / Containers
-- **Corner Style:** angles vifs (0).
+- **Corner Style:** sharp corners (0).
 - **Background:** film-surface.
-- **Shadow Strategy:** aucune (voir Elevation & Depth).
-- **Border:** 1 px encre ; en-tête séparé par 1 px encre. Dans une bande de statistiques, la carte perd sa bordure et c'est l'écart de 1 px sur fond encre qui trace les filets.
-- **Internal Padding:** en-tête 10 × 16 px avec titre en capitales espacées, corps 16 px (ou 0 pour un tableau pleine largeur), statistique 14 × 16 px (clé en capitales graphite, valeur 1.5rem en 700).
+- **Shadow Strategy:** none (see Elevation & Depth).
+- **Border:** 1 px ink; header separated by 1 px ink. In a statistic strip, the card loses its border and the 1 px gap on an ink background draws the rules.
+- **Internal Padding:** header 10 × 16 px with a title in spaced caps, body 16 px (or 0 for a full-width table), statistic 14 × 16 px (key in graphite caps, value 1.5rem in 700).
 
-### Notes et alertes
-Notes réglées, sans voile : fond film-surface, cadre et texte dans l'encre de gravité (critique, attention) ou cadre encre et texte encre pour une information ; au survol, le cadre prend `currentColor`.
+### Notes and alerts
+Ruled notes, without wash: film-surface background, frame and text in the severity ink (critical, warning) or ink frame and ink text for information; on hover, the frame takes `currentColor`.
 
 ### Inputs / Fields
-- **Style:** cadre encre de 1 px, fond film-surface, hauteur 30 px, largeur minimale 220 px, marge 0 × 10 px ; placeholder graphite.
-- **Focus:** contour de 2 px rouge de révision, décalé de −1 px (à l'intérieur du cadre).
-- **Select de lentille:** même forme, posé sur le bandeau (fond transparent, texte blanc, cadre prussian-line), largeur maximale 124 px.
+- **Style:** 1 px ink frame, film-surface background, 30 px height, 220 px minimum width, padding 0 × 10 px; graphite placeholder.
+- **Focus:** 2 px revision red outline, offset by −1 px (inside the frame).
+- **Lens select:** same shape, on the band (transparent background, white text, prussian-line frame), maximum width 124 px.
 
 ### Navigation
-- **Bandeau des planches:** bande bleu de Prusse de 48 px, collante ; marque (nuage de révision autour d'un trait, 26 × 20 px) puis onglets, lentille et thème à droite.
-- **Onglet:** 38 px de haut, posé sur le bas du bandeau, marge 0 × 7 px, écart interne 5 px, texte band-muted 0.71875rem, numéro `A-` + compteur à deux chiffres en 0.6875rem, libellé court quand le nom est long, nom complet en infobulle ; icônes masquées.
-- **Hover:** texte blanc.
-- **Active:** l'onglet prend le fond du calque et le texte encre, se cadre de prussian-line sans filet bas pour se raccorder à la planche ; son numéro passe au rouge de révision. L'onglet actif suit la section visible au défilement et se ramène dans la vue.
-- **Inactive sans changement:** opacité 0.55.
-- **Débordement:** sous 1280 px, la rangée défile et se termine par un fondu à droite.
-- **Mobile:** onglets sur une rangée défilante sous la marque et les contrôles.
+- **Sheet band:** 48 px Prussian blue strip, sticky; brand (revision cloud around a line, 26 × 20 px) then tabs, lens and theme on the right.
+- **Tab:** 38 px high, sitting at the bottom of the band, padding 0 × 7 px, inner gap 5 px, band-muted text 0.71875rem, number `A-` + two-digit counter at 0.6875rem, short label when the name is long, full name in tooltip; icons hidden.
+- **Hover:** white text.
+- **Active:** the tab takes the film background and ink text, is framed with prussian-line without a bottom rule to join the sheet; its number turns revision red. The active tab follows the section visible while scrolling and comes back into view.
+- **Inactive without change:** opacity 0.55.
+- **Overflow:** below 1280 px, the row scrolls and ends with a fade on the right.
+- **Mobile:** tabs on a scrolling row under the brand and controls.
 
-### Title block (cartouche)
-Le verdict de la PR, composé comme le cartouche d'un plan. Une grille de champs à deux colonnes séparés par des filets encre (projet, révision `#n · sha`, commits, branches `base ← head`, fichiers `n · +a −d`, revue estimée), étiquettes en capitales 0.625rem graphite, valeurs en 700. Sous la grille, séparé par 2 px encre : le score en display à gauche, le tampon du verdict à droite (cadre de 2 px et texte dans la couleur du niveau : ok, info, warning, critical) et une ligne de justification atténuée. Sous 1100 px, le cartouche passe avant la carte.
+### Title block
+The verdict of the PR, laid out like a drawing's title block. A two-column grid of fields separated by ink rules (project, revision `#n · sha`, commits, branches `base ← head`, files `n · +a −d`, estimated review), 0.625rem graphite caps labels, values in 700. Below the grid, separated by 2 px of ink: the score in display on the left, the verdict stamp on the right (2 px frame and text in the level color: ok, info, warning, critical) and a muted justification line. Below 1100 px, the title block comes before the map.
 
-### Revision schedule (tableau des révisions)
-Liste ordonnée de tous les constats critiques et d'attention, par gravité, sans limite ni bouton « voir plus » : chaque constat a sa ligne. Un repère Δ numéroté (triangle de 22 × 20 px, trait rouge de 1,5 px, numéro rouge 700 9,5 px sur fond film-surface), le titre du constat en 400, le libellé du spectre (lien graphite 0.6875rem) à côté du chemin `fichier:ligne` en chasse fixe, la gravité en capitales 0.625rem à droite. Quand le module du constat est sur la carte, le Δ est un bouton : au survol il s'inverse (triangle plein rouge, numéro couleur calque) ; au clic, la carte se recentre sur le module (320 ms, `ease-out-cubic`) et son nuage passe à un trait de 3,5 px pendant 1,6 s. Suivent les facteurs du score : libellé, détail atténué et `+points` en 700.
+### Revision schedule
+Ordered list of all critical and warning findings, by severity, with no limit nor "see more" button: each finding has its row. A numbered Δ marker (22 × 20 px triangle, 1.5 px red stroke, red 700 9.5 px number on film-surface), the finding title in 400, the spectrum label (graphite 0.6875rem link) next to the monospace `file:line` path, the severity in 0.625rem caps on the right. When the finding's module is on the map, the Δ is a button: on hover it inverts (solid red triangle, film-colored number); on click, the map recenters on the module (320 ms, `ease-out-cubic`) and its cloud switches to a 3.5 px stroke for 1.6 s. The score factors follow: label, muted detail and `+points` in 700.
 
 ### Revision clouds (signature)
-Calque SVG positionné au-dessus du canevas Cytoscape, sans interaction, redessiné à chaque événement `viewport`, `resize` ou `render` pour suivre le zoom et le déplacement. Chaque module visé par un constat est entouré d'un nuage en festons (trait rouge de révision 1,5 px, sans remplissage, jointures arrondies ; géométrie dans Shapes). Ses repères Δ s'alignent de droite à gauche sur le bord supérieur, la largeur de chaque triangle suivant celle de son numéro (demi-base de 8 px + 2,5 px par caractère, 3 px d'écart) ; au-delà de trois constats, les deux premiers numéros restent et un repère « +n » remplace les autres. La même géométrie de triangle sert à la marque et au tableau.
+SVG layer positioned above the Cytoscape canvas, without interaction, redrawn on every `viewport`, `resize` or `render` event to follow zoom and pan. Each module targeted by a finding is surrounded by a scalloped cloud (1.5 px revision red stroke, no fill, round joins; geometry in Shapes). Its Δ markers align from right to left along the top edge, the width of each triangle following that of its number (half-base of 8 px + 2.5 px per character, 3 px gap); beyond three findings, the first two numbers remain and a "+n" marker replaces the others. The same triangle geometry is used for the brand and the schedule.
 
-### Findings et diff
-Constats en grille 18 px + texte, filet fin entre lignes, survol en voile accent à 9 %. Le diff est en chasse fixe 0.75rem, interligne 1.65, numéros de ligne graphite séparés par un filet fin ; lignes ajoutées et supprimées en voiles vert et rouge, gouttière plus soutenue ; la ligne ciblée par un lien porte un contour tireté rouge de révision de 1,5 px.
+### Findings and diff
+Findings in an 18 px + text grid, hairline between rows, 9% accent wash on hover. The diff is monospace 0.75rem, line height 1.65, graphite line numbers separated by a hairline; added and removed lines in green and red washes, stronger gutter; the line targeted by a link carries a 1.5 px dashed revision red outline.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** numéroter chaque nouvelle section comme une planche : l'onglet et le titre reçoivent automatiquement `A-` + compteur à deux chiffres, le numéro du titre en rouge de révision.
-- **Do** donner un libellé court à tout nouvel onglet dont le nom ne tient pas, et garder le nom complet dans l'infobulle.
-- **Do** délimiter par le trait : 1 px encre pour une carte ou un cadre, 2 px encre entre planches et dans le cartouche, filet fin (hairline) entre les lignes, bande réglée (1 px sur fond encre) pour une rangée de statistiques.
-- **Do** réserver le rouge de révision (revision-red / cyanotype-red) au changement, au critique et au focus.
-- **Do** exprimer un statut par un tampon rectangulaire à cadre `currentColor` (badge) ou par un voile de 6 à 9 % sur la ligne, plutôt que par un aplat.
-- **Do** lire toutes les couleurs dans les variables CSS du thème, y compris dans le graphe (Cytoscape relit `--surface`, `--c-added`, `--font`… à chaque changement de `data-theme`).
-- **Do** vérifier chaque ajout dans les deux thèmes : calque et encre en clair, cyanotype en sombre.
-- **Do** garder le rapport hors ligne : B612 embarquée avec sa licence OFL, aucune ressource externe.
-- **Do** garder le verdict en premier sous 1100 px (cartouche au-dessus de la carte).
+- **Do** number each new section as a sheet: the tab and the title automatically get `A-` + two-digit counter, the title number in revision red.
+- **Do** give a short label to any new tab whose name does not fit, and keep the full name in the tooltip.
+- **Do** delimit with the stroke: 1 px ink for a card or frame, 2 px ink between sheets and in the title block, hairline between rows, ruled strip (1 px on ink background) for a row of statistics.
+- **Do** reserve revision red (revision-red / cyanotype-red) for change, critical and focus.
+- **Do** express a status through a rectangular stamp with a `currentColor` frame (badge) or a 6 to 9% wash on the row, rather than a fill.
+- **Do** read all colors from the theme CSS variables, including in the graph (Cytoscape re-reads `--surface`, `--c-added`, `--font`… on every `data-theme` change).
+- **Do** check every addition in both themes: film and ink in light, cyanotype in dark.
+- **Do** keep the report offline: B612 embedded with its OFL license, no external resource.
+- **Do** keep the verdict first below 1100 px (title block above the map).
 
 ### Don't:
-- **Don't** ajouter de barre latérale, de cartes arrondies empilées ni de pastilles colorées : c'est le squelette SaaS que ce monde refuse.
-- **Don't** utiliser d'ombre portée, de flou d'arrière-plan ni de soulèvement au survol (`translateY`) ; un survol change la teinte, le cadre ou l'inversion encre.
-- **Don't** introduire de rayon d'arrondi, même pour une vignette, une zone surlignée ou une table de schéma.
-- **Don't** employer le rouge de révision comme couleur de décor ou de fond de section.
-- **Don't** ajouter une teinte de signal (violet, sarcelle, magenta…) au-delà du vert, du bleu et de l'ocre.
-- **Don't** charger une police externe ni introduire une troisième famille ; B612 pour le texte, chasse fixe système pour le code.
-- **Don't** utiliser de graisse intermédiaire (500, 550, 600) : B612 n'est embarquée qu'en 400 et 700.
-- **Don't** poser de petite étiquette en capitales colorées au-dessus d'un titre de calque ou de carte : le titre se suffit.
-- **Don't** poser la trame de points ailleurs que sous un dessin (carte des modules, graphe).
+- **Don't** add a sidebar, stacked rounded cards or coloured pills: that is the SaaS skeleton this world refuses.
+- **Don't** use drop shadows, backdrop blur or hover lift (`translateY`); a hover changes the tint, the frame or inverts the ink.
+- **Don't** introduce a corner radius, even for a thumbnail, a highlighted area or a schema table.
+- **Don't** use revision red as a decorative color or section background.
+- **Don't** add a signal hue (purple, teal, magenta…) beyond green, blue and ochre.
+- **Don't** load an external font or introduce a third family; B612 for text, system monospace for code.
+- **Don't** use an intermediate weight (500, 550, 600): B612 is only embedded in 400 and 700.
+- **Don't** put a small colored caps label above a layer or card title: the title is enough.
+- **Don't** put the dot grid anywhere but under a drawing (module map, graph).

@@ -1,4 +1,4 @@
-// Icônes trait 24×24 (style « lucide »), inline pour garder le rapport autonome.
+// 24×24 stroke icons (“lucide” style), inline to keep the report standalone.
 const PATHS: Record<string, string> = {
   overview: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
   guide: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',

@@ -13,24 +13,24 @@ export interface ApiSpec {
   format: 'openapi' | 'graphql' | 'protobuf' | 'jsonschema';
   status: 'added' | 'modified' | 'deleted';
   changes: ApiSpecChange[];
-  /** Version déclarée par le contrat (`info.version` OpenAPI), à la base et au head. */
+  /** Version declared by the contract (OpenAPI `info.version`), at the base and at the head. */
   version?: { base?: string; head?: string };
-  /** Le contrat n'a pas pu être lu (YAML/JSON invalide) : diff indisponible. */
+  /** The contract could not be read (invalid YAML/JSON): diff unavailable. */
   error?: string;
 }
 
 export interface ApiEndpoint {
-  method: string; // GET, POST… ou `*`, `QUERY`, `MUTATION`, `RPC`
+  method: string; // GET, POST… or `*`, `QUERY`, `MUTATION`, `RPC`
   path: string;
   file: string;
   line?: number;
   framework: string;
   status: 'added' | 'removed' | 'modified';
-  /** Fichier d'origine quand l'endpoint a été déplacé d'un fichier à un autre. */
+  /** Original file when the endpoint was moved from one file to another. */
   movedFrom?: string;
   /**
-   * L'endpoint figure-t-il dans un contrat OpenAPI du dépôt (head, ou base s'il est retiré) ?
-   * Absent quand le dépôt n'a pas de contrat OpenAPI ou que la méthode est inconnue.
+    * Does the endpoint appear in an OpenAPI contract of the repository (head, or base if removed)?
+    * Absent when the repository has no OpenAPI contract or the method is unknown.
    */
   documented?: boolean;
 }
@@ -40,17 +40,17 @@ export interface PublicApiChange {
   symbol: string;
   kind: string;
   change: 'added' | 'removed' | 'modified';
-  /** Nombre de fichiers qui importent ce fichier (au head ou à la base si supprimé). */
+  /** Number of files importing this file (at the head, or at the base if deleted). */
   dependents: number;
-  /** Ligne de la déclaration au head (absente si le symbole a été retiré). */
+  /** Line of the declaration at the head (absent if the symbol was removed). */
   line?: number;
-  /** Ligne de déclaration normalisée, avant et après. */
+  /** Normalized declaration line, before and after. */
   signature?: { before?: string; after?: string };
-  /** Signature modifiée mais compatible pour les appelants existants (paramètres optionnels ajoutés). */
+  /** Signature changed but compatible for existing callers (optional parameters added). */
   compatible?: boolean;
-  /** Nature d'une modification incompatible, quand elle se lit sur la déclaration (ex. « devient asynchrone… »). */
+  /** Nature of a breaking change, when it reads on the declaration (e.g. “becomes asynchronous…”). */
   note?: string;
-  /** Fichiers du head qui importent ce fichier et mentionnent le symbole (retiré ou modifié). */
+  /** Head files that import this file and mention the (removed or changed) symbol. */
   usedBy?: string[];
 }
 

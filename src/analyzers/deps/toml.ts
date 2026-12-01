@@ -1,6 +1,6 @@
-// Lecteur TOML minimal, juste assez pour les manifestes (pyproject.toml, Cargo.toml, Pipfile,
-// gradle/libs.versions.toml). ponytail: pas de chaînes multilignes, de dates ni de tableaux de tables
-// imbriqués ; passer à une vraie bibliothèque TOML si un manifeste réel est mal lu.
+// Minimal TOML reader, just enough for manifests (pyproject.toml, Cargo.toml, Pipfile,
+// gradle/libs.versions.toml). ponytail: no multi-line strings, dates nor nested arrays of tables;
+// switch to a real TOML library if a real manifest is misread.
 
 export type TomlValue = string | number | boolean | string[] | { [key: string]: TomlValue };
 
@@ -9,17 +9,17 @@ export interface TomlEntry {
   line: number;
 }
 
-/** Section (`[a.b]`) → clé → valeur. La racine est la section `''`. */
+/** Section (`[a.b]`) → key → value. The root is section `''`. */
 export type TomlDoc = Map<string, Map<string, TomlEntry>>;
 
 const unquote = (s: string) => s.trim().replace(/^"(.*)"$/s, '$1').replace(/^'(.*)'$/s, '$1');
 
-/** Retire le commentaire `#` d'une ligne en respectant les chaînes. */
+/** Removes the `#` comment of a line while respecting strings. */
 function stripComment(line: string): string {
   return line.replace(/("(?:\\.|[^"\\])*"|'[^']*')|#.*$/g, (_m, str: string | undefined) => str ?? '');
 }
 
-/** Profondeur de crochets/accolades restant ouverte (hors chaînes). */
+/** Depth of brackets/braces left open (outside strings). */
 function openDepth(text: string): number {
   let depth = 0;
   for (const ch of text.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '')) {
@@ -29,7 +29,7 @@ function openDepth(text: string): number {
   return depth;
 }
 
-/** Découpe sur les virgules de premier niveau. */
+/** Splits on top-level commas. */
 function splitTop(text: string): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -55,7 +55,7 @@ function splitTop(text: string): string[] {
 export function parseValue(raw: string): TomlValue {
   const v = raw.trim();
   if (v.startsWith('[')) {
-    // Seuls les éléments chaînes nous intéressent (`{ include-group = "x" }` est ignoré).
+    // Only string elements matter (`{ include-group = "x" }` is ignored).
     return splitTop(v.slice(1, v.lastIndexOf(']')))
       .map((s) => s.trim())
       .filter((s) => /^["']/.test(s))
@@ -94,10 +94,10 @@ export function parseToml(text: string): TomlDoc {
     const rawKey = line.slice(0, eq).trim();
     let value = line.slice(eq + 1);
     const start = i;
-    // Tableaux / tables en ligne sur plusieurs lignes.
+    // Multi-line arrays / inline tables.
     while (openDepth(value) > 0 && i + 1 < lines.length) value += '\n' + stripComment(lines[++i]);
-    // Clé pointée (`serde.workspace = true`, `anyhow.version = "1"`) : équivaut à `serde = { workspace = true }`.
-    // Le point d'une clé entre guillemets (`"zope.interface" = "5"`) ne compte pas.
+    // Dotted key (`serde.workspace = true`, `anyhow.version = "1"`): equivalent to `serde = { workspace = true }`.
+    // The dot of a quoted key (`"zope.interface" = "5"`) does not count.
     const dotted = rawKey.match(/^("[^"]*"|'[^']*'|[\w-]+)\s*\.\s*(.+)$/);
     if (dotted) {
       const key = unquote(dotted[1]);
@@ -113,8 +113,8 @@ export function parseToml(text: string): TomlDoc {
 }
 
 /**
- * Entrées d'une table de dépendances, y compris la forme « sous-table » :
- * `[dependencies.serde]` + `version = "1"` équivaut à `serde = { version = "1" }`.
+  * Entries of a dependency table, including the “sub-table” form:
+  * `[dependencies.serde]` + `version = "1"` is equivalent to `serde = { version = "1" }`.
  */
 export function tableEntries(doc: TomlDoc, name: string): [string, TomlEntry][] {
   const out: [string, TomlEntry][] = [...(doc.get(name) ?? [])];

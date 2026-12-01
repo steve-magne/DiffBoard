@@ -1,5 +1,5 @@
-/* Onglet « Architecture » — classes préfixées `arch-`.
-   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base renforce le sélecteur. */
+/* “Architecture” tab — classes prefixed `arch-`.
+   This file is loaded BEFORE styles.css: any override of a base class strengthens the selector. */
 
 .arch-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .arch-plus { color: var(--c-added); }
@@ -8,12 +8,12 @@
 .arch-warn-text { color: var(--c-warning); font-weight: 550; }
 .arch .seg button:disabled, .arch .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* ── Chiffres clés ── */
+/* ── Key figures ── */
 .arch-stat-of { font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .arch-stat-deps { display: inline-flex; gap: 10px; }
 .arch-stat-file { display: block; max-width: 100%; }
 
-/* ── Carte du graphe ── */
+/* ── Graph card ── */
 .arch-graph-anchor { scroll-margin-top: 72px; }
 .arch-graph-card .card-head { flex-wrap: wrap; }
 .arch-graph-card .card-head > .row { flex-wrap: wrap; gap: 8px; }
@@ -70,7 +70,7 @@
   font-size: 9.5px; font-weight: 800; line-height: 14px; text-align: center;
 }
 
-/* ── Panneau de détail ── */
+/* ── Detail panel ── */
 .arch-insp { padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 14px; }
 .arch-insp-head { position: relative; display: flex; flex-direction: column; gap: 4px; padding-right: 38px; }
 .arch-insp-head h3 { font-size: 16px; font-weight: 650; overflow-wrap: anywhere; }

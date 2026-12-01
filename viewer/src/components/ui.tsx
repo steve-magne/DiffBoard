@@ -23,7 +23,7 @@ export function Card(props: { title?: ComponentChildren; icon?: string; actions?
   );
 }
 
-/** En-tête de section : un titre de niveau 2 par section de la page unique. */
+/** Section header: one level 2 heading per section of the single page. */
 export function PageHead(props: { title: string; description?: ComponentChildren; actions?: ComponentChildren }) {
   return (
     <div class="page-head">
@@ -68,7 +68,7 @@ export function Delta({ additions, deletions }: { additions: number; deletions: 
   );
 }
 
-/** Barre de 5 carrés façon GitHub. */
+/** GitHub-like bar of 5 squares. */
 export function DeltaBar({ additions, deletions }: { additions: number; deletions: number }) {
   const total = additions + deletions;
   const a = total ? Math.round((additions / total) * 5) : 0;
@@ -80,12 +80,12 @@ export function DeltaBar({ additions, deletions }: { additions: number; deletion
   );
 }
 
-/** Chemins des fichiers de la PR (`report.files`), fournis par App : seuls ceux-là ont un diff dans l'onglet Fichiers. */
+/** Paths of the PR files (`report.files`), provided by App: only those have a diff in the Files tab. */
 export const PrFiles = createContext<ReadonlySet<string> | null>(null);
 
 /**
- * Lien vers un fichier dans l'onglet Fichiers (ancré à une ligne si fournie).
- * Fichier hors de la PR (page impactée, appelant, fichier couvert par un test…) : simple libellé, sans lien vers « Fichier introuvable ».
+  * Link to a file in the Files tab (anchored to a line if provided).
+  * File outside the PR (impacted page, caller, file covered by a test…): plain label, without a link to “File not found”.
  */
 export function FileLink({ path, line, short }: { path: string; line?: number; short?: boolean }) {
   const { dir, name } = splitPath(path);

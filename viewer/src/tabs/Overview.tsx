@@ -15,21 +15,21 @@ import type { TabProps } from './types';
 import './Overview.css';
 import { tr } from '../../../src/i18n.js';
 
-// Vue d'ensemble : la « carte » de la PR, lue de haut en bas comme les couches de l'application —
-// ce que voient les utilisateurs (écrans), la structure du code (modules), ce que stocke la base (tables).
-// Le sélecteur Avant / Après rejoue les trois calques sur la base de la PR.
+// Overview: the “map” of the PR, read from top to bottom like the application layers —
+// what users see (screens), the code structure (modules), what the database stores (tables).
+// The Before / After selector replays the three layers on the base of the PR.
 
 type Moment = 'base' | 'head';
 
-/** Au-delà, la carte n'affiche que l'impact (modules touchés + voisins directs), comme la section Architecture. */
+/** Beyond this, the map only shows the impact (touched modules + direct neighbors), like the Architecture section. */
 const IMPACT_ONLY_THRESHOLD = 12;
 const SHOTS_SHOWN = 4;
 const ROUTES_SHOWN = 8;
 const COLUMNS_SHOWN = 7;
 
 /**
- * Architecture telle qu'elle était sur la base : sans les modules ni les dépendances ajoutés, sans statut de
- * changement. Nombre de fichiers approché : celui du head, moins les fichiers ajoutés, plus les fichiers supprimés.
+  * Architecture as it was on the base: without the added modules and dependencies, without change status.
+  * Approximate file count: the head one, minus added files, plus deleted files.
  */
 export function baseArchitecture(arch: ArchitectureResult, files: FileChange[]): ArchitectureResult {
   const delta = new Map<string, number>();
@@ -60,16 +60,16 @@ function LayerHead(props: { title: string; id: string; link: string; linkLabel: 
   );
 }
 
-// ───────────────────────────── Écrans ─────────────────────────────
+// ───────────────────────────── Screens ─────────────────────────────
 
 const mismatch = (r: number) => (r > 0 && r < 0.01 ? tr('< 1 %', '<1%') : pct(r));
 
-/** Rapport largeur / hauteur des miniatures (`.ov-shot-frame`). */
+/** Width / height ratio of the thumbnails (`.ov-shot-frame`). */
 const FRAME_RATIO = 16 / 10;
 
 /**
- * Cadrage de la miniature sur les zones modifiées (même cadre avant et après) : fenêtre au ratio de la miniature qui
- * couvre leur enveloppe avec une marge, zoom ×4 au plus ; sans zone, le haut de la page. Styles de `.ov-shot-canvas`.
+  * Thumbnail framing on the changed areas (same frame before and after): a window at the thumbnail ratio covering
+  * their envelope with a margin, ×4 zoom at most; without area, the top of the page. Styles of `.ov-shot-canvas`.
  */
 export function shotFocus(s: Pick<Screenshot, 'width' | 'height' | 'regions'>): { width: string; transform?: string } {
   if (!s.width || !s.height || !s.regions.length) return { width: '100%' };
@@ -182,16 +182,16 @@ function ModulesLayer({ report, moment, tags, api }: { report: Report; moment: M
   const touched = displayable.some((m) => m.status !== 'unchanged');
   const visible = useMemo(() => visibleModules(arch, touched && displayable.length > IMPACT_ONLY_THRESHOLD), [arch, touched, displayable]);
   const base = useMemo(() => baseArchitecture(arch, report.files), [arch, report.files]);
-  // La base reprend la disposition du head : seuls les statuts et les dépendances ajoutées changent à la bascule.
+  // The base reuses the head layout: only statuses and added dependencies change when toggling.
   const graph = useMemo(() => (moment === 'base' ? moduleElements(base, visible, arch) : moduleElements(arch, visible)), [moment, base, arch, visible]);
-  // Un nuage par module que la PR change, marqué des numéros Δ de ses constats ; aucun sur la base.
+  // One cloud per module changed by the PR, tagged with the Δ numbers of its findings; none on the base.
   const clouds = useMemo<Cloud[]>(
     () => (moment === 'base' ? [] : arch.modules.filter((m) => visible.has(m.id) && CHANGED_STATUSES.has(m.status)).map((m) => ({ id: moduleCyId(m.id), tags: tags.get(m.id) ?? [] }))),
     [moment, arch, visible, tags],
   );
   if (!displayable.length) return null;
 
-  // Le détail d'un module vit dans la planche Architecture : un clic y mène, module sélectionné.
+  // The detail of a module lives in the Architecture sheet: a click leads there, module selected.
   const open = (s: Selection) => {
     if (s?.kind === 'module') location.hash = href('architecture', { m: s.id });
     else if (s?.kind === 'edge') location.hash = href('architecture', { m: s.from });
@@ -223,7 +223,7 @@ function ModulesLayer({ report, moment, tags, api }: { report: Report; moment: M
   );
 }
 
-// ───────────────────────────── Données ─────────────────────────────
+// ───────────────────────────── Data ─────────────────────────────
 
 interface Row {
   g: '+' | '−' | '~' | '';
@@ -231,7 +231,7 @@ interface Row {
   note?: string;
 }
 
-/** Après : les changements d'abord, puis les colonnes inchangées. Avant : la table telle qu'elle était. */
+/** After: changes first, then unchanged columns. Before: the table as it was. */
 function tableRows(t: DbTable, moment: Moment): Row[] {
   const col = (name: string, type?: string) => (type ? `${name} ${type}` : name);
   if (moment === 'base') {
@@ -313,11 +313,11 @@ function DataLayer({ db, headline, moment }: { db: DatabaseResult; headline: str
   );
 }
 
-// ───────────────────────────── Cartouche et révisions ─────────────────────────────
+// ───────────────────────────── Title block and revisions ─────────────────────────────
 
 const refName = (c: Report['base']) => (c.ref && c.ref !== 'HEAD' && !/^[0-9a-f]{40}$/i.test(c.ref) ? c.ref : c.shortSha);
 
-/** Cartouche du plan : identité de la révision, ampleur du changement et verdict de risque. */
+/** Drawing title block: identity of the revision, scale of the change and risk verdict. */
 function TitleBlock({ report }: { report: Report }) {
   const { pr, base, head, summary, repo } = report;
   const { risk } = summary;
@@ -378,7 +378,7 @@ function TitleBlock({ report }: { report: Report }) {
   );
 }
 
-/** Repère Δ : renvoie du tableau des révisions au nuage du module concerné (bouton quand le module est sur la carte). */
+/** Δ marker: points from the revision schedule to the cloud of the module concerned (button when the module is on the map). */
 function DeltaTag({ n, onShow }: { n: number; onShow?: () => void }) {
   const mark = (
     <svg class="ov-delta" viewBox="-11 -18 22 20" width="22" height="20" aria-hidden="true">
@@ -397,7 +397,7 @@ function DeltaTag({ n, onShow }: { n: number; onShow?: () => void }) {
   );
 }
 
-/** Tableau des révisions : un Δ par constat critique ou avertissement, dans l'ordre de gravité ; chacun a sa ligne. */
+/** Revision schedule: one Δ per critical or warning finding, in severity order; each has its row. */
 function Revisions({ findings, moduleOf, onShow }: { findings: Finding[]; moduleOf: (f: Finding) => string | undefined; onShow: (module: string) => void }) {
   const shown = findings;
   return (
@@ -430,7 +430,7 @@ function Revisions({ findings, moduleOf, onShow }: { findings: Finding[]; module
   );
 }
 
-/** Le score seul figure dans le commentaire de PR : ici, ses facteurs et leur justification. */
+/** The score alone appears in the PR comment: here, its factors and their justification. */
 function Factors({ risk }: { risk: Risk }) {
   return (
     <section class="ov-factors" aria-labelledby="ov-factors-title">
@@ -467,7 +467,7 @@ export function OverviewTab({ report }: TabProps) {
     () => findings.filter((f) => (f.severity === 'critical' || f.severity === 'warning') && findingInLens(lens, f, fileByPath)),
     [findings, lens, fileByPath],
   );
-  // Numéros Δ par module : le constat vise un fichier, le fichier appartient à un module.
+  // Δ numbers per module: the finding targets a file, the file belongs to a module.
   const tags = useMemo(() => {
     const out = new Map<string, number[]>();
     revisions.forEach((f, i) => {
@@ -475,7 +475,7 @@ export function OverviewTab({ report }: TabProps) {
       if (mod) out.set(mod, [...(out.get(mod) ?? []), i + 1]);
     });
     return out;
-  }, [revisions, fileByPath]); // moduleOf ne dépend que de fileByPath
+  }, [revisions, fileByPath]); // moduleOf only depends on fileByPath
   const mapApi = useRef<GraphApi | null>(null);
   const [moment, setMoment] = useState<Moment>('head');
   const [showUi, setShowUi] = useState(true);

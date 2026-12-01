@@ -1,7 +1,7 @@
-/* Onglet « Sécurité » — classes préfixées `sec-`.
-   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base renforce le sélecteur. */
+/* “Security” tab — classes prefixed `sec-`.
+   This file is loaded BEFORE styles.css: any override of a base class strengthens the selector. */
 
-/* ── Synthèse par sévérité ── */
+/* ── Summary by severity ── */
 .sec-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .card.sec-tile {
   display: flex; align-items: center; gap: 14px; padding: 14px 18px; text-align: left; font: inherit; color: var(--text);
@@ -45,7 +45,7 @@ button.card.sec-tile:hover { background: var(--surface-2); }
 .sec-advice { display: flex; gap: 7px; align-items: flex-start; color: var(--text-2); font-size: 13px; }
 .sec-advice svg { color: var(--c-ok); flex: none; margin-top: 3px; }
 
-/* ── Fichiers sensibles ── */
+/* ── Sensitive files ── */
 .sec-sensitive td { vertical-align: middle; }
 .sec-file { gap: 8px; }
 .sec-reasons { gap: 5px; }

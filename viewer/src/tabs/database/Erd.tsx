@@ -2,8 +2,8 @@ import { useMemo, useState } from 'preact/hooks';
 import type { DbColumn, DbTable } from '../../../../src/types/index.js';
 import { tr } from '../../../../src/i18n.js';
 
-// Diagramme entité-relation en SVG maison : tables en colonnes par profondeur de clés étrangères
-// (tables référencées à gauche, tables qui les référencent à droite), liens courbes colonne → colonne.
+// Home-made SVG entity-relationship diagram: tables in columns by foreign key depth
+// (referenced tables on the left, referencing tables on the right), curved column → column links.
 
 const W = 252;
 const HEAD = 34;
@@ -50,7 +50,7 @@ function layout(tables: DbTable[]): { boxes: Box[]; width: number; height: numbe
   cols.forEach((list, i) => {
     let y = PAD;
     for (const t of [...list].sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name))) {
-      // Colonnes modifiées d'abord visibles : on tronque les colonnes inchangées en priorité.
+      // Changed columns visible first: unchanged columns are truncated in priority.
       const changed = t.columns.filter((c) => c.status !== 'unchanged' || c.primaryKey);
       const rest = t.columns.filter((c) => c.status === 'unchanged' && !c.primaryKey);
       const keep = new Set([...changed, ...rest].slice(0, MAX_ROWS));
@@ -100,7 +100,7 @@ export function Erd({ tables, onSelect }: { tables: DbTable[]; onSelect?: (t: Db
         const mid = (x1 - x2) / 2;
         d = `M${x1},${y1} C${x1 - mid},${y1} ${x2 + mid},${y2} ${x2},${y2}`;
       } else {
-        // Même colonne (cycle) : contournement par la droite.
+        // Same column (cycle): go around by the right.
         const x = b.x + W;
         d = `M${x},${y1} C${x + 60},${y1} ${ref.x + W + 60},${y2} ${ref.x + W},${y2}`;
       }
@@ -109,7 +109,7 @@ export function Erd({ tables, onSelect }: { tables: DbTable[]; onSelect?: (t: Db
     }),
   );
 
-  // Table survolée + tables reliées par clé étrangère, dans les deux sens.
+  // Hovered table + tables linked by foreign key, both ways.
   const related = new Set<string>();
   if (hover) {
     related.add(hover);
@@ -182,7 +182,7 @@ export function Erd({ tables, onSelect }: { tables: DbTable[]; onSelect?: (t: Db
                   const tint = c.status === 'added' ? 'var(--diff-add-bg)' : c.status === 'removed' ? 'var(--diff-del-bg)' : c.status === 'modified' ? 'color-mix(in srgb, var(--c-modified) 12%, transparent)' : 'none';
                   return (
                     <g key={c.name} transform={`translate(0,${y})`}>
-                      <title>{c.status === 'modified' ? `${c.name} : ${c.before} → ${c.after}` : `${c.name} ${c.type ?? ''}${c.nullable === false && !c.primaryKey ? ' NOT NULL' : ''}${c.default ? ` DEFAULT ${c.default}` : ''}`}</title>
+                      <title>{c.status === 'modified' ? `${c.name}${tr(' : ', ': ')}${c.before} → ${c.after}` : `${c.name} ${c.type ?? ''}${c.nullable === false && !c.primaryKey ? ' NOT NULL' : ''}${c.default ? ` DEFAULT ${c.default}` : ''}`}</title>
                       <rect x="1" y="0" width={W - 2} height={ROW} fill={tint} />
                       {c.status !== 'unchanged' && <rect x="1" y="0" width="3" height={ROW} fill={STATUS_COLOR[c.status]} />}
                       <text x="12" y="15" class="erd-key">

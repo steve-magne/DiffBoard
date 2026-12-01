@@ -13,7 +13,7 @@ const CHANGE_LABEL: Record<ApiSpecChange['kind'], string> = { added: tr('Ajouté
 const ENDPOINT_RANK: Record<ApiEndpoint['status'], number> = { removed: 0, modified: 1, added: 2 };
 const MAX_ROWS = 40;
 
-/** Pastille de méthode HTTP colorée (GET bleu, POST vert, PUT/PATCH ambre, DELETE rouge). */
+/** Colored HTTP method pill (GET blue, POST green, PUT/PATCH amber, DELETE red). */
 function Method({ method }: { method: string }) {
   const m = method.toUpperCase();
   const cls = m === 'GET' ? 'get' : m === 'POST' ? 'post' : m === 'PUT' || m === 'PATCH' ? 'put' : m === 'DELETE' ? 'delete' : 'other';
@@ -24,7 +24,7 @@ function Method({ method }: { method: string }) {
   );
 }
 
-/** Chemin d'URL sécable uniquement avant un `/` (pas au milieu d'un segment). */
+/** URL path breakable only before a `/` (not in the middle of a segment). */
 function breakable(path: string) {
   return path.split('/').map((seg, i) => (i === 0 ? seg : [<wbr key={i} />, `/${seg}`]));
 }
@@ -37,7 +37,7 @@ function Breaking() {
 
 function SpecCard({ spec, breakingOnly }: { spec: ApiSpec; breakingOnly: boolean }) {
   const [all, setAll] = useState(false);
-  // Les ruptures d'abord, puis l'ordre du contrat (chemin, méthode).
+  // Breaking ones first, then contract order (path, method).
   const rows = useMemo(() => {
     const list = spec.changes.map((c, i) => ({ c, i })).filter(({ c }) => !breakingOnly || c.breaking);
     return list.sort((a, b) => Number(b.c.breaking) - Number(a.c.breaking) || a.i - b.i).map(({ c }) => c);
@@ -207,7 +207,7 @@ function Signature({ p }: { p: PublicApiChange }) {
   return text ? <code class={`api-sig-one ${p.change === 'removed' ? 'gone' : ''}`}>{text}</code> : <span class="muted">—</span>;
 }
 
-/** Ligne mise en évidence : rouge pour un export retiré encore utilisé, ambre pour une signature incompatible. */
+/** Highlighted row: red for a removed export still used, amber for an incompatible signature. */
 const publicRowClass = (p: PublicApiChange) => (!p.usedBy?.length ? '' : p.change === 'removed' ? 'api-row-breaking' : 'api-row-warning');
 
 function Impact({ p }: { p: PublicApiChange }) {

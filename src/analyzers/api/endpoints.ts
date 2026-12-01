@@ -2,14 +2,14 @@ import { languageOf } from '../../classify.js';
 import { lineFinder } from '../deps/manifests.js';
 import { cmp } from '../util.js';
 
-// Endpoints HTTP déclarés dans le code, par analyse lexicale (une regex par famille de frameworks).
-// ponytail: pas d'AST — préfixes globaux (`app.setGlobalPrefix`, `app.use('/api', router)`, `include()`
-// Django), routes construites dynamiquement et `router.route('/x').get()` ne sont pas suivis. Brancher
-// tree-sitter ou les introspections des frameworks si la précision devient un problème.
+// HTTP endpoints declared in the code, by lexical analysis (one regex per framework family).
+// ponytail: no AST — global prefixes (`app.setGlobalPrefix`, `app.use('/api', router)`, Django
+// `include()`), dynamically built routes and `router.route('/x').get()` are not followed. Plug in
+// tree-sitter or framework introspection if accuracy becomes a problem.
 
 export interface RawEndpoint {
   method: string;
-  /** Chemin normalisé : paramètres au format `{nom}`, `/` initial. */
+  /** Normalized path: parameters as `{name}`, leading `/`. */
   path: string;
   line: number;
   framework: string;
@@ -17,7 +17,7 @@ export interface RawEndpoint {
 
 const HTTP = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
-/** Normalise la syntaxe des paramètres de chemin (`:id`, `<int:id>`, `[id]`, `*rest`) en `{id}`. */
+/** Normalizes path parameter syntax (`:id`, `<int:id>`, `[id]`, `*rest`) into `{id}`. */
 export function normalizePath(raw: string): string {
   let p = raw.trim();
   p = p
@@ -29,12 +29,12 @@ export function normalizePath(raw: string): string {
   return p.replace(/\/{2,}/g, '/');
 }
 
-/** Clé de comparaison entre deux syntaxes : paramètres anonymisés, sans `/` final. */
+/** Comparison key between two syntaxes: anonymized parameters, no trailing `/`. */
 export const pathKey = (p: string) => p.replace(/\{[^}]*\}/g, '{}').replace(/(.)\/$/, '$1').toLowerCase();
 
 const join = (...parts: (string | undefined)[]) => normalizePath(parts.filter((x) => x && x !== '/').join('/') || '/');
 
-/** Masque commentaires et contenu inutile en conservant positions et retours à la ligne. */
+/** Masks comments and useless content while keeping positions and line breaks. */
 function blank(text: string, style: 'c' | 'hash'): string {
   const re = style === 'c'
     ? /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\/[^\n]*|\/\*[\s\S]*?\*\//g
@@ -47,12 +47,12 @@ function blank(text: string, style: 'c' | 'hash'): string {
 
 // ───────────────────────────── JavaScript / TypeScript ─────────────────────────────
 
-/** Next.js App Router (`app/**\/route.ts`) et SvelteKit (`routes/**\/+server.ts`) : chemin déduit du dossier. */
+/** Next.js App Router (`app/**\/route.ts`) and SvelteKit (`routes/**\/+server.ts`): path inferred from the folder. */
 function fileRoute(file: string): { path: string; framework: string } | undefined {
   const segs = (rel: string) =>
     rel
       .split('/')
-      .filter((s) => s && !/^\(.*\)$/.test(s) && !s.startsWith('@')) // groupes `(shop)` et slots `@modal`
+      .filter((s) => s && !/^\(.*\)$/.test(s) && !s.startsWith('@')) // `(shop)` groups and `@modal` slots
       .map((s) => s.replace(/^\[\[?(?:\.\.\.)?([^\]]+)\]?\]$/, '{$1}'))
       .join('/');
   let m = file.match(/(?:^|\/)app\/(?:(.*)\/)?route\.[cm]?[jt]sx?$/);
@@ -62,7 +62,7 @@ function fileRoute(file: string): { path: string; framework: string } | undefine
   return undefined;
 }
 
-/** Fichier dont les exports sont consommés par le framework (handlers de route), pas par des imports. */
+/** File whose exports are consumed by the framework (route handlers), not by imports. */
 export const isRouteFile = (file: string) => fileRoute(file) !== undefined || /(?:^|\/)pages\/api\//.test(file);
 export const HTTP_METHODS = new Set(HTTP);
 
@@ -84,7 +84,7 @@ function jsEndpoints(file: string, raw: string): RawEndpoint[] {
     return out;
   }
 
-  // Next.js Pages Router : un handler par fichier, toutes méthodes confondues.
+  // Next.js Pages Router: one handler per file, all methods together.
   const pages = file.match(/(?:^|\/)pages\/api\/(.+)\.[cm]?[jt]sx?$/);
   if (pages) {
     const def = text.match(/\bexport\s+default\b/);
@@ -95,7 +95,7 @@ function jsEndpoints(file: string, raw: string): RawEndpoint[] {
     return out;
   }
 
-  // NestJS : préfixe de @Controller + décorateurs de méthode.
+  // NestJS: @Controller prefix + method decorators.
   if (/@Controller\s*\(/.test(text)) {
     const controllers = [...text.matchAll(/@Controller\s*\(\s*(?:(['"`])([^'"`]*)\1|\{[^}]*?\bpath\s*:\s*(['"`])([^'"`]*)\3[^}]*\})?[^)]*\)/g)].map((m) => ({
       at: m.index!,
@@ -110,8 +110,8 @@ function jsEndpoints(file: string, raw: string): RawEndpoint[] {
   }
 
   // Express / Koa / Fastify / Hono : `app.get('/x', …)`, `router.post('/x', …)`.
-  // ponytail: le receveur doit ressembler à une application ou un routeur, pour ne pas confondre
-  // avec un client HTTP (`axios.get('/x')`) ou une Map (`cache.get('x')`).
+  // ponytail: the receiver must look like an application or a router, so as not to confuse
+  // it with an HTTP client (`axios.get('/x')`) or a Map (`cache.get('x')`).
   const framework = /['"](?:fastify)['"]/.test(raw) ? 'Fastify'
     : /['"]hono(?:\/[^'"]*)?['"]/.test(raw) ? 'Hono'
     : /['"](?:koa|@koa\/router|koa-router)['"]/.test(raw) ? 'Koa'
@@ -119,7 +119,7 @@ function jsEndpoints(file: string, raw: string): RawEndpoint[] {
     : 'Node.js';
   const re = /\b(app|router|server|routes?|fastify|hono|api|r|[a-z]\w*(?:Router|Routes|App|Server))\s*\.\s*(get|post|put|patch|delete|del|options|head|all)\s*\(\s*(['"`])(\/[^'"`]*|\*)\3/g;
   for (const m of text.matchAll(re)) {
-    // `api.get('/x')` est un client HTTP sauf si le fichier importe un framework serveur.
+    // `api.get('/x')` is an HTTP client unless the file imports a server framework.
     if (m[1] === 'api' && framework === 'Node.js') continue;
     const method = m[2] === 'all' ? '*' : m[2] === 'del' ? 'DELETE' : m[2].toUpperCase();
     out.push({ method, path: normalizePath(m[4]), line: lineOf(m.index!), framework });
@@ -135,7 +135,7 @@ function pyEndpoints(file: string, raw: string): RawEndpoint[] {
   const out: RawEndpoint[] = [];
   const framework = /^\s*(?:from|import)\s+fastapi\b/m.test(raw) ? 'FastAPI' : /^\s*(?:from|import)\s+flask\b/m.test(raw) ? 'Flask' : 'Python';
 
-  // Préfixes des routeurs : `router = APIRouter(prefix="/items")`, `bp = Blueprint("x", __name__, url_prefix="/x")`.
+  // Router prefixes: `router = APIRouter(prefix="/items")`, `bp = Blueprint("x", __name__, url_prefix="/x")`.
   const prefixes = new Map<string, string>();
   for (const m of text.matchAll(/^\s*(\w+)\s*=\s*(?:\w+\.)?(?:APIRouter|Blueprint)\s*\(([^)]*)\)/gm)) {
     const p = m[2].match(/\b(?:url_)?prefix\s*=\s*['"]([^'"]*)['"]/);
@@ -151,10 +151,10 @@ function pyEndpoints(file: string, raw: string): RawEndpoint[] {
     for (const method of methods) out.push({ method, path: join(prefixes.get(m[1]), m[3]), line: lineOf(m.index!), framework });
   }
 
-  // Django : `path('orders/<int:pk>/', views.detail)` dans les urls.py.
+  // Django: `path('orders/<int:pk>/', views.detail)` in urls.py.
   if (/\burlpatterns\b/.test(text)) {
     for (const m of text.matchAll(/\b(path|re_path|url)\s*\(\s*r?['"]([^'"]*)['"]\s*,\s*([^,)\s]+)/g)) {
-      if (m[3].startsWith('include')) continue; // ponytail: le préfixe des urls incluses n'est pas propagé
+      if (m[3].startsWith('include')) continue; // ponytail: the prefix of included urls is not propagated
       let route = m[2];
       if (m[1] !== 'path') route = route.replace(/^\^/, '').replace(/\$$/, '').replace(/\(\?P<(\w+)>[^)]*\)/g, '{$1}');
       out.push({ method: '*', path: normalizePath(route), line: lineOf(m.index!), framework: 'Django' });
@@ -165,7 +165,7 @@ function pyEndpoints(file: string, raw: string): RawEndpoint[] {
 
 // ───────────────────────────── Java / Kotlin (Spring) ─────────────────────────────
 
-/** Chemin d'une annotation : `("/x")`, `(value = "/x")`, `(path = {"/x"})`. */
+/** Path of an annotation: `("/x")`, `(value = "/x")`, `(path = {"/x"})`. */
 const mappingPath = (args: string | undefined) =>
   args?.match(/\b(?:value|path)\s*=\s*[{[]?\s*"([^"]*)"/)?.[1] ?? args?.match(/^\s*[{[]?\s*"([^"]*)"/)?.[1];
 
@@ -174,7 +174,7 @@ function springEndpoints(raw: string): RawEndpoint[] {
   if (!/@(?:Request|Get|Post|Put|Patch|Delete)Mapping\b/.test(text)) return [];
   const lineOf = lineFinder(text);
   const out: RawEndpoint[] = [];
-  // Annotation de classe si la déclaration qui la suit (autres annotations ignorées) est une classe.
+  // Class annotation if the declaration that follows (other annotations ignored) is a class.
   const onClass = (end: number) => /\b(class|interface)\b/.test(text.slice(end, end + 400).replace(/@\w+(?:\s*\([^)]*\))?/g, ' ').split(/[{(;]/)[0]);
   const prefixes: { at: number; prefix: string }[] = [];
   for (const m of text.matchAll(/@(Request|Get|Post|Put|Patch|Delete)Mapping\b(?:\s*\(([^)]*)\))?/g)) {
@@ -210,7 +210,7 @@ const symbols = (s: string | undefined) => [...(s ?? '').matchAll(/:(\w+)|['"](\
 function railsEndpoints(raw: string): RawEndpoint[] {
   const text = blank(raw, 'hash');
   const out: RawEndpoint[] = [];
-  // Pile des blocs `do … end` : chaque bloc porte son préfixe (vide pour les blocs neutres).
+  // Stack of `do … end` blocks: each block carries its prefix (empty for neutral blocks).
   const stack: string[] = [];
   const prefix = () => stack.filter(Boolean).join('/');
   text.split('\n').forEach((rawLine, i) => {
@@ -235,7 +235,7 @@ function railsEndpoints(raw: string): RawEndpoint[] {
         if (except && symbols(except).includes(action)) continue;
         out.push({ method, path: normalizePath(base + (plural ? suffix : suffix.replace('/{id}', ''))), line: i + 1, framework: 'Rails' });
       }
-      // ponytail: singulier naïf pour le paramètre des ressources imbriquées (`orders` → `{order_id}`).
+      // ponytail: naive singular for the parameter of nested resources (`orders` → `{order_id}`).
       return void push(plural ? `${m[2]}/{${m[2].replace(/s$/, '')}_id}` : m[2]);
     } else if ((m = line.match(/^(get|post|put|patch|delete|match)\s*\(?\s*['"]([^'"]+)['"]/))) {
       const via = m[1] === 'match' ? symbols(line.match(/\bvia:\s*(\[[^\]]*\]|:\w+)/)?.[1]).map((v) => v.toUpperCase()) : [m[1].toUpperCase()];
@@ -259,7 +259,7 @@ function goEndpoints(raw: string): RawEndpoint[] {
     : /"github\.com\/gorilla\/mux"/.test(raw) ? 'gorilla/mux'
     : 'net/http';
 
-  // Groupes (`v1 := r.Group("/v1")`) : préfixe par variable, chaînes de groupes comprises.
+  // Groups (`v1 := r.Group("/v1")`): prefix per variable, group chains included.
   const groups = new Map<string, string>();
   for (const m of text.matchAll(/\b(\w+)\s*:?=\s*(\w+)\.Group\(\s*"([^"]*)"/g)) groups.set(m[1], join(groups.get(m[2]), m[3]));
 
@@ -276,9 +276,9 @@ function goEndpoints(raw: string): RawEndpoint[] {
   return out;
 }
 
-// ───────────────────────────── Point d'entrée ─────────────────────────────
+// ───────────────────────────── Entry point ─────────────────────────────
 
-/** Endpoints déclarés dans un fichier, triés par ligne (les doublons méthode + chemin sont fusionnés). */
+/** Endpoints declared in a file, sorted by line (method + path duplicates are merged). */
 export function extractEndpoints(file: string, text: string | undefined): RawEndpoint[] {
   if (!text) return [];
   let list: RawEndpoint[] = [];

@@ -1,5 +1,5 @@
-// Lentilles de revue : une persona (DBA, sécurité…) ou une technologie (langage) restreint les points d'attention et le
-// guide à ce qui la concerne. Purement présentationnel : le rapport JSON ne change pas.
+// Review lenses: a persona (DBA, security…) or a technology (language) restricts the points of attention and the
+// guide to what concerns it. Purely presentational: the JSON report does not change.
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
 import type { FileChange, FileKind, Finding, Spectrum } from '../../src/types/index.js';
@@ -8,7 +8,7 @@ import { tr } from '../../src/i18n.js';
 interface Persona {
   label: string;
   spectra: Spectrum[];
-  /** Natures de fichiers qui concernent la persona même sans constat. */
+  /** File natures concerning the persona even without a finding. */
   kinds: FileKind[];
 }
 
@@ -21,7 +21,7 @@ export const PERSONAS: Record<string, Persona> = {
   devops: { label: 'DevOps', spectra: ['infra', 'dependencies', 'security'], kinds: ['ci', 'infra', 'config', 'lockfile'] },
 };
 
-/** `''` (aucune), id de persona, ou `lang:<langage>`. */
+/** `''` (none), persona id, or `lang:<language>`. */
 export type Lens = string;
 
 export const LensContext = createContext<Lens>('');
@@ -33,12 +33,12 @@ export function findingInLens(lens: Lens, f: Finding, fileByPath: ReadonlyMap<st
   return PERSONAS[lens]?.spectra.includes(f.spectrum) ?? true;
 }
 
-/** Fichier du guide concerné par la lentille : un de ses constats l'est, ou sa nature (persona) / son langage. */
+/** Guide file concerned by the lens: one of its findings is, or its nature (persona) / language. */
 export function fileInLens(lens: Lens, file: FileChange | undefined, findings: readonly Finding[], fileByPath: ReadonlyMap<string, FileChange>): boolean {
   if (!lens) return true;
   if (lens.startsWith('lang:')) return file?.language === lens.slice(5);
   return (!!file && !!PERSONAS[lens]?.kinds.includes(file.kind)) || findings.some((f) => findingInLens(lens, f, fileByPath));
 }
 
-/** Langages présents dans la PR, triés : options de la lentille technologie. */
+/** Languages present in the PR, sorted: options of the technology lens. */
 export const languagesOf = (files: readonly FileChange[]) => [...new Set(files.map((f) => f.language).filter((l): l is string => !!l))].sort();

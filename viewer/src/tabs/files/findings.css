@@ -1,4 +1,4 @@
-/* Liste de constats multi-spectres (Vue d'ensemble, Fichiers). Chargé avant styles.css : sélecteurs doublés pour surcharger. */
+/* Multi-spectrum finding list (Overview, Files). Loaded before styles.css: doubled selectors to override. */
 .sf-detail { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .finding .sf-loc { gap: 6px 10px; margin-top: 6px; }
 .sf-spectrum {

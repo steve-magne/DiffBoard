@@ -28,39 +28,39 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
 
-      # Le script « prepare » (= build) est ignoré ici : le build est une étape explicite plus bas.
-      - name: Installer les dépendances
+      # The "prepare" script (= build) is skipped here: the build is an explicit step below.
+      - name: Install dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Typage
+      - name: Typecheck
         run: npm run typecheck
 
-      # Les budgets UX (test/viewer.e2e.test.ts) ont besoin d'un navigateur : une seule version de Node suffit.
-      - name: Chromium pour les budgets UX
+      # UX budgets (test/viewer.e2e.test.ts) need a browser: a single Node version is enough.
+      - name: Chromium for the UX budgets
         if: matrix.node == 22
         run: npx playwright install --with-deps chromium
 
-      # Inclut le bench de véracité (test/bench.test.ts) : cliquet sur bench/baseline.json.
+      # Includes the truthfulness bench (test/bench.test.ts): ratchet on bench/baseline.json.
       - name: Tests
         run: |
           npm test
           cat .diffboard-out/bench.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Build (CLI et viewer autonome)
+      - name: Build (CLI and standalone viewer)
         run: npm run build
 
-      - name: Rapport de démonstration
+      - name: Demo report
         run: npm run demo -- --no-shots
 
-      # Promesse centrale : mêmes entrées, même rapport, à l'octet près.
-      - name: Déterminisme du rapport
+      # Core promise: same inputs, same report, byte for byte.
+      - name: Report determinism
         run: |
           npm run demo -- --no-shots --work .diffboard-out/bis > /dev/null
           cmp .diffboard-out/demo-report.json .diffboard-out/bis/demo-report.json
           cmp .diffboard-out/demo-report/index.html .diffboard-out/bis/demo-report/index.html
           cat .diffboard-out/demo-comment.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Publier le rapport de démonstration
+      - name: Publish the demo report
         if: matrix.node == 22
         uses: actions/upload-artifact@v4
         with:

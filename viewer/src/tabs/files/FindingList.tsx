@@ -6,7 +6,7 @@ import { SPECTRUM_META } from './model';
 import './findings.css';
 import { tr } from '../../../../src/i18n.js';
 
-/** Liste de constats multi-spectres : chaque constat indique son spectre d'origine (lien vers l'onglet). */
+/** Multi-spectrum finding list: each finding shows its spectrum of origin (link to the tab). */
 export function SpectrumFindingList({ findings, showFile = true }: { findings: Finding[]; showFile?: boolean }) {
   return (
     <ul class="findings">
