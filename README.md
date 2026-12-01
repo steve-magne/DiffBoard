@@ -195,7 +195,7 @@ rules:
   - { from: ui, to: data, reason: "L'interface passe par l'API ou les services, jamais directement par la base." }
 ```
 
-La skill [`skills/diffboard-map`](skills/diffboard-map/SKILL.md) guide un agent (Claude Code ou autre) pour explorer
+La skill [`skills/diffboard-map`](skills/diffboard-map/SKILL.md) guide un agent (Claude Code, Antigravity ou autre) pour explorer
 le code, nommer et décrire chaque module, marquer les zones critiques depuis `CODEOWNERS` et proposer des règles
 cohérentes avec le graphe actuel. L'agent n'intervient **qu'une fois, sur la cartographie** : les rapports de PR, eux,
 n'appellent jamais de LLM. Référence complète : [docs/configuration.md](docs/configuration.md).

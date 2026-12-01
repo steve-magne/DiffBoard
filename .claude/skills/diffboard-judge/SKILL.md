@@ -16,13 +16,14 @@ mesure. Un avis sans preuve ni vérification proposée ne vaut rien : ne le rapp
 ## Préparer
 
 1. `npm run build && npm run demo -- --no-shots` puis `npm run bench` (produit `.diffboard-out/bench.md`).
-2. Ouvre `.diffboard-out/demo-report/index.html` dans le navigateur intégré, à 1280×800 puis à 390×844.
+2. Ouvre `.diffboard-out/demo-report/index.html` dans le navigateur intégré (via un serveur HTTP local comme
+   `npx vite preview --outDir .diffboard-out/demo-report` ou Playwright si `file://` est restreint), à 1280×800 puis à 390×844.
 3. Pour les cas du corpus, lis `bench/fixtures/<id>.mjs` ; les constats produits par cas sont dans le champ `found` de
    `.diffboard-out/bench.json`.
 
 ## Le panel
 
-Lance un sous-agent par persona, en parallèle, avec **uniquement** sa grille. Chaque question se répond par
+Lance un sous-agent par persona, en parallèle (`Task` sous Claude Code, `invoke_subagent` sous Antigravity), avec **uniquement** sa grille. Chaque question se répond par
 oui / non, avec le nombre d'actions (clics, défilements) et la preuve.
 
 | Persona | Lentille | Questions |

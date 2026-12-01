@@ -9,6 +9,8 @@ import { tr } from '../i18n.js';
 
 export const MAP_FILE = '.diffboard/map.yml';
 export const CONFIG_FILE = '.diffboard/config.yml';
+export const CLAUDE_SKILL_FILE = '.claude/skills/diffboard-map/SKILL.md';
+export const AGENTS_SKILLS_FILE = '.agents/skills.json';
 
 export interface MapLayer {
   id: string;
@@ -191,4 +193,32 @@ export function createModuleResolver(map: ProjectMap) {
     cache.set(file, hit);
     return hit;
   };
+}
+
+/**
+ * Fusionne `.claude/skills` dans `.agents/skills.json` pour qu'Antigravity partage la skill `diffboard-map`
+ * installée pour Claude Code sans dupliquer `SKILL.md` ni écraser les entrées existantes.
+ */
+export function mergeAgentsSkillsConfig(raw: string | undefined, force?: boolean): { text: string; changed: boolean } {
+  const fresh = () => ({ text: `${JSON.stringify({ entries: [{ path: '.claude/skills' }] }, null, 2)}\n`, changed: true });
+  if (raw === undefined) return fresh();
+  let parsed: any;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return force ? fresh() : { text: raw, changed: false };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return force ? fresh() : { text: raw, changed: false };
+  const entries: any[] = Array.isArray(parsed.entries) ? parsed.entries : [];
+  const norm = (p: unknown) => (typeof p === 'string' ? p.replace(/^\.\//, '').replace(/\/+$/, '') : '');
+  const existing = entries.find((e) => e && typeof e === 'object' && norm(e.path) === '.claude/skills');
+  if (existing) {
+    const excluded = Array.isArray(existing.exclude) && existing.exclude.includes('diffboard-map');
+    const filteredOut = Array.isArray(existing.include_only) && !existing.include_only.includes('diffboard-map');
+    if (!excluded && !filteredOut) return { text: raw, changed: false };
+    if (excluded) existing.exclude = existing.exclude.filter((x: unknown) => x !== 'diffboard-map');
+    if (filteredOut) existing.include_only = [...existing.include_only, 'diffboard-map'];
+    return { text: `${JSON.stringify({ ...parsed, entries }, null, 2)}\n`, changed: true };
+  }
+  return { text: `${JSON.stringify({ ...parsed, entries: [...entries, { path: '.claude/skills' }] }, null, 2)}\n`, changed: true };
 }

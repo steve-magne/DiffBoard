@@ -23,7 +23,7 @@ export const defaultLayers = (): MapLayer[] => [
 
 const LAYER_KEYWORDS: [string, RegExp][] = [
   ['tests', /^(tests?|__tests__|e2e|spec|specs|cypress|playwright|integration|fixtures|testdata)$/],
-  ['docs', /^(docs?|documentation|wiki|adr|rfcs?)$/],
+  ['docs', /^(docs?|documentation|wiki|adr|rfcs?|skills?|\.claude|\.agents?)$/],
   ['infra', /^(\.github|\.circleci|\.gitlab|ci|infra|infrastructure|deploy|deployment|k8s|kubernetes|helm|charts|terraform|pulumi|docker|ansible|ops|devops|config|configs|scripts|tools|tooling|bin|\.husky)$/],
   ['data', /^(db|database|databases|models?|entities|entity|repositor(y|ies)|prisma|migrations?|schemas?|dal|persistence|storage|stores?|dao|orm|drizzle|sql|seeds?)$/],
   ['api', /^(api|apis|routes?|routers?|controllers?|handlers?|endpoints?|resolvers?|graphql|rest|server|http|rpc|grpc|trpc|middlewares?|backend)$/],
