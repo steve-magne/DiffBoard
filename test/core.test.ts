@@ -9,8 +9,8 @@ import { repoName } from '../src/git.js';
 import { upsertComment } from '../src/github.js';
 import { createResolverEnv, fileDeps } from '../src/graph/imports.js';
 import { diffSymbols } from '../src/graph/symbols.js';
-import { detectMap, escapeGlob } from '../src/map/detect.js';
-import { createModuleResolver } from '../src/map/project.js';
+import { detectMap, escapeGlob, guessLayer } from '../src/map/detect.js';
+import { createModuleResolver, mergeAgentsSkillsConfig } from '../src/map/project.js';
 import { renderHtml } from '../src/render/html.js';
 import { COMMENT_MARKER, renderMarkdown } from '../src/render/markdown.js';
 import type { FileChange, Report } from '../src/types/index.js';
@@ -439,5 +439,36 @@ describe('diff.suppressBlankEmpty (core#11)', () => {
     const ctx = buildContext({ root, base: 'main', head: 'feature' });
     const line = ctx.files[0].hunks[0].lines.find((l) => l.type === 'add');
     expect(line).toMatchObject({ text: 'const x = 0;', newLine: 5 });
+  });
+});
+
+describe('cohabitation Claude Code & Antigravity', () => {
+  it('classe .claude, .agents et skills dans la couche docs', () => {
+    expect(guessLayer('.claude/skills')).toBe('docs');
+    expect(guessLayer('.agents')).toBe('docs');
+    expect(guessLayer('skills/diffboard-map')).toBe('docs');
+  });
+
+  it('mergeAgentsSkillsConfig crée et fusionne .agents/skills.json sans écraser l’existant', () => {
+    const created = mergeAgentsSkillsConfig(undefined);
+    expect(created.changed).toBe(true);
+    expect(JSON.parse(created.text)).toEqual({ entries: [{ path: '.claude/skills' }] });
+
+    const idempotent = mergeAgentsSkillsConfig(created.text);
+    expect(idempotent.changed).toBe(false);
+
+    const existing = JSON.stringify({ entries: [{ path: 'tools/skills' }] });
+    const merged = mergeAgentsSkillsConfig(existing);
+    expect(merged.changed).toBe(true);
+    expect(JSON.parse(merged.text)).toEqual({ entries: [{ path: 'tools/skills' }, { path: '.claude/skills' }] });
+
+    const filtered = JSON.stringify({ entries: [{ path: './.claude/skills/', include_only: ['other'] }] });
+    const expanded = mergeAgentsSkillsConfig(filtered);
+    expect(expanded.changed).toBe(true);
+    expect(JSON.parse(expanded.text)).toEqual({ entries: [{ path: './.claude/skills/', include_only: ['other', 'diffboard-map'] }] });
+
+    const malformed = '{ non-json';
+    expect(mergeAgentsSkillsConfig(malformed)).toEqual({ text: malformed, changed: false });
+    expect(mergeAgentsSkillsConfig(malformed, true).changed).toBe(true);
   });
 });

@@ -8,7 +8,9 @@ import YAML from 'yaml';
 import { defaultBase, git, repoRoot } from './git.js';
 import { LANGS, setLang, tr, type Lang } from './i18n.js';
 import { detectMap, detectStack, renderMapYaml } from './map/detect.js';
-import { CONFIG_FILE, createModuleResolver, loadProject, MAP_FILE, parseConfig, UNMAPPED_PREFIX, validateMap } from './map/project.js';
+import {
+  AGENTS_SKILLS_FILE, CLAUDE_SKILL_FILE, CONFIG_FILE, createModuleResolver, loadProject, MAP_FILE, mergeAgentsSkillsConfig, parseConfig, UNMAPPED_PREFIX, validateMap,
+} from './map/project.js';
 import { renderHtml } from './render/html.js';
 import { renderMarkdown } from './render/markdown.js';
 import { buildReport, VERSION } from './report.js';
@@ -23,7 +25,7 @@ Commandes
   init                 Détecte la cartographie du projet → .diffboard/map.yml + config.yml
       --force          Écrase les fichiers existants
       --github         Ajoute le workflow GitHub Actions (.github/workflows/diffboard.yml)
-      --skill          Ajoute la skill d'agent pour enrichir la cartographie (.claude/skills/)
+      --skill          Ajoute la skill d'agent pour enrichir la cartographie (.claude/skills/ + .agents/skills.json)
       --lang <fr|en>   Langue du rapport, écrite dans config.yml (défaut : langue du système)
 
   report               Génère le rapport interactif d'une PR (HTML autonome)
@@ -67,7 +69,7 @@ Commands
   init                 Detects the project map → .diffboard/map.yml + config.yml
       --force          Overwrites existing files
       --github         Adds the GitHub Actions workflow (.github/workflows/diffboard.yml)
-      --skill          Adds the agent skill to enrich the map (.claude/skills/)
+      --skill          Adds the agent skill to enrich the map (.claude/skills/ + .agents/skills.json)
       --lang <fr|en>   Report language, written to config.yml (default: system language)
 
   report               Generates the interactive report of a PR (standalone HTML)
@@ -245,9 +247,14 @@ function cmdInit(argv: string[]) {
   const root = repoRoot(cwd);
   const lang = useLang(values.lang, parseConfig(readWorking(root)(CONFIG_FILE)).lang ?? systemLang());
   const files = workingFiles(root);
+  const extraFiles = [
+    ...(values.github ? ['.github/workflows/diffboard.yml'] : []),
+    ...(values.skill ? [CLAUDE_SKILL_FILE, AGENTS_SKILLS_FILE] : []),
+  ];
+  const mapFiles = extraFiles.length ? [...new Set([...files, ...extraFiles])].sort() : files;
   const read = readWorking(root);
-  const stack = detectStack(files, read);
-  const map = detectMap(files, read);
+  const stack = detectStack(mapFiles, read);
+  const map = detectMap(mapFiles, read);
   console.log(tr(`\nDiffBoard · initialisation de la cartographie (${files.length} fichiers)\n`, `\nDiffBoard · initializing the project map (${files.length} files)\n`));
   console.log(`  Stack     : ${[...stack.frameworks, ...stack.databases, ...stack.apis].join(', ') || '—'}`);
   console.log(`  ${tr('Langages  :', 'Languages:')} ${stack.languages.map((l) => `${l.name} (${l.files})`).join(', ') || '—'}`);
@@ -264,7 +271,16 @@ function cmdInit(argv: string[]) {
   const templates = lang === 'en' ? '../templates/en/' : '../templates/';
   copyTemplate(root, new URL(`${templates}config.yml`, import.meta.url), CONFIG_FILE, values.force, (t) => t.replace(/# lang: \w+/, `lang: ${lang}`));
   if (values.github) copyTemplate(root, new URL(`${templates}github-workflow.yml`, import.meta.url), '.github/workflows/diffboard.yml', values.force);
-  if (values.skill) copyTemplate(root, new URL('../skills/diffboard-map/SKILL.md', import.meta.url), '.claude/skills/diffboard-map/SKILL.md', values.force);
+  if (values.skill) {
+    copyTemplate(root, new URL('../skills/diffboard-map/SKILL.md', import.meta.url), CLAUDE_SKILL_FILE, values.force);
+    const agentsDest = path.join(root, AGENTS_SKILLS_FILE);
+    const merged = mergeAgentsSkillsConfig(existsSync(agentsDest) ? readFileSync(agentsDest, 'utf8') : undefined, values.force);
+    if (merged.changed) {
+      mkdirSync(path.dirname(agentsDest), { recursive: true });
+      writeFileSync(agentsDest, merged.text);
+      console.log(`  ✔ ${AGENTS_SKILLS_FILE}`);
+    } else console.log(tr(`  · ${AGENTS_SKILLS_FILE} référence déjà .claude/skills`, `  · ${AGENTS_SKILLS_FILE} already references .claude/skills`));
+  }
   // Lancé par `npx` : la commande `diffboard` n'est pas installée, on rappelle la forme npx.
   const bin = process.env.npm_command === 'exec' ? 'npx --yes diffboard' : 'diffboard';
   const steps = [

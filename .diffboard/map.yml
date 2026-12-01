@@ -29,7 +29,7 @@ modules:
   - { id: root, name: Fichiers racine, layer: infra, paths: ["*", ".diffboard/**"], description: "Manifeste npm, configuration TypeScript, Vite, Vitest et cartographie." }
   - { id: tests, name: Tests, layer: tests, paths: ["test/**"], description: "Tests Vitest sur de vrais dépôts git temporaires." }
   - { id: bench, name: Corpus de véracité, layer: tests, paths: ["bench/**"], description: "Cas étiquetés (constats attendus et interdits) et baseline du cliquet de test/bench.test.ts." }
-  - { id: agent-skills, name: Skills de la boucle d'amélioration, layer: docs, paths: [".claude/skills/**"], description: "Panel de personas (juge consultatif) et boucle d'amélioration, usage interne." }
+  - { id: agent-skills, name: Skills et configuration d'agents, layer: docs, paths: [".claude/skills/**", ".agents/**"], description: "Panel de personas, boucle d'amélioration et configuration partagée Claude Code / Antigravity." }
   - { id: skill, name: Skill de cartographie, layer: docs, paths: ["skills/**"], description: "Instructions pour qu'un agent enrichisse map.yml." }
   - { id: docs, name: Documentation, layer: docs, paths: ["docs/**", "*.md"], description: "Guides, référence de configuration et README." }
 rules:

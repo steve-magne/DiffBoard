@@ -48,7 +48,7 @@ la couche de chaque module à partir des noms de répertoires et marque comme cr
 l'authentification ou le paiement. Options :
 
 - `--github` ajoute le workflow `.github/workflows/diffboard.yml` ;
-- `--skill` ajoute la skill d'agent `.claude/skills/diffboard-map/SKILL.md` ;
+- `--skill` ajoute la skill d'agent `.claude/skills/diffboard-map/SKILL.md` et la déclare dans `.agents/skills.json` (Claude Code et Antigravity) ;
 - `--force` écrase les fichiers existants (sans cette option, rien n'est écrasé).
 
 Sans `.diffboard/map.yml`, chaque rapport détecte une cartographie à la volée : tout fonctionne, mais avec des noms de
@@ -66,7 +66,7 @@ Ouvrez `.diffboard/map.yml` et, pour chaque module, vérifiez :
 Ajoutez ensuite quelques **règles de dépendances** (`rules`), par exemple « l'interface n'importe jamais la couche de
 données ». Chaque PR qui introduit une dépendance interdite sera signalée.
 
-Pour déléguer ce travail à un agent IA (Claude Code ou autre), installez la skill avec `diffboard init --skill`, puis
+Pour déléguer ce travail à un agent IA (Claude Code, Antigravity ou autre), installez la skill avec `diffboard init --skill`, puis
 demandez « enrichis la cartographie DiffBoard ». L'agent explore le code une fois, écrit les descriptions, propose des
 règles cohérentes avec le graphe actuel et valide le résultat. Les rapports de PR, eux, restent déterministes.
 

@@ -161,3 +161,12 @@ viewer/public/dev-report.json
 .diffboard-out/
 diffboard-report/
 viewer/public/shots/
+
+# Agents IA (état et surcharges locales)
+.claude/worktrees/
+.claude/settings.local.json
+CLAUDE.local.md
+.gemini/
+GEMINI.local.md
+AGENTS.local.md
+.agents/*.local.*

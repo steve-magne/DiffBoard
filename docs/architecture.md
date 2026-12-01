@@ -140,7 +140,7 @@ Un cas de bench est un petit dépôt (`base`, `head`) et ses attentes. Les motif
 la baseline : un cas nouveau doit être parfait, un cas connu ne doit pas régresser. `BENCH_UPDATE=1 npm run bench`
 réécrit la baseline, relue en PR.
 
-La boucle (skill `.claude/skills/diffboard-improve`) traite **un** écart par PR : elle écrit d'abord la vérification
+La boucle (skill `.claude/skills/diffboard-improve`, exposée aussi à Antigravity via `.agents/skills.json`) traite **un** écart par PR : elle écrit d'abord la vérification
 qui échoue, applique le correctif minimal, prouve l'absence de régression et publie le delta des métriques. Elle n'a
 pas le droit d'affaiblir une attente existante du corpus.
 
