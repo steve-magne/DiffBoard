@@ -8,7 +8,7 @@ import { findingInLens, useLens } from '../lens';
 import { href } from '../router';
 import { Alerts, Legend } from './Architecture';
 import { CHANGED_STATUSES, displayableModules, moduleCyId, moduleElements, parseCyId, visibleModules, type Selection } from './architecture/elements';
-import { Graph, type Cloud, type GraphApi } from './architecture/Graph';
+import { Graph, type GraphApi, type Revision } from './architecture/Graph';
 import type { ArchIndex } from './architecture/Inspector';
 import { collectFindings, SPECTRUM_META } from './files/model';
 import type { TabProps } from './types';
@@ -184,8 +184,8 @@ function ModulesLayer({ report, moment, tags, api }: { report: Report; moment: M
   const base = useMemo(() => baseArchitecture(arch, report.files), [arch, report.files]);
   // La base reprend la disposition du head : seuls les statuts et les dépendances ajoutées changent à la bascule.
   const graph = useMemo(() => (moment === 'base' ? moduleElements(base, visible, arch) : moduleElements(arch, visible)), [moment, base, arch, visible]);
-  // Un nuage par module que la PR change, marqué des numéros Δ de ses constats ; aucun sur la base.
-  const clouds = useMemo<Cloud[]>(
+  // Une barre de révision par module que la PR change, marquée des numéros Δ de ses constats ; aucun sur la base.
+  const marks = useMemo<Revision[]>(
     () => (moment === 'base' ? [] : arch.modules.filter((m) => visible.has(m.id) && CHANGED_STATUSES.has(m.status)).map((m) => ({ id: moduleCyId(m.id), tags: tags.get(m.id) ?? [] }))),
     [moment, arch, visible, tags],
   );
@@ -208,7 +208,7 @@ function ModulesLayer({ report, moment, tags, api }: { report: Report; moment: M
           <Graph
             elements={graph.elements}
             layout="preset"
-            clouds={clouds}
+            revisions={marks}
             onSelect={(id) => open(id ? parseCyId(id) : undefined)}
             apiRef={api}
             label={tr(
@@ -378,7 +378,7 @@ function TitleBlock({ report }: { report: Report }) {
   );
 }
 
-/** Repère Δ : renvoie du tableau des révisions au nuage du module concerné (bouton quand le module est sur la carte). */
+/** Repère Δ : renvoie du tableau des révisions à la barre du module concerné (bouton quand le module est sur la carte). */
 function DeltaTag({ n, onShow }: { n: number; onShow?: () => void }) {
   const mark = (
     <svg class="ov-delta" viewBox="-11 -18 22 20" width="22" height="20" aria-hidden="true">
@@ -490,8 +490,8 @@ export function OverviewTab({ report }: TabProps) {
       <PageHead
         title={pr?.title ?? head.subject ?? tr('Vue d’ensemble', 'Overview')}
         description={tr(
-          'Nuages rouges : ce que la PR change. Chaque Δ du tableau renvoie à un constat, à son module et à sa ligne.',
-          'Red clouds: what the PR changes. Each Δ in the schedule points to a finding, its module and its line.',
+          'Barres bleues : ce que la PR change. Chaque Δ du tableau renvoie à un constat, à son module et à sa ligne.',
+          'Blue bars: what the PR changes. Each Δ in the schedule points to a finding, its module and its line.',
         )}
         actions={
           <>
