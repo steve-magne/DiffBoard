@@ -16,38 +16,38 @@ export interface ArchModule {
   paths: string[];
   owners: string[];
   critical: boolean;
-  /** Fichiers suivis par git au head appartenant au module. */
+  /** Files tracked by git at the head belonging to the module. */
   fileCount: number;
   status: ModuleStatus;
   additions: number;
   deletions: number;
   changedFiles: string[];
-  /** Pour un module « impacted » : modules modifiés dont il dépend (directement ou non). */
+  /** For an “impacted” module: modified modules it depends on (directly or not). */
   impactedBy: string[];
-  /** Nombre de modules qui dépendent de celui-ci (au head). */
+  /** Number of modules depending on this one (at the head). */
   fanIn: number;
   fanOut: number;
-  /** Parmi `changedFiles`, fichiers survolables (lockfile, généré, formatage, renommage pur). */
+  /** Among `changedFiles`, skimmable files (lockfile, generated, formatting, pure rename). */
   skippableFiles?: number;
-  /** Module synthétique regroupant des fichiers non couverts par la cartographie. */
+  /** Synthetic module grouping files not covered by the project map. */
   unmapped?: boolean;
-  /** Ids des constats du spectre architecture qui concernent ce module. */
+  /** Ids of the architecture spectrum findings concerning this module. */
   findingIds?: string[];
 }
 
 export interface ArchEdge {
   from: string;
   to: string;
-  /** Nombre d'imports fichier→fichier sous-jacents (au head, ou à la base si supprimé). */
+  /** Number of underlying file→file imports (at the head, or at the base if removed). */
   weight: number;
   status: 'unchanged' | 'added' | 'removed';
-  /** Règle de cartographie violée, le cas échéant. */
+  /** Violated map rule, if any. */
   violation?: string;
-  /** Exemples d'imports fichier→fichier sous-jacents (10 au plus, nouveaux d'abord). */
+  /** Examples of underlying file→file imports (10 at most, new ones first). */
   imports?: [string, string][];
-  /** Imports fichier→fichier ajoutés par la PR sur cette arête. */
+  /** File→file imports added by the PR on this edge. */
   newImports?: number;
-  /** Imports fichier→fichier retirés par la PR sur cette arête. */
+  /** File→file imports removed by the PR on this edge. */
   removedImports?: number;
 }
 
@@ -55,7 +55,7 @@ export interface FileNode {
   id: string; // chemin
   module: string;
   status: 'changed' | 'impacted' | 'context';
-  /** Pour un fichier « changed » : nature du changement. */
+  /** For a “changed” file: nature of the change. */
   change?: ChangeStatus;
 }
 
@@ -67,11 +67,11 @@ export interface FileEdge {
 
 export interface BlastRadius {
   file: string;
-  /** Fichiers dépendant transitivement de `file` (tronqué à `limit`), les plus proches d'abord. */
+  /** Files depending transitively on `file` (truncated to `limit`), closest first. */
   dependents: string[];
   total: number;
   modules: string[];
-  /** Dépendants directs (qui importent `file` sans intermédiaire). */
+  /** Direct dependents (importing `file` without intermediary). */
   direct?: number;
 }
 
@@ -79,10 +79,10 @@ export interface ArchitectureResult {
   layers: ArchLayer[];
   modules: ArchModule[];
   edges: ArchEdge[];
-  /** `omitted` : nœuds écartés par le plafond d'affichage. */
+  /** `omitted`: nodes dropped by the display cap. */
   fileGraph: { nodes: FileNode[]; edges: FileEdge[]; omitted?: number };
   blastRadius: BlastRadius[];
-  /** Cycles de dépendances entre modules introduits par la PR. */
+  /** Dependency cycles between modules introduced by the PR. */
   newCycles: string[][];
   findings: Finding[];
 }

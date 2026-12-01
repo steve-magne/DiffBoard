@@ -1,2 +1,2 @@
-# La vérité terrain du bench de véracité est relue par un humain (voir docs/architecture.md).
+# The ground truth of the truthfulness bench is reviewed by a human (see docs/architecture.md).
 /bench/ @steve-magne

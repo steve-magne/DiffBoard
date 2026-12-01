@@ -5,9 +5,9 @@ import type { UiCaptureConfig } from './map/project.js';
 import { tr } from './i18n.js';
 
 export interface CaptureOptions {
-  /** URL de l'application démarrée, ex. http://localhost:3000 */
+  /** URL of the running application, e.g. http://localhost:3000 */
   baseUrl: string;
-  /** Routes à capturer (segments dynamiques déjà substitués). */
+  /** Routes to capture (dynamic segments already substituted). */
   routes: string[];
   outDir: string;
   config: UiCaptureConfig;
@@ -16,7 +16,7 @@ export interface CaptureOptions {
 export interface CaptureManifestEntry {
   route: string;
   viewport: string;
-  file: string; // relatif à outDir
+  file: string; // relative to outDir
   width: number;
   height: number;
   error?: string;
@@ -28,10 +28,10 @@ export interface CaptureManifest {
 }
 
 export const MANIFEST_FILE = 'manifest.json';
-/** Hauteur maximale d'une capture pleine page (px). */
+/** Maximum height of a full-page screenshot (px). */
 const MAX_HEIGHT = 10_000;
 
-/** Nom de fichier stable pour une route : `/products/1` → `products-1`, `/` → `index`. */
+/** Stable file name for a route: `/products/1` → `products-1`, `/` → `index`. */
 export function routeSlug(route: string): string {
   return (
     route
@@ -42,13 +42,13 @@ export function routeSlug(route: string): string {
   );
 }
 
-/** Feuille injectée avant capture : rendu figé (animations terminées, pas de transition ni de curseur clignotant). */
+/** Stylesheet injected before capture: frozen rendering (finished animations, no transition nor blinking caret). */
 export function freezeCss(mask: string[]): string {
   const rules = [
     '*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;' +
       ' transition: none !important; caret-color: transparent !important; scroll-behavior: auto !important; }',
   ];
-  // Une règle par sélecteur : un sélecteur invalide n'annule pas les autres.
+  // One rule per selector: an invalid selector does not cancel the others.
   for (const sel of mask) if (sel.trim()) rules.push(`${sel} { visibility: hidden !important; }`);
   return rules.join('\n');
 }
@@ -69,16 +69,16 @@ async function launch(pw: Playwright) {
   try {
     return await pw.chromium.launch();
   } catch (first) {
-    // Navigateur Playwright non téléchargé : on se rabat sur Google Chrome installé sur la machine.
+    // Playwright browser not downloaded: fall back to Google Chrome installed on the machine.
     try {
       return await pw.chromium.launch({ channel: 'chrome' });
     } catch {
-      throw new Error(`Aucun navigateur disponible (${firstLine(first)}). Lancez « npx playwright install chromium » ou installez Google Chrome.`);
+      throw new Error(tr(`Aucun navigateur disponible (${firstLine(first)}). Lancez « npx playwright install chromium » ou installez Google Chrome.`, `No browser available (${firstLine(first)}). Run “npx playwright install chromium” or install Google Chrome.`));
     }
   }
 }
 
-/** Largeur et hauteur lues dans l'en-tête IHDR d'un PNG. */
+/** Width and height read from the IHDR header of a PNG. */
 function pngSize(buf: Buffer): { width: number; height: number } {
   return buf.length >= 24 ? { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) } : { width: 0, height: 0 };
 }
@@ -88,8 +88,8 @@ function joinUrl(baseUrl: string, route: string): string {
 }
 
 /**
- * Capture chaque route pour chaque viewport (Playwright, Chromium) et écrit `outDir/manifest.json`.
- * Une erreur sur une route (HTTP ≥ 400, délai dépassé…) est consignée dans son entrée sans interrompre les autres.
+  * Captures each route for each viewport (Playwright, Chromium) and writes `outDir/manifest.json`.
+  * An error on a route (HTTP ≥ 400, timeout…) is recorded in its entry without interrupting the others.
  */
 export async function capture(opts: CaptureOptions): Promise<CaptureManifest> {
   const { baseUrl, outDir, config } = opts;
@@ -121,10 +121,10 @@ export async function capture(opts: CaptureOptions): Promise<CaptureManifest> {
             const res = await page.goto(joinUrl(baseUrl, route), { waitUntil: config.waitUntil, timeout: 30_000 });
             if (res && res.status() >= 400) throw new Error(`HTTP ${res.status()}`);
             await page.addStyleTag({ content: css });
-            // Expression évaluée dans la page (le typage Node n'inclut pas le DOM).
+            // Expression evaluated in the page (Node typings do not include the DOM).
             await page.evaluate('document.fonts ? document.fonts.ready.then(() => true) : true');
             if (config.delay > 0) await page.waitForTimeout(config.delay);
-            // Pleine page plafonnée : une page infinie produirait une image que pixelmatch ne pourrait pas comparer en mémoire.
+            // Capped full page: an infinite page would produce an image pixelmatch could not compare in memory.
             const fullHeight = config.fullPage ? Number(await page.evaluate('document.documentElement.scrollHeight')) || vp.height : vp.height;
             const clip = fullHeight > MAX_HEIGHT ? { x: 0, y: 0, width: vp.width, height: MAX_HEIGHT } : undefined;
             const buf = await page.screenshot({ fullPage: config.fullPage, clip, animations: 'disabled', caret: 'hide' });

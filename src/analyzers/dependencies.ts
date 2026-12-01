@@ -7,10 +7,10 @@ import { compareVersions, isPrerelease, isShaRef, isZeroMajorBreak, unpinnedReas
 import { cmp, finding, uniqueFindings } from './util.js';
 import { count as plural, list, tr } from '../i18n.js';
 
-// Spectre « dépendances » : diff des manifestes (npm, Python, Go, Cargo, Maven, Gradle, Composer,
-// Bundler, NuGet, actions GitHub), estimation des lockfiles et constats pour le relecteur.
+// “Dependencies” spectrum: manifest diff (npm, Python, Go, Cargo, Maven, Gradle, Composer,
+// Bundler, NuGet, GitHub Actions), lockfile estimate and findings for the reviewer.
 
-/** Ordre d'affichage : ce qui mérite l'attention d'abord (majeures, rétrogradations, retraits…). */
+/** Display order: what deserves attention first (majors, downgrades, removals…). */
 function rank(c: DependencyChange): number {
   if (c.bump === 'major') return 0;
   if (c.kind === 'downgraded') return 1;
@@ -24,12 +24,12 @@ const sortChanges = (list: DependencyChange[]) =>
   list.sort((a, b) => rank(a) - rank(b) || Number(a.dev) - Number(b.dev) || cmp(a.name, b.name));
 
 
-/** Clé de la même dépendance de l'autre côté prod / dev. */
+/** Key of the same dependency on the other prod / dev side. */
 const otherKey = (d: DeclaredDep) => depKey({ name: d.name, dev: !d.dev });
 
 function diffDeps(before: Map<string, DeclaredDep>, after: Map<string, DeclaredDep>, ecosystem: Ecosystem): DependencyChange[] {
   const changes: DependencyChange[] = [];
-  // Passage prod ↔ dev (devDependencies → dependencies…) : un déplacement, ni un ajout ni un retrait.
+  // prod ↔ dev move (devDependencies → dependencies…): a move, neither an addition nor a removal.
   const moved = new Map<string, DeclaredDep>();
   for (const [key, b] of after) {
     const a = before.get(otherKey(b));
@@ -46,8 +46,8 @@ function diffDeps(before: Map<string, DeclaredDep>, after: Map<string, DeclaredD
     if (a.version !== b.version) {
       changes.push({ name, from: a.version, to: b.version, ...compareVersions(a.version, b.version), dev: b.dev, section: b.section, line: b.line });
     } else if (a.dev !== b.dev || (a.section !== b.section && ecosystem !== 'go')) {
-      // dependencies → peerDependencies à version égale : les consommateurs doivent désormais l'installer.
-      // (`// indirect` de go.mod n'est qu'une annotation tenue par `go mod tidy`.)
+      // dependencies → peerDependencies with an equal version: consumers must now install it.
+      // (go.mod's `// indirect` is only an annotation maintained by `go mod tidy`.)
       changes.push({ name, from: a.version, to: b.version, kind: 'changed', dev: b.dev, section: b.section, note: `${a.section} → ${b.section}`, line: b.line });
     }
   }
@@ -59,7 +59,7 @@ function diffDeps(before: Map<string, DeclaredDep>, after: Map<string, DeclaredD
 
 const dirOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '');
 
-/** Lockfile associé au manifeste (même dossier, puis dossiers parents). */
+/** Lockfile associated with the manifest (same folder, then parent folders). */
 function findLock(headPaths: Set<string>, file: string, kind: ManifestKind): string | undefined {
   let dir = dirOf(file);
   for (;;) {
@@ -78,7 +78,7 @@ const LOCK_COMMAND: Record<string, string> = {
 
 const declares = (deps: Map<string, DeclaredDep>, name: string) => deps.has(depKey({ name, dev: false })) || deps.has(depKey({ name, dev: true }));
 
-/** La dépendance est-elle encore déclarée par un manifeste parent (monorepo, hoisting) ? */
+/** Is the dependency still declared by a parent manifest (monorepo, hoisting)? */
 function declaredAbove(ctx: AnalysisContext, headPaths: Set<string>, file: string, kind: ManifestKind, name: string): boolean {
   const base = file.slice(dirOf(file).length);
   let dir = dirOf(file);
@@ -123,7 +123,7 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
     manifests.push({ file: f.path, ecosystem: kind.ecosystem, status, changes });
     const at = (c: DependencyChange) => ({ file: f.path, line: c.line });
 
-    // ── Constats par dépendance ──
+    // ── Findings per dependency ──
     let usage: ReturnType<typeof usageIndex> | null = null;
     const usersOf = (name: string) => {
       if (usage === null) usage = usageIndex(ctx, f.path, kind.ecosystem);
@@ -131,7 +131,7 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
     };
     for (const c of changes) {
       const fromTo = `${c.from ?? '—'} → ${c.to ?? '—'}`;
-      // Retirée des peerDependencies mais toujours en devDependencies (ou l'inverse) : encore installée.
+      // Removed from peerDependencies but still in devDependencies (or the reverse): still installed.
       if (c.kind === 'removed' && status !== 'deleted' && !declares(declared, c.name)) {
         const users = usersOf(c.name);
         if (users?.length && !declaredAbove(ctx, headSet, f.path, kind, c.name)) {
@@ -148,7 +148,7 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
       }
       if (c.kind === 'upgraded' && (c.bump === 'major' || isZeroMajorBreak(c.from, c.to)) && kind.ecosystem !== 'actions') {
         const users = usersOf(c.name);
-        const exposure = users?.length ? ` ${tr('Importée par', 'Imported by')} ${plural(users.length, 'fichier', 'file')} : ${list(users, 5)}.` : '';
+        const exposure = users?.length ? ` ${tr('Importée par', 'Imported by')} ${plural(users.length, 'fichier', 'file')}${tr(' : ', ': ')}${list(users, 5)}.` : '';
         const zero = c.bump !== 'major';
         findings.push(
           finding('dependencies', c.dev ? 'info' : 'warning', `major:${f.path}:${c.name}`, tr(
@@ -172,7 +172,7 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
         const reason = unpinnedReason(c.to, kind.ecosystem);
         if (reason && (c.from === undefined || !unpinnedReason(c.from, kind.ecosystem))) {
           findings.push(
-            finding('dependencies', 'warning', `unpinned:${f.path}:${c.name}`, `${c.name} : ${reason}`, {
+            finding('dependencies', 'warning', `unpinned:${f.path}:${c.name}`, `${c.name}${tr(' : ', ': ')}${reason}`, {
               detail: tr(
                 `Contrainte « ${c.to || '(vide)'} » : deux installations peuvent obtenir du code différent, et la source échappe au registre. Préférez une version publiée et figée.`,
                 `Constraint “${c.to || '(empty)'}”: two installs may get different code, and the source escapes the registry. Prefer a published, pinned version.`,
@@ -192,7 +192,7 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
       }
     }
 
-    // ── Constats groupés par manifeste ──
+    // ── Findings grouped by manifest ──
     const newProd = changes.filter((c) => c.kind === 'added' && !c.dev && kind.ecosystem !== 'actions');
     if (newProd.length && status !== 'added') {
       findings.push(
@@ -240,7 +240,7 @@ export async function analyzeDependencies(ctx: AnalysisContext): Promise<Depende
     try {
       analyzeFile(f);
     } catch {
-      /* contenu inattendu : ce fichier est ignoré, le rapport reste produit */
+      /* unexpected content: this file is ignored, the report is still produced */
     }
   }
 

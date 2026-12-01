@@ -6,7 +6,7 @@ import { StatusBadge } from '../../components/ui';
 import { fmtMismatch, regionStyle, zoomFor } from './model';
 import { tr } from '../../../../src/i18n.js';
 
-// Comparateur plein écran : côte à côte, curseur, superposition, différences, zones.
+// Full-screen comparator: side by side, slider, overlay, differences, areas.
 
 export type Mode = 'side' | 'slider' | 'overlay' | 'diff' | 'zones';
 
@@ -28,7 +28,7 @@ export const SHOT_LABEL: Record<Screenshot['status'], string> = {
 };
 export const SHOT_BADGE: Record<Screenshot['status'], string> = { changed: 'modified', unchanged: 'unchanged', added: 'added', removed: 'deleted' };
 
-/** Image de capture : se cale sur la largeur commune et signale proprement un fichier manquant. */
+/** Screenshot image: fits the common width and cleanly reports a missing file. */
 export function ShotImg(props: { src: string; shot: Screenshot; alt: string; class?: string; style?: JSX.CSSProperties }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [props.src]);
@@ -51,8 +51,8 @@ export function ShotImg(props: { src: string; shot: Screenshot; alt: string; cla
       draggable={false}
       onError={() => setBroken(true)}
       onLoad={(e) => {
-        // Les deux captures sont alignées en haut à gauche sur la taille commune (comme pour le calcul du diff).
-        // Toujours réaffectée : Preact réutilise le même <img> d'une capture à l'autre (←/→, viewport).
+        // Both screenshots are aligned top left on the common size (as for the diff computation).
+        // Always reassigned: Preact reuses the same <img> from one screenshot to another (←/→, viewport).
         const img = e.currentTarget;
         const w = props.shot.width;
         img.style.width = w && img.naturalWidth && img.naturalWidth !== w ? `${(img.naturalWidth / w) * 100}%` : '';
@@ -61,7 +61,7 @@ export function ShotImg(props: { src: string; shot: Screenshot; alt: string; cla
   );
 }
 
-/** Cadre aux proportions de la capture : les images et les zones s'y superposent. */
+/** Frame with the screenshot proportions: images and areas stack in it. */
 function Frame(props: { shot: Screenshot; width?: number; innerRef?: Ref<HTMLDivElement>; children: ComponentChildren } & Omit<JSX.HTMLAttributes<HTMLDivElement>, 'width'>) {
   const { shot, width, innerRef, children, ...rest } = props;
   const sized = shot.width > 0 && shot.height > 0;
@@ -104,9 +104,9 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 
 export function Compare(props: {
   shot: Screenshot;
-  /** Captures parcourues avec ←/→ (ordre de la galerie). */
+  /** Screenshots browsed with ←/→ (gallery order). */
   list: Screenshot[];
-  /** Toutes les captures (pour passer d'un viewport à l'autre sur la même page). */
+  /** All screenshots (to switch from one viewport to another on the same page). */
   all: Screenshot[];
   mode: Mode;
   onMode: (m: Mode) => void;
@@ -133,7 +133,7 @@ export function Compare(props: {
   const frame = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
 
-  // Ouverture : verrouille le défilement de la page, focalise la boîte de dialogue, rend le focus à la fermeture.
+  // Opening: locks page scrolling, focuses the dialog, gives focus back on close.
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const html = document.documentElement;
@@ -168,7 +168,7 @@ export function Compare(props: {
         return;
       }
       const t = e.target as HTMLElement | null;
-      if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return; // les flèches règlent le curseur
+      if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return; // arrows adjust the slider
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'ArrowLeft' && prev) {
         e.preventDefault();
@@ -182,7 +182,7 @@ export function Compare(props: {
     return () => removeEventListener('keydown', on);
   });
 
-  // Zones : centre la zone choisie après le changement de zoom.
+  // Areas: centers the chosen area after the zoom change.
   const fit = shot.width ? Math.min(1, Math.max(0.1, (size.w - 48) / shot.width)) : 1;
   const scale = zoom ?? fit;
   useEffect(() => {

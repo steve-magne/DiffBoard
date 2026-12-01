@@ -1,4 +1,4 @@
-// PR de démonstration complète (Next.js, Prisma, Stripe, OpenAPI, Docker, GitHub Actions) : tous les spectres.
+// Complete demo PR (Next.js, Prisma, Stripe, OpenAPI, Docker, GitHub Actions): every spectrum.
 export { base, head } from '../../scripts/demo-fixture.mjs';
 
 export const expected = {

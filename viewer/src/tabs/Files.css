@@ -1,5 +1,5 @@
-/* Onglet « Fichiers » — classes préfixées `fl-`.
-   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base double le sélecteur. */
+/* “Files” tab — classes prefixed `fl-`.
+   This file is loaded BEFORE styles.css: any override of a base class doubles the selector. */
 
 .page.fl { max-width: 1640px; }
 .fl-layout { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -29,8 +29,8 @@
 .fl-reset:hover { text-decoration: underline; }
 
 .fl-list { overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; padding-bottom: 6px; }
-/* Pas de content-visibility ici : ses hauteurs estimées faussent le positionnement de la ligne sélectionnée,
-   et la mise en page complète reste rapide (mesuré sur 1 200 fichiers). */
+/* No content-visibility here: its estimated heights skew the positioning of the selected line,
+   and full layout stays fast (measured on 1,200 files). */
 .fl-group ul { list-style: none; margin: 0; padding: 0; }
 .fl-group-head {
   position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -69,7 +69,7 @@
   border: 1px solid var(--border-strong); box-shadow: inset 0 -1px 0 var(--border-strong);
 }
 
-/* ── Détail du fichier ── */
+/* ── File detail ── */
 .fl-content { min-width: 0; }
 .fl-detail { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .fl-head { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }

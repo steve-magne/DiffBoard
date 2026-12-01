@@ -1,4 +1,4 @@
-/* ── Vue d'ensemble : la carte de la PR, en trois calques (écrans, modules, données) ── */
+/* ── Overview: the PR map, in three layers (screens, modules, data) ── */
 .ov { --ov-db: var(--c-warning); }
 
 .ov-layer { overflow: hidden; }
@@ -13,7 +13,7 @@
 .ov-routes + .ov-layer-note { padding: 0 18px 16px; }
 .ov-layer .arch-alerts { border-bottom: 1px solid var(--border); }
 
-/* Écrans : miniatures avant / après, zones modifiées en surimpression. */
+/* Screens: before / after thumbnails, changed areas overlaid. */
 .ov-shots, .ov-routes, .ov-tables { list-style: none; margin: 0; padding: 16px 18px; display: grid; gap: 14px; }
 .ov-shots { grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
 .ov-shot { display: flex; flex-direction: column; gap: 8px; color: inherit; text-decoration: none; }
@@ -45,7 +45,7 @@
 .ov-route-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
 
 
-/* Données : tables touchées, colonnes en diff. */
+/* Data: touched tables, columns as a diff. */
 .ov-tables { grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px; }
 .ov-table {
   display: flex; flex-direction: column; gap: 8px; height: 100%; box-sizing: border-box; padding: 12px 14px; color: inherit;
@@ -67,7 +67,7 @@
 .ov-col.mod .ov-col-g { color: var(--c-warning); }
 .ov-col-note { flex-basis: 100%; padding-left: 16px; color: var(--c-warning); }
 
-/* Planche principale : la carte des modules à gauche, le cartouche à droite, dans un même cadre. */
+/* Main sheet: module map on the left, title block on the right, in a single frame. */
 .ov-sheet {
   display: grid; grid-template-columns: minmax(0, 1fr) 400px; align-items: stretch;
   border: 2px solid var(--border-strong); outline: 1px solid var(--border-strong); outline-offset: 3px; margin: 4px;
@@ -81,11 +81,11 @@
 @media (max-width: 1100px) {
   .ov-sheet { grid-template-columns: minmax(0, 1fr); }
   .ov-sheet-main { border-right: 0; border-top: 2px solid var(--border-strong); }
-  /* Écran étroit : le verdict d'abord, la carte ensuite. */
+  /* Narrow screen: verdict first, map next. */
   .ov-side { order: -1; }
 }
 
-/* Barres de révision dessinées au-dessus du graphe, repères Δ. */
+/* Revision bars drawn above the graph, Δ markers. */
 .arch-revs { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
 .arch-revs .rev-bar { fill: var(--rev); }
 .arch-revs .delta-tag path, .ov-delta path { fill: var(--surface); stroke: var(--rev); stroke-width: 1.5; stroke-linejoin: round; }
@@ -106,7 +106,7 @@
 .ov-stamp { display: inline-block; padding: 4px 10px; border: 2px solid var(--c); color: var(--c); font-weight: 700; font-size: 0.9375rem; text-transform: uppercase; letter-spacing: 0.08em; }
 .ov-verdict p { margin-top: 7px; }
 
-/* Tableau des révisions. */
+/* Revision schedule. */
 .ov-revs, .ov-factors { padding: 12px 14px 14px; }
 .ov-revs h3, .ov-factors h3 { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.08em; padding-bottom: 6px; border-bottom: 1px solid var(--border-strong); }
 .ov-revs-list { list-style: none; margin: 0; padding: 0; }

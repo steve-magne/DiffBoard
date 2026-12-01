@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Génère un dépôt de démonstration, ses captures d'écran (si Playwright est disponible) et son rapport.
+// Generates a demo repository, its screenshots (if Playwright is available) and its report.
 //   npm run demo            → .diffboard-out/demo-report/index.html + viewer/public/dev-report.json
-//   npm run demo -- --no-shots   (sans captures)
+//   npm run demo -- --no-shots   (without screenshots)
 //   npm run demo -- --out docs/demo
 import { execFile, execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { base, demoSite, head } from './demo-fixture.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-// --work : dossier de travail isolé (permet plusieurs exécutions en parallèle).
+// --work: isolated working folder (allows several runs in parallel).
 const WORK = path.resolve(ROOT, opt('--work') ?? '.diffboard-out');
 const isDefaultWork = !opt('--work');
 const REPO = path.join(WORK, 'demo-repo');
@@ -23,9 +23,9 @@ const withShots = !args.includes('--no-shots');
 
 const env = {
   ...process.env,
-  GIT_AUTHOR_NAME: 'Agent IA',
+  GIT_AUTHOR_NAME: 'AI Agent',
   GIT_AUTHOR_EMAIL: 'agent@acme.test',
-  GIT_COMMITTER_NAME: 'Agent IA',
+  GIT_COMMITTER_NAME: 'AI Agent',
   GIT_COMMITTER_EMAIL: 'agent@acme.test',
   GIT_CONFIG_NOSYSTEM: '1',
 };
@@ -45,7 +45,7 @@ function write(dir, files) {
   }
 }
 
-// ── 1. Dépôt git : main (base) → feature/remises (head, 3 commits) ──
+// ── 1. Git repository: main (base) → feature/discounts (head, 3 commits) ──
 rmSync(REPO, { recursive: true, force: true });
 mkdirSync(REPO, { recursive: true });
 git('init', '-q', '-b', 'main');
@@ -53,12 +53,12 @@ git('remote', 'add', 'origin', 'https://github.com/acme/acme-shop.git');
 write(REPO, base);
 git('add', '-A');
 env.GIT_COMMITTER_DATE = '2026-11-20T09:00:00Z';
-commit('Boutique v1.4', '2026-11-20T09:00:00Z');
-git('checkout', '-q', '-b', 'feature/remises-paiement-fractionne');
+commit('Shop v1.4', '2026-11-20T09:00:00Z');
+git('checkout', '-q', '-b', 'feature/discounts-split-payment');
 const steps = [
-  ['feat(db): remises et paiement fractionné', (p) => /prisma|db\/|generated/.test(p)],
-  ['feat: services et API des remises', (p) => /services|app\/api|openapi|\.env|locales/.test(p)],
-  ['feat(ui): affichage des remises, choix des échéances, mise à jour deps', () => true],
+  ['feat(db): discounts and split payment', (p) => /prisma|db\/|generated/.test(p)],
+  ['feat: discount services and API', (p) => /services|app\/api|openapi|\.env|locales/.test(p)],
+  ['feat(ui): show discounts, choose installments, update deps', () => true],
 ];
 steps.forEach(([msg, pick], i) => {
   write(REPO, Object.fromEntries(Object.entries(head).filter(([p]) => pick(p))));
@@ -68,15 +68,15 @@ steps.forEach(([msg, pick], i) => {
   try {
     commit(msg, date);
   } catch {
-    /* rien à committer */
+    /* nothing to commit */
   }
 });
 
-// ── 2. Captures (base/head) d'un mini-site statique ──
+// ── 2. Screenshots (base/head) of a static mini-site ──
 const tsx = path.join(ROOT, 'node_modules/.bin/tsx');
 const cliEnv = { ...process.env, GITHUB_EVENT_PATH: '' };
 const cli = (...a) => execFileSync(tsx, [path.join(ROOT, 'src/cli.ts'), ...a], { cwd: REPO, stdio: 'inherit', env: cliEnv });
-// Asynchrone : le serveur HTTP de la démo vit dans ce processus et doit pouvoir répondre pendant la capture.
+// Asynchronous: the demo HTTP server lives in this process and must be able to answer during the capture.
 const cliAsync = async (...a) => {
   const { stdout, stderr } = await promisify(execFile)(tsx, [path.join(ROOT, 'src/cli.ts'), ...a], { cwd: REPO, env: cliEnv });
   process.stdout.write(stdout);
@@ -100,7 +100,7 @@ let shotArgs = [];
 if (withShots) {
   try {
     const routesJson = path.join(WORK, 'routes.json');
-    cli('report', '--out', path.join(WORK, 'pre'), '--json', routesJson, '--quiet', '--title', 'Remises et paiement en plusieurs fois');
+    cli('report', '--out', path.join(WORK, 'pre'), '--json', routesJson, '--quiet', '--title', 'Discounts and payment in installments');
     for (const version of ['base', 'head']) {
       rmSync(shots[version], { recursive: true, force: true });
       const server = await serve(demoSite(version));
@@ -113,7 +113,7 @@ if (withShots) {
     }
     shotArgs = ['--shots-base', shots.base, '--shots-head', shots.head];
   } catch (err) {
-    console.warn(`⚠ Captures ignorées (${err.message.split('\n')[0]}). Installez Playwright : npx playwright install chromium`);
+    console.warn(`⚠ Screenshots skipped (${err.message.split('\n')[0]}). Install Playwright: npx playwright install chromium`);
   }
 }
 
@@ -121,13 +121,13 @@ if (withShots) {
 rmSync(OUT, { recursive: true, force: true });
 const json = path.join(WORK, 'demo-report.json');
 const md = path.join(WORK, 'demo-comment.md');
-cli('report', '--out', OUT, '--json', json, '--markdown', md, '--pr', '42', '--title', 'Remises et paiement en plusieurs fois', '--url', 'https://acme.github.io/acme-shop/diffboard/pr-42/', ...shotArgs);
+cli('report', '--out', OUT, '--json', json, '--markdown', md, '--pr', '42', '--title', 'Discounts and payment in installments', '--url', 'https://acme.github.io/acme-shop/diffboard/pr-42/', ...shotArgs);
 
-// Données du mode dev du viewer (npm run dev) + captures servies par Vite.
+// Dev mode data of the viewer (npm run dev) + screenshots served by Vite.
 if (isDefaultWork) {
   mkdirSync(path.join(ROOT, 'viewer/public'), { recursive: true });
   copyFileSync(json, path.join(ROOT, 'viewer/public/dev-report.json'));
   if (existsSync(path.join(OUT, 'shots'))) cpSync(path.join(OUT, 'shots'), path.join(ROOT, 'viewer/public/shots'), { recursive: true });
 }
-console.log(`Commentaire de PR : ${path.relative(ROOT, md)}`);
+console.log(`PR comment: ${path.relative(ROOT, md)}`);
 console.log(readFileSync(md, 'utf8').split('\n').slice(0, 4).join('\n'));

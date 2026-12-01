@@ -2,35 +2,35 @@ import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import type { Region } from './types/index.js';
 
-// Diff visuel déterministe entre deux captures PNG (pixelmatch) et extraction des zones changées.
+// Deterministic visual diff between two PNG screenshots (pixelmatch) and extraction of the changed areas.
 
 export interface VisualDiff {
-  /** Dimensions communes (max des deux images : la plus petite est complétée en blanc). */
+  /** Common dimensions (max of both images: the smaller one is padded with white). */
   width: number;
   height: number;
   diffPixels: number;
-  /** Ratio de pixels différents (0..1). */
+  /** Ratio of differing pixels (0..1). */
   mismatch: number;
   regions: Region[];
-  /** Image de différences (original estompé, pixels différents en bleu). */
+  /** Difference image (faded original, differing pixels in blue). */
   diffPng: Buffer;
 }
 
 export interface CompareOptions {
-  /** Seuil pixelmatch (0..1) : sensibilité par pixel. */
+  /** pixelmatch threshold (0..1): per-pixel sensitivity. */
   threshold: number;
-  /** Taille des cellules de la grille de regroupement (px). */
+  /** Size of the cells of the grouping grid (px). */
   cell?: number;
-  /** Nombre maximal de zones retournées. */
+  /** Maximum number of areas returned. */
   maxRegions?: number;
-  /** Marge ajoutée autour de chaque zone (px). */
+  /** Margin added around each area (px). */
   margin?: number;
 }
 
-// Bleu de révision (--rev-img du viewer) : une différence n'est pas une erreur.
+// Revision blue (--rev-img in the viewer): a difference is not an error.
 const DIFF_COLOR: [number, number, number] = [29, 116, 216];
 
-/** Copie l'image dans un canevas blanc opaque de taille `width` × `height`. */
+/** Copies the image into an opaque white canvas of size `width` × `height`. */
 function pad(img: PNG, width: number, height: number): Buffer {
   if (img.width === width && img.height === height) return img.data;
   const out = Buffer.alloc(width * height * 4, 255);
@@ -52,7 +52,7 @@ export function compareImages(a: Buffer, b: Buffer, opts: CompareOptions): Visua
     diffColorAlt: DIFF_COLOR,
   });
 
-  // Les pixels différents sont exactement DIFF_COLOR ; le fond estompé est gris (r = g = b), l'anticrénelage jaune.
+  // Differing pixels are exactly DIFF_COLOR; the faded background is grey (r = g = b), anti-aliasing yellow.
   const mask = new Uint8Array(width * height);
   if (diffPixels) {
     const d = out.data;
@@ -69,9 +69,9 @@ export function compareImages(a: Buffer, b: Buffer, opts: CompareOptions): Visua
 }
 
 /**
- * Rectangles englobants des zones de différence : grille de cellules, composantes connexes sur la grille
- * dilatée (les zones proches fusionnent), puis fusion des rectangles qui se chevauchent.
- * La dilatation double jusqu'à obtenir au plus `maxRegions` zones.
+  * Bounding rectangles of the difference areas: grid of cells, connected components on the dilated grid
+  * (close areas merge), then merge of overlapping rectangles.
+  * Dilation doubles until at most `maxRegions` areas are obtained.
  */
 export function findRegions(mask: Uint8Array, width: number, height: number, opts: Omit<CompareOptions, 'threshold'> = {}): Region[] {
   const cell = opts.cell ?? 16;
@@ -101,7 +101,7 @@ export function findRegions(mask: Uint8Array, width: number, height: number, opt
   return rects.sort((a, b) => a.y - b.y || a.x - b.x).slice(0, max);
 }
 
-/** Composantes 8-connexes des cellules marquées, après dilatation de `k` cellules (rectangles en cellules). */
+/** 8-connected components of the marked cells, after dilation by `k` cells (rectangles in cells). */
 function components(marked: Uint8Array, cols: number, rows: number, k: number): Region[] {
   const dilated = dilate(marked, cols, rows, k);
   const label = new Int32Array(cols * rows).fill(-1);
@@ -118,7 +118,7 @@ function components(marked: Uint8Array, cols: number, rows: number, k: number): 
       const c = queue[qi];
       const cx = c % cols;
       const cy = (c / cols) | 0;
-      // Le rectangle n'englobe que les cellules réellement différentes (pas la dilatation).
+      // The rectangle only encloses the cells that really differ (not the dilation).
       if (marked[c]) {
         if (cx < x0) x0 = cx;
         if (cy < y0) y0 = cy;
@@ -143,7 +143,7 @@ function components(marked: Uint8Array, cols: number, rows: number, k: number): 
   return rects.filter((r) => r.w > 0);
 }
 
-/** Dilatation séparable (ligne puis colonne) d'un rayon de `k` cellules. */
+/** Separable dilation (row then column) with a radius of `k` cells. */
 function dilate(src: Uint8Array, cols: number, rows: number, k: number): Uint8Array {
   const tmp = new Uint8Array(src.length);
   for (let y = 0; y < rows; y++) {

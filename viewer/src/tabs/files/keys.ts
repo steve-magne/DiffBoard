@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { sectionInView } from '../../router';
 
-/** Ne pas intercepter les touches quand l'utilisateur saisit du texte. */
+/** Do not intercept keys while the user is typing text. */
 export function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el?.tagName) return false;
@@ -10,8 +10,8 @@ export function isTyping(target: EventTarget | null): boolean {
 }
 
 /**
- * Raccourcis clavier de la section `tab` : un seul écouteur, qui appelle toujours le dernier gestionnaire rendu
- * (état courant) ; actifs seulement quand la section est à l'écran, ignorés pendant la saisie et avec Ctrl / Cmd / Alt.
+  * Keyboard shortcuts of section `tab`: a single listener, which always calls the latest rendered handler
+  * (current state); active only when the section is on screen, ignored while typing and with Ctrl / Cmd / Alt.
  */
 export function useShortcuts(tab: string, handler: (e: KeyboardEvent) => void) {
   const ref = useRef(handler);

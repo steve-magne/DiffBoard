@@ -29,23 +29,23 @@ The analysis is 100 % deterministic: scripts in the team's CI, no LLM, no networ
 - Single scrolling page: every section reachable by `#/<section>` anchors (user-confirmed must-keep).
 - Sections: overview (PR map), review guide, architecture, UI, database, API, dependencies, infra, security, tests, files (annotated diff).
 - Review lens (persona or language) filters findings and guide.
-- French and English UI (`src/i18n.ts`); French accented copy is the source.
+- English (default) and French UI (`src/i18n.ts`).
 - Viewer is Preact compiled into one HTML file: no external assets, fonts, or network at view time.
 - Severity vocabulary: critical (real risk of breakage, data loss or vulnerability), warning, info.
 
 ## Brand Commitments
 
-- Name: DiffBoard. Tagline: « Relisez l'impact d'une pull request, pas seulement son diff. »
+- Name: DiffBoard. Tagline: “Review the impact of a pull request, not just its diff.”
 - Precise, verifiable tone; no hype.
 
 ## Evidence on Hand
 
-- Demo report: `viewer/public/dev-report.json` (PR #42 « Remises et paiement en plusieurs fois », acme-shop, risk 84 critical, 27 files, +345 −240, 11 modules).
+- Demo report: `viewer/public/dev-report.json` (PR #42 “Discounts and payment in installments”, acme-shop, risk 84 critical, 27 files, +345 −240, 11 modules).
 - README screenshots in `docs/assets/`.
 
 ## Product Principles
 
-1. Verdict first: the first screen answers « is this risky, why, where ».
+1. Verdict first: the first screen answers “is this risky, why, where”.
 2. Every claim is traceable to a file and a line.
 3. Show impact, not lines.
 4. Say what can be skipped as clearly as what must be read.

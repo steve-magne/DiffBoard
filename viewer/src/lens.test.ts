@@ -11,24 +11,24 @@ const sec: Finding = { id: 's', spectrum: 'security', severity: 'critical', titl
 const db: Finding = { id: 'd', spectrum: 'database', severity: 'warning', title: 'd', file: 'db/1.sql' };
 
 describe('lentilles de revue', () => {
-  it('persona : garde les constats de ses spectres', () => {
+  it('persona: keeps the findings of its spectra', () => {
     expect([sec, db].filter((f) => findingInLens('dba', f, byPath))).toEqual([db]);
     expect([sec, db].filter((f) => findingInLens('security', f, byPath))).toEqual([sec]);
     expect([sec, db].filter((f) => findingInLens('', f, byPath))).toEqual([sec, db]);
   });
 
-  it('technologie : garde les constats des fichiers du langage', () => {
+  it('technology: keeps the findings of the language files', () => {
     expect([sec, db].filter((f) => findingInLens('lang:Go', f, byPath))).toEqual([sec]);
   });
 
-  it('guide : un fichier compte par sa nature, ses constats ou son langage', () => {
-    expect(fileInLens('dba', files[0], [], byPath)).toBe(true); // migration sans constat
+  it('guide: a file counts by its nature, its findings or its language', () => {
+    expect(fileInLens('dba', files[0], [], byPath)).toBe(true); // migration without finding
     expect(fileInLens('dba', files[1], [sec], byPath)).toBe(false);
     expect(fileInLens('security', files[1], [sec], byPath)).toBe(true);
     expect(fileInLens('lang:TypeScript', files[2], [], byPath)).toBe(true);
   });
 
-  it('liste les langages présents, triés et sans doublon', () => {
+  it('lists present languages, sorted and without duplicates', () => {
     expect(languagesOf([...files, file('c.go', { language: 'Go' }), file('README')])).toEqual(['Go', 'SQL', 'TypeScript']);
   });
 });

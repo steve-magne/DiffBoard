@@ -28,7 +28,7 @@ export const GROUP_LABEL: Record<GuideGroup, { title: string; hint: string }> = 
 
 export const fmt = formatNumber;
 export const pct = (n: number) => tr(`${Math.round(n * 100)} %`, `${Math.round(n * 100)}%`);
-/** `n élément(s)` dans la langue du rapport (pluriel régulier par défaut : + « s »). */
+/** `n item(s)` in the report language (regular plural by default: + “s”). */
 export const plural = (n: number, fr: string, en: string, frMany = `${fr}s`, enMany = `${en}s`) => `${fmt(n)} ${n > 1 || (n === 0 && getLang() === 'en') ? tr(frMany, enMany) : tr(fr, en)}`;
 
 export function fmtDate(iso: string): string {

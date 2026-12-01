@@ -4,20 +4,20 @@ import { extractImports, isGraphFile } from '../../graph/imports.js';
 import type { Ecosystem } from '../../types/index.js';
 import { normalizePy } from './manifests.js';
 
-// Qui importe un paquet tiers dans le code du head ? Sert à détecter une dépendance retirée encore
-// utilisée et à chiffrer l'exposition à une montée majeure. Seuls les écosystèmes où le nom du paquet
-// se lit dans l'import sont couverts (npm, Python, Go, Rust, Ruby) ; ailleurs on ne conclut rien.
+// Who imports a third-party package in the head code? Used to detect a removed dependency still used and
+// to quantify the exposure to a major bump. Only ecosystems where the package name reads in the import
+// are covered (npm, Python, Go, Rust, Ruby); elsewhere nothing is concluded.
 
 const JS = new Set(['typescript', 'javascript', 'vue', 'svelte', 'astro']);
 
-// ponytail: alias PyPI → module les plus courants ; les autres paquets doivent avoir le même nom.
+// ponytail: most common PyPI → module aliases; other packages must have the same name.
 const PY_ALIASES: Record<string, string[]> = {
   pyyaml: ['yaml'], 'beautifulsoup4': ['bs4'], pillow: ['pil'], 'scikit-learn': ['sklearn'], 'opencv-python': ['cv2'],
   'python-dateutil': ['dateutil'], attrs: ['attr', 'attrs'], 'python-dotenv': ['dotenv'], 'psycopg2-binary': ['psycopg2'],
   'pyjwt': ['jwt'], 'protobuf': ['google'], 'msgpack-python': ['msgpack'], 'python-multipart': ['multipart'],
 };
 
-/** Module importé → nom canonique comparable au nom déclaré dans le manifeste. */
+/** Imported module → canonical name comparable with the name declared in the manifest. */
 function moduleKey(ecosystem: Ecosystem, spec: string): string | undefined {
   switch (ecosystem) {
     case 'npm': {
@@ -56,8 +56,8 @@ function langsOf(ecosystem: Ecosystem): ((lang: string) => boolean) | undefined 
 export type UsageLookup = (name: string) => string[];
 
 /**
- * Index paresseux « module → fichiers du head » limité aux fichiers couverts par le manifeste
- * (son dossier, hors sous-paquets qui ont leur propre manifeste du même nom).
+  * Lazy “module → head files” index limited to the files covered by the manifest (its folder, excluding
+  * sub-packages having their own manifest of the same name).
  */
 export function usageIndex(ctx: AnalysisContext, manifest: string, ecosystem: Ecosystem): UsageLookup | undefined {
   const accepts = langsOf(ecosystem);

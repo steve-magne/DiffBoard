@@ -32,17 +32,17 @@ interface ParsedFact {
   after?: string;
 }
 
-/** Découpe un fait « Libellé : avant → après » (« Label: before → after » en anglais) produit par l'analyseur. */
+/** Splits a “Label: before → after” fact (“Libellé : avant → après” in French) produced by the analyzer. */
 export function parseFact(text: string): ParsedFact {
   const m = /^(.*?)(?: : |: )([\s\S]*)$/.exec(text);
   const label = m ? m[1] : text;
   const value = m ? m[2] : undefined;
   const arrow = value?.indexOf(' → ') ?? -1;
-  // « test (jest → vitest run) » : la flèche est entre parenthèses, on garde la valeur entière.
+  // “test (jest → vitest run)”: the arrow is inside parentheses, the whole value is kept.
   const split = value !== undefined && arrow > 0 && !value.slice(0, arrow).includes('(');
   const before = split ? value!.slice(0, arrow) : undefined;
   const after = split ? value!.slice(arrow + 3) : undefined;
-  // Pas de \b : sans drapeau u, « é » n'est pas un caractère de mot.
+  // No \b: without the u flag, “é” is not a word character.
   let kind: FactKind = 'neutral';
   const gone = after === '(retiré)' || after === '(removed)';
   if (/^… (et|and) \d+/.test(text)) kind = 'neutral';
@@ -194,7 +194,7 @@ function EnvTable({ vars }: { vars: EnvVarChange[] }) {
 export function InfraTab({ report }: TabProps) {
   const { items, envVars, findings } = report.infra;
   const groups = useMemo(() => CATEGORIES.map((c) => ({ ...c, items: items.filter((i) => i.category === c.id) })).filter((g) => g.items.length), [items]);
-  // Constats infra + sécurité par fichier : un Dockerfile en root ou un workflow trop permissif se voient ici aussi.
+  // Infra + security findings per file: a root Dockerfile or an overly permissive workflow shows here too.
   const byFile = useMemo(() => {
     const map = new Map<string, Finding[]>();
     for (const f of [...findings, ...report.security.findings]) if (f.file) map.set(f.file, [...(map.get(f.file) ?? []), f]);

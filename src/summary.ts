@@ -52,7 +52,7 @@ function headline(s: Spectrum, r: Results): { touched: boolean; headline: string
     }
     case 'database': {
       const tables = r.database.tables.filter((t) => t.status !== 'unchanged').length;
-      // Même logique que l'onglet : une suppression présente dans la migration ET le schéma ORM compte une fois.
+      // Same logic as the tab: a deletion present in both the migration AND the ORM schema counts once.
       const norm = (x = '') => x.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '');
       const destructive = new Set(
         [...r.database.migrations, ...r.database.schemas].flatMap((m) => m.operations).filter((o) => o.destructive).map((o) => `${o.kind}:${norm(o.table)}:${norm(o.column)}`),
@@ -184,16 +184,16 @@ export function summarize(ctx: AnalysisContext, results: Results): Summary {
 
 const GROUP_ORDER: GuideGroup[] = ['contracts', 'core', 'interface', 'config', 'tests', 'docs', 'skim'];
 
-/** Ordre de lecture suggéré : contrats d'abord, bruit à la fin. */
+/** Suggested reading order: contracts first, noise at the end. */
 export function buildGuide(ctx: AnalysisContext, results: Results): GuideItem[] {
   const findings = allFindings(results);
   const specFiles = new Set(results.api.specs.map((s) => s.file));
   const manifestFiles = new Set(results.dependencies.manifests.map((m) => m.file));
-  // Export retiré encore utilisé (`usedBy`, et non `dependents` qui compte les importeurs du module) : c'est un
-  // contrat rompu. Signature modifiée : simple raison de relire.
+  // Removed export still used (`usedBy`, not `dependents`, which counts the module's importers): it is a broken
+  // contract. Changed signature: merely a reason to read.
   const removedApi = new Map<string, number>();
   const modifiedApi = new Map<string, number>();
-  // Un fichier supprimé n'a pas de `usedBy` : seuls les imports cassés disent s'il sert encore.
+  // A deleted file has no `usedBy`: only broken imports tell whether it is still used.
   const brokenImports = results.architecture.findings.filter((x) => x.id.startsWith('architecture.broken-import:'));
   for (const p of results.api.publicApi) {
     if (p.change === 'removed' ? !p.usedBy?.length : p.change === 'added' || p.dependents === 0) continue;

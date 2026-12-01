@@ -11,12 +11,12 @@ export function finding(
 }
 
 /**
- * Comparaison de chaînes par unités de code, indépendante de la locale de la machine.
- * À utiliser pour TOUT tri qui finit dans le rapport : `localeCompare` suit LANG/LC_ALL et casse le déterminisme.
+  * String comparison by code units, independent of the machine locale.
+  * Use for EVERY sort that ends up in the report: `localeCompare` follows LANG/LC_ALL and breaks determinism.
  */
 export const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Tri déterministe des constats : sévérité, puis fichier, puis id. */
+/** Deterministic sort of findings: severity, then file, then id. */
 const RANK: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
 export function sortFindings(findings: Finding[]): Finding[] {
   return [...findings].sort(
@@ -24,16 +24,16 @@ export function sortFindings(findings: Finding[]): Finding[] {
   );
 }
 
-/** Retire les doublons par id (premier gardé). */
+/** Removes duplicates by id (first one kept). */
 export function uniqueFindings(findings: Finding[]): Finding[] {
   const seen = new Set<string>();
   return findings.filter((f) => !seen.has(f.id) && seen.add(f.id));
 }
 
 /**
- * La position `index` de la ligne tombe-t-elle dans une chaîne ('…', "…", `…`) ou une regex littérale (/…/) ?
- * Évite de signaler du code « dangereux » qui n'est qu'une donnée : fixtures de test, motifs d'un détecteur…
- * ponytail: analyse ligne par ligne ; une chaîne ouverte sur une ligne précédente n'est pas suivie.
+  * Does position `index` of the line fall inside a string ('…', "…", `…`) or a regex literal (/…/)?
+  * Avoids flagging “dangerous” code that is only data: test fixtures, patterns of a detector…
+  * ponytail: line-by-line analysis; a string opened on a previous line is not tracked.
  */
 export function insideLiteral(line: string, index: number, regex = true): boolean {
   let quote: string | undefined;
@@ -53,7 +53,7 @@ export function insideLiteral(line: string, index: number, regex = true): boolea
     else if (regex && c === '/' && line[i + 1] !== '/' && line[i + 1] !== '*') {
       const before = line.slice(0, i).trimEnd();
       if (!before || /[(,=:[!&|?{};+\-*%<>~^]$/.test(before) || /\b(return|typeof|case|in|of)$/.test(before)) quote = '/';
-    } else if (c === '/' && line[i + 1] === '/') return false; // commentaire de fin de ligne
+    } else if (c === '/' && line[i + 1] === '/') return false; // end-of-line comment
   }
   return quote !== undefined;
 }

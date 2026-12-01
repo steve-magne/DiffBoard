@@ -7,7 +7,7 @@ import type { TabProps } from './types';
 import './Tests.css';
 import { tr } from '../../../src/i18n.js';
 
-/** Seuils indicatifs du ratio lignes de test / lignes de source. */
+/** Indicative thresholds of the test lines / source lines ratio. */
 const LOW = 0.2;
 const GOOD = 0.5;
 

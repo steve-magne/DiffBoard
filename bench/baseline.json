@@ -64,6 +64,22 @@
       "overBudget": 0,
       "levelGap": 0
     },
+    "ts-code-change-blast": {
+      "must": 1,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 2,
+      "overBudget": 0,
+      "levelGap": 0
+    },
+    "ts-comment-only-blast": {
+      "must": 0,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 0,
+      "overBudget": 0,
+      "levelGap": 0
+    },
     "ts-export-removed": {
       "must": 2,
       "missed": [],

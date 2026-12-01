@@ -1,6 +1,6 @@
-# Site GitHub Pages du projet : page d'accueil, rapport de démonstration (avec captures avant / après)
-# et rapports des pull requests (/diffboard/pr-<numéro>/, lus sur la branche gh-pages).
-# Prérequis : Settings → Pages → Source « GitHub Actions ».
+# Project's GitHub Pages site: home page, demo report (with before / after screenshots)
+# and pull request reports (/diffboard/pr-<number>/, read from the gh-pages branch).
+# Prerequisite: Settings → Pages → Source "GitHub Actions".
 
 name: Pages
 
@@ -8,7 +8,7 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # Un rapport de PR vient d'être poussé sur gh-pages (un push avec GITHUB_TOKEN ne déclenche rien).
+  # A PR report has just been pushed to gh-pages (a push with GITHUB_TOKEN triggers nothing).
   workflow_run:
     workflows: [DiffBoard]
     types: [completed]
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   build:
-    name: Construire le site
+    name: Build the site
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
@@ -35,27 +35,27 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Installer et compiler DiffBoard
+      - name: Install and build DiffBoard
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm run build
 
-      - name: Installer Chromium (captures de la démo)
+      - name: Install Chromium (demo screenshots)
         run: npx playwright install --with-deps chromium
 
-      - name: Rapport de démonstration
+      - name: Demo report
         run: npm run demo -- --out site/demo
 
-      - name: Page d'accueil
+      - name: Home page
         run: |
           cat > site/index.html <<'HTML'
           <!doctype html>
-          <html lang="fr">
+          <html lang="en">
           <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <title>DiffBoard</title>
-            <meta name="description" content="Comprendre l'impact d'une pull request en un coup d'œil, sans LLM.">
+            <meta name="description" content="Understand the impact of a pull request at a glance, without any LLM.">
             <style>
               :root { --bg: #f7f7f8; --surface: #fff; --border: #e4e4e7; --text: #18181b; --muted: #52525b; --accent: #4f46e5; --accent-text: #fff; }
               @media (prefers-color-scheme: dark) {
@@ -79,33 +79,33 @@ jobs:
           </head>
           <body>
             <main>
-              <h1>Relisez l'impact d'une PR,<br>pas seulement son diff.</h1>
-              <p class="lead">DiffBoard génère pour chaque pull request une page interactive qui montre ce qui change vraiment
-                (architecture, interface, base de données, API, dépendances, infra, sécurité, tests) et ce que l'on peut survoler.
-                Analyse 100 % déterministe, sans LLM, dans votre CI.</p>
+              <h1>Review the impact of a PR,<br>not just its diff.</h1>
+              <p class="lead">For every pull request, DiffBoard generates an interactive page that shows what really changes
+                (architecture, UI, database, API, dependencies, infra, security, tests) and what can be skimmed.
+                100% deterministic analysis, without any LLM, in your CI.</p>
               <div class="actions">
-                <a class="btn primary" href="./demo/">Voir la démo</a>
-                <a class="btn" href="https://github.com/steve-magne/DiffBoard#démarrage-rapide">Installer en 2 minutes</a>
-                <a class="btn" href="https://github.com/steve-magne/DiffBoard">Code source</a>
+                <a class="btn primary" href="./demo/">See the demo</a>
+                <a class="btn" href="https://github.com/steve-magne/DiffBoard#quick-start">Install in 2 minutes</a>
+                <a class="btn" href="https://github.com/steve-magne/DiffBoard">Source code</a>
               </div>
               <ul class="grid">
-                <li><strong>Architecture</strong><span>Modules modifiés et impactés, règles de couches, cycles</span></li>
-                <li><strong>Interface</strong><span>Pages impactées, captures avant / après, zones changées</span></li>
-                <li><strong>Base de données</strong><span>Migrations, schéma, opérations destructives</span></li>
-                <li><strong>API &amp; contrats</strong><span>OpenAPI, GraphQL, Protobuf, changements cassants</span></li>
-                <li><strong>Dépendances</strong><span>Montées majeures, retraits encore importés</span></li>
+                <li><strong>Architecture</strong><span>Changed and impacted modules, layer rules, cycles</span></li>
+                <li><strong>UI</strong><span>Impacted pages, before / after screenshots, changed areas</span></li>
+                <li><strong>Database</strong><span>Migrations, schema, destructive operations</span></li>
+                <li><strong>API &amp; contracts</strong><span>OpenAPI, GraphQL, Protobuf, breaking changes</span></li>
+                <li><strong>Dependencies</strong><span>Major bumps, removals still imported</span></li>
                 <li><strong>Infra &amp; config</strong><span>Docker, CI, Kubernetes, Terraform, variables</span></li>
-                <li><strong>Sécurité</strong><span>Secrets, code dangereux, CI risquée</span></li>
-                <li><strong>Tests</strong><span>Code modifié sans test, tests désactivés</span></li>
+                <li><strong>Security</strong><span>Secrets, dangerous code, risky CI</span></li>
+                <li><strong>Tests</strong><span>Changed code without tests, disabled tests</span></li>
               </ul>
-              <footer>La démo analyse une PR fictive « Remises et paiement en plusieurs fois » sur une boutique Next.js + Prisma.
-                Licence MIT.</footer>
+              <footer>The demo analyzes a fictional PR, “Discounts and payment in installments”, on a Next.js + Prisma shop.
+                MIT license.</footer>
             </main>
           </body>
           </html>
           HTML
 
-      - name: Rapports des pull requests
+      - name: Pull request reports
         run: |
           if git fetch --depth=1 origin gh-pages; then
             git archive FETCH_HEAD diffboard | tar -x -C site
@@ -116,7 +116,7 @@ jobs:
           path: site
 
   deploy:
-    name: Publier
+    name: Publish
     needs: build
     runs-on: ubuntu-latest
     environment:

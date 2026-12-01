@@ -1,39 +1,39 @@
-# DiffBoard — configuration (voir docs/configuration.md)
+# DiffBoard — configuration (see docs/configuration.md)
 
-# Langue du rapport et du commentaire de PR : fr ou en.
-lang: fr
+# Language of the report and of the PR comment: fr or en.
+lang: en
 
-# Branche de base par défaut quand elle n'est pas fournie par la CI.
+# Default base branch when CI does not provide one.
 # base: origin/main
 
-# Fichiers exclus du rapport (globs).
+# Files excluded from the report (globs).
 ignore: []
 
-# Fichiers à traiter comme générés : affichés « à survoler » (en plus de .gitattributes linguist-generated).
+# Files to treat as generated: shown as "to skim" (on top of .gitattributes linguist-generated).
 generated: []
 
-# Chemins sensibles supplémentaires pour le spectre Sécurité.
+# Additional sensitive paths for the Security spectrum.
 sensitive: []
 
-# Captures d'écran (onglet Interface) — nécessite Playwright et une application démarrée.
+# Screenshots (UI tab) — requires Playwright and a running application.
 ui:
   # baseUrl: http://localhost:3000
-  # Routes à capturer. Par défaut : les routes impactées par la PR.
+  # Routes to capture. Default: the routes impacted by the PR.
   # routes: ["/", "/pricing"]
-  # Valeurs d'exemple pour les segments dynamiques ([id], :slug…).
+  # Sample values for dynamic segments ([id], :slug…).
   # params: { id: "1", slug: "demo" }
   viewports:
     - { name: desktop, width: 1280, height: 800 }
     - { name: mobile, width: 390, height: 844 }
-  # Sélecteurs masqués avant capture (contenu dynamique).
+  # Selectors masked before capture (dynamic content).
   mask: []
   threshold: 0.1
   maxRoutes: 20
 
-# Seuils du score de risque (0-100).
+# Risk score thresholds (0-100).
 risk:
   thresholds: { medium: 20, high: 45, critical: 70 }
 
-# Vitesse de relecture utilisée pour estimer le temps de revue.
+# Review speed used to estimate the review time.
 review:
   linesPerMinute: 25

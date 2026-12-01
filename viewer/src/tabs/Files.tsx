@@ -21,7 +21,7 @@ type GroupBy = 'dir' | 'module';
 const SYMBOL_SIGN: Record<SymbolChange['change'], string> = { added: '+', removed: '−', modified: '~' };
 const SYMBOL_LABEL: Record<SymbolChange['change'], string> = { added: tr('ajouté', 'added'), removed: tr('retiré', 'removed'), modified: tr('modifié', 'changed') };
 
-/** Paramètres d'URL courants de l'onglet, pour naviguer sans perdre le filtre de module. */
+/** Current URL parameters of the tab, to navigate without losing the module filter. */
 function filesHref(route: Route, patch: Record<string, string | undefined>): string {
   const params: Record<string, string | undefined> = { m: route.params.get('m') ?? undefined, f: route.params.get('f') ?? undefined };
   return href('files', { ...params, ...patch });
@@ -195,7 +195,7 @@ export function FilesTab({ report, route }: TabProps) {
   const groups = useMemo(() => groupFiles(filtered, by, moduleName), [filtered, by, moduleName]);
   const ordered = useMemo(() => groups.flatMap((g) => g.files.map((f) => f.path)), [groups]);
 
-  // Fichier affiché : paramètre f, sinon le premier du guide parmi les fichiers visibles.
+  // Displayed file: parameter f, else the first of the guide among visible files.
   const selectedPath = useMemo(() => {
     const f = route.params.get('f');
     if (f) return f;
@@ -206,9 +206,9 @@ export function FilesTab({ report, route }: TabProps) {
   const index = selectedPath ? ordered.indexOf(selectedPath) : -1;
   const nextPath = index >= 0 ? ordered[index + 1] : ordered.find((p) => p !== selectedPath);
 
-  // Nouveau fichier : on remonte en haut de la section (sauf au chargement de la page et pour un ancrage sur une
-  // ligne, géré par DiffView) et on amène la ligne choisie dans le tiers supérieur du panneau, sans faire défiler la
-  // fenêtre (contrairement à scrollIntoView).
+  // New file: scroll back to the top of the section (except on page load and for a line anchor, handled by
+  // DiffView) and bring the chosen row into the upper third of the panel, without scrolling the window
+  // (unlike scrollIntoView).
   const listRef = useRef<HTMLDivElement>(null);
   const mounted = useRef(false);
   useEffect(() => {
@@ -221,7 +221,7 @@ export function FilesTab({ report, route }: TabProps) {
     if (top < list.scrollTop + 32 || top > list.scrollTop + list.clientHeight * 0.6) list.scrollTop = Math.max(0, top - list.clientHeight / 3);
   }, [selectedPath]);
 
-  // j / k : fichier suivant / précédent de la liste filtrée ; x : relu.
+  // j / k: next / previous file of the filtered list; x: reviewed.
   useShortcuts('files', (e) => {
     if (e.key === 'j' || e.key === 'k') {
       const current = selectedPath && ordered.includes(selectedPath) ? selectedPath : undefined;

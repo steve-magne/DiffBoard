@@ -162,7 +162,7 @@ viewer/public/dev-report.json
 diffboard-report/
 viewer/public/shots/
 
-# Agents IA (état et surcharges locales)
+# AI agents (state and local overrides)
 .claude/worktrees/
 .claude/settings.local.json
 CLAUDE.local.md

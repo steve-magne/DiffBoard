@@ -2,11 +2,11 @@ import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
-// Le viewer est compilé en UN seul fichier HTML autonome : la CLI y injecte les données du rapport.
+// The viewer is compiled into a SINGLE standalone HTML file: the CLI injects the report data into it.
 export default defineConfig({
   root: 'viewer',
   plugins: [preact(), viteSingleFile()],
-  // viewer/public/dev-report.json sert uniquement au mode dev (`npm run dev`).
+  // viewer/public/dev-report.json is only used by dev mode (`npm run dev`).
   build: { outDir: '../dist/viewer', emptyOutDir: true, copyPublicDir: false, chunkSizeWarningLimit: 2000 },
   server: { port: 5173 },
 });

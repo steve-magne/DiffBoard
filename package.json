@@ -1,7 +1,7 @@
 {
   "name": "diffboard",
   "version": "1.0.0",
-  "description": "Comprendre l'impact d'une pull request en un coup d'œil : architecture, UI, base de données, API, dépendances, infra, sécurité et tests — généré de façon 100 % déterministe, sans LLM.",
+  "description": "Understand the impact of a pull request at a glance: architecture, UI, database, API, dependencies, infra, security and tests — generated 100% deterministically, without any LLM.",
   "keywords": [
     "pull-request",
     "code-review",

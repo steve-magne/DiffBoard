@@ -8,13 +8,13 @@ export interface DependencyChange {
   to?: string;
   kind: 'added' | 'removed' | 'upgraded' | 'downgraded' | 'changed';
   bump?: 'major' | 'minor' | 'patch' | 'prerelease' | 'unknown';
-  /** Dépendance de développement / test. */
+  /** Development / test dependency. */
   dev: boolean;
-  /** Section du manifeste, ex. `devDependencies`, `tool.poetry.group.test`, `test` (scope Maven). */
+  /** Manifest section, e.g. `devDependencies`, `tool.poetry.group.test`, `test` (Maven scope). */
   section?: string;
-  /** Précision lisible, ex. « devDependencies → dependencies ». */
+  /** Readable detail, e.g. “devDependencies → dependencies”. */
   note?: string;
-  /** Ligne de la déclaration dans le manifeste (head, ou base si retirée). */
+  /** Line of the declaration in the manifest (head, or base if removed). */
   line?: number;
 }
 
@@ -29,7 +29,7 @@ export interface Lockfile {
   file: string;
   additions: number;
   deletions: number;
-  /** Paquets dont la présence ou la version change (estimation lexicale). */
+  /** Packages whose presence or version changes (lexical estimate). */
   packagesChanged?: number;
   packagesAdded?: number;
   packagesRemoved?: number;

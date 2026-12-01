@@ -17,29 +17,29 @@ import { parseSql, sqlBody } from './db/sql.js';
 import { finding, uniqueFindings } from './util.js';
 import { tr } from '../i18n.js';
 
-// Spectre Base de données : migrations (SQL, Rails, Django, Alembic, Knex, TypeORM, Sequelize) et schémas
-// déclaratifs (Prisma, db/schema.rb, structure.sql). Les migrations d'une même racine (sous-dossiers compris) sont
-// rejouées dans l'ordre à la base et au head ; le diff des deux schémas donne les tables, colonnes, clés et index touchés.
+// Database spectrum: migrations (SQL, Rails, Django, Alembic, Knex, TypeORM, Sequelize) and declarative
+// schemas (Prisma, db/schema.rb, structure.sql). Migrations of a same root (subfolders included) are replayed
+// in order at the base and at the head; the diff of both schemas gives the touched tables, columns, keys and indexes.
 
 type Kind = { role: 'migration' | 'schema'; engine: DbEngine; parser: 'sql' | 'prisma' | 'rails' | 'django' | 'alembic' | 'js'; group: string };
 
-// Pas de `sql/` ni de `versions/` génériques : requêtes sqlc, code d'accès aux données… n'y sont pas des migrations.
+// No generic `sql/` nor `versions/`: sqlc queries, data access code… are not migrations there.
 const MIGRATION_DIRS = 'migrations?|migrate|flyway|changelog|changesets?|drizzle';
 const MIGRATION_DIR = new RegExp(`(^|/)(${MIGRATION_DIRS})/`, 'i');
 const MIGRATION_SEGMENT = new RegExp(`^(${MIGRATION_DIRS})$`, 'i');
 const TEST_OR_SEED = /(^|\/)(tests?|__tests__|spec|fixtures|seeds?|e2e)\//i;
-/** Retour arrière (golang-migrate / sqlx `x.down.sql`, Diesel `down.sql`, Flyway `U1__x.sql`) : jamais rejoué vers l'avant. */
+/** Rollback (golang-migrate / sqlx `x.down.sql`, Diesel `down.sql`, Flyway `U1__x.sql`): never replayed forward. */
 const DOWN_SQL = /(^|[./])down\.sql$|\.undo\.sql$|(^|\/)U\d+(?:[._]\d+)*__[^/]*\.sql$/i;
 const FLYWAY_VERSION = /^V(\d+(?:[._]\d+)*)__/;
 
-/** Racine des migrations : le dossier de migrations le plus proche (sous-dossiers Flyway, Diesel, Prisma Migrate). */
+/** Migration root: the closest migrations folder (Flyway, Diesel, Prisma Migrate subfolders). */
 function migrationRoot(p: string): string {
   const parts = path.dirname(p).split('/');
   for (let i = parts.length - 1; i >= 0; i--) if (MIGRATION_SEGMENT.test(parts[i])) return parts.slice(0, i + 1).join('/');
   return path.dirname(p);
 }
 
-/** Rôle d'un fichier pour le spectre (undefined : sans rapport avec la base). */
+/** Role of a file for the spectrum (undefined: unrelated to the database). */
 export function dbKind(p: string, text: string | undefined): Kind | undefined {
   if (TEST_OR_SEED.test(p)) return undefined;
   const dir = path.dirname(p);
@@ -48,7 +48,7 @@ export function dbKind(p: string, text: string | undefined): Kind | undefined {
   if (/(^|\/)db\/schema\.rb$/.test(p)) return { role: 'schema', engine: 'rails', parser: 'rails', group: p };
   if (/(^|\/)(structure|schema)\.sql$/.test(p) && !MIGRATION_DIR.test(p)) return { role: 'schema', engine: 'sql', parser: 'sql', group: p };
   if (base.endsWith('.sql')) {
-    // Hors dossier de migrations, seul un nom de migration compte : Flyway `V1__x.sql`, ou `001_x.sql` sous `sql/` (goose + sqlc).
+    // Outside a migrations folder, only a migration name counts: Flyway `V1__x.sql`, or `001_x.sql` under `sql/` (goose + sqlc).
     const named = FLYWAY_VERSION.test(base) || (/(^|\/)sql\//i.test(p) && /^\d+[_.-]/.test(base));
     if ((!MIGRATION_DIR.test(p) && !named) || DOWN_SQL.test(p)) return undefined;
     const prismaMigrate = /(^|\/)migrations\/[^/]+\/migration\.sql$/.test(p);
@@ -86,11 +86,11 @@ function parseOps(kind: Kind, file: string, text: string): SchemaOp[] {
         return [];
     }
   } catch {
-    return []; // un fichier illisible ne fait jamais échouer le rapport
+    return []; // an unreadable file never makes the report fail
   }
 }
 
-/** Compare deux suites de chiffres par valeur (`9` < `10`, `007` ≡ `7`), sans conversion en nombre. */
+/** Compares two digit sequences by value (`9` < `10`, `007` ≡ `7`), without number conversion. */
 const numCmp = (x: string, y: string) => {
   const a = x.replace(/^0+(?=\d)/, '');
   const b = y.replace(/^0+(?=\d)/, '');
@@ -98,8 +98,8 @@ const numCmp = (x: string, y: string) => {
 };
 
 /**
- * Tri naturel indépendant de la locale : `V2__` < `V10__`, `9_x` < `10_x`. Deux versions Flyway se comparent
- * composante par composante (`V1__` < `V1_1__` ≡ `V1.1__` < `V2__`).
+  * Locale-independent natural sort: `V2__` < `V10__`, `9_x` < `10_x`. Two Flyway versions are compared
+ * component by component (`V1__` < `V1_1__` ≡ `V1.1__` < `V2__`).
  */
 function migrationCmp(a: string, b: string): number {
   const va = FLYWAY_VERSION.exec(a)?.[1].split(/[._]/);
@@ -120,11 +120,11 @@ function migrationCmp(a: string, b: string): number {
   return ca.length - cb.length || cmp(a, b);
 }
 
-/** Ordre de rejeu : nom de fichier (horodatages, versions), chaîne de révisions pour Alembic. */
+/** Replay order: file name (timestamps, versions), revision chain for Alembic. */
 function orderFiles(kind: Kind, files: { file: string; text: string }[]): { file: string; text: string }[] {
   const sorted = [...files].sort((a, b) => migrationCmp(path.basename(a.file), path.basename(b.file)) || migrationCmp(a.file, b.file));
   if (kind.parser !== 'alembic') return sorted;
-  // ponytail: tri topologique simple sur down_revision ; les branches fusionnées gardent l'ordre alphabétique.
+  // ponytail: simple topological sort on down_revision; merged branches keep alphabetical order.
   const revs = sorted.map((f) => ({ f, ...alembicRevision(f.text) }));
   const done = new Set<string>();
   const out: typeof sorted = [];
@@ -137,10 +137,10 @@ function orderFiles(kind: Kind, files: { file: string; text: string }[]): { file
   return out;
 }
 
-/** Empreinte d'une opération pour comparer deux versions d'une migration : sans ligne ni texte d'origine. */
+/** Fingerprint of an operation to compare two versions of a migration: without line nor original text. */
 const opKey = (op: SchemaOp) => JSON.stringify(op, (k, v: unknown) => (k === 'line' || k === 'statement' ? undefined : v));
 
-/** Contenu d'une migration sans commentaires ni espaces (indentation gardée en Python) : égal si seule la forme change. */
+/** Content of a migration without comments nor whitespace (indentation kept in Python): equal if only the form changes. */
 function migrationBody(kind: Kind, text: string): string {
   if (kind.parser === 'sql') return sqlBody(text);
   const lang = kind.parser === 'rails' ? 'rb' : kind.parser === 'js' ? 'js' : 'py';
@@ -151,7 +151,7 @@ function migrationBody(kind: Kind, text: string): string {
     .join('\n');
 }
 
-/** Libellé lisible d'une opération dont le parseur n'a pas fourni de détail. */
+/** Readable label of an operation for which the parser provided no detail. */
 function describe(op: SchemaOp): DbOperation {
   if (!op.detail) {
     const d = op.def ?? {};
@@ -189,10 +189,10 @@ function describe(op: SchemaOp): DbOperation {
   return publicOp(op);
 }
 
-// ───────────── Diff de schémas ─────────────
+// ───────────── Schema diff ─────────────
 
 interface Renames {
-  tables: Map<string, string>; // clé nouveau nom → ancien nom
+  tables: Map<string, string>; // new name key → former name
   columns: Map<string, Map<string, string>>; // table → colKey(nouveau) → ancien nom
 }
 
@@ -280,7 +280,7 @@ export function diffTable(base: TableDef | undefined, head: TableDef | undefined
   return table;
 }
 
-/** Opérations déduites du diff d'un schéma déclaratif (Prisma, schema.rb, structure.sql). */
+/** Operations inferred from the diff of a declarative schema (Prisma, schema.rb, structure.sql). */
 function schemaOps(base: Schema, head: Schema, file: string): SchemaOp[] {
   const ops: SchemaOp[] = [];
   const keys = [...new Set([...base.keys(), ...head.keys()])].sort();
@@ -317,13 +317,13 @@ function schemaOps(base: Schema, head: Schema, file: string): SchemaOp[] {
     for (const fk of bt.foreignKeys) if (!hf.has(fkKey(fk))) ops.push(makeOp('drop_constraint', tr(`Clé étrangère ${bt.name}(${fk.columns.join(', ')}) → ${fk.refTable} retirée`, `Foreign key ${bt.name}(${fk.columns.join(', ')}) → ${fk.refTable} removed`), { table: bt.name }));
     const bi = new Set(bt.indexes.map(idxKey));
     const hi = new Set(ht.indexes.map(idxKey));
-    for (const i of ht.indexes) if (!bi.has(idxKey(i))) ops.push(makeOp('create_index', `Index ${i.unique ? 'unique ' : ''}sur ${ht.name}(${i.columns.join(', ')})`, { table: ht.name, index: i.name, line: ht.line, def: { indexes: [i], concurrent: true } }));
+    for (const i of ht.indexes) if (!bi.has(idxKey(i))) ops.push(makeOp('create_index', tr(`Index ${i.unique ? 'unique ' : ''}sur ${ht.name}(${i.columns.join(', ')})`, `${i.unique ? 'Unique index' : 'Index'} on ${ht.name}(${i.columns.join(', ')})`), { table: ht.name, index: i.name, line: ht.line, def: { indexes: [i], concurrent: true } }));
     for (const i of bt.indexes) if (!hi.has(idxKey(i))) ops.push(makeOp('drop_index', tr(`Index sur ${bt.name}(${i.columns.join(', ')}) retiré`, `Index on ${bt.name}(${i.columns.join(', ')}) removed`), { table: bt.name, index: i.name }));
   }
   return ops;
 }
 
-// ───────────── Fusion entre moteurs ─────────────
+// ───────────── Merge across engines ─────────────
 
 const STATUS_RANK: Record<DbTable['status'], number> = { unchanged: 0, modified: 1, added: 2, dropped: 3 };
 
@@ -331,7 +331,7 @@ function mergeTables(into: Map<string, DbTable>, t: DbTable) {
   const key = fuzzyKey(t.name);
   const cur = into.get(key) ?? (t.model ? into.get(fuzzyKey(t.model)) : undefined);
   if (!cur) return void into.set(key, t);
-  // Le nom SQL (souvent snake_case pluriel) prime sur le nom de modèle ORM.
+  // The SQL name (often plural snake_case) prevails over the ORM model name.
   if (t.model && !cur.model) cur.model = t.model;
   else if (!t.model && cur.model) cur.name = t.name;
   if (STATUS_RANK[t.status] > STATUS_RANK[cur.status]) cur.status = t.status;
@@ -347,20 +347,20 @@ function mergeTables(into: Map<string, DbTable>, t: DbTable) {
   if (t.previousName && !cur.previousName) cur.previousName = t.previousName;
 }
 
-// ───────────── Utilisations dans le code ─────────────
+// ───────────── Usages in the code ─────────────
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Imports (`import { EventEmitter } from 'events'`, `} from "events";` d'un import sur plusieurs lignes,
- * `from events import x`) : un nom de module n'est pas une table. Ligne par ligne, sans retour arrière coûteux.
+  * Imports (`import { EventEmitter } from 'events'`, `} from "events";` of a multi-line import,
+  * `from events import x`): a module name is not a table. Line by line, without costly backtracking.
  */
 const IMPORTS = /^[ \t]*(?:(?:(?:import|export)\b|\})[^;'"`()=\n]*\bfrom[ \t]*(['"])[^'"\n]*\1|from[ \t]+[\w.]+[ \t]+import\b)/gm;
 
 function codeFiles(ctx: AnalysisContext): { file: string; text: string }[] {
   const out: { file: string; text: string }[] = [];
   for (const p of ctx.headPaths) {
-    // Migrations et schémas (Alembic `alembic/versions/`, db/schema.rb…) ne sont pas du code applicatif.
+    // Migrations and schemas (Alembic `alembic/versions/`, db/schema.rb…) are not application code.
     if (!isCode(p) || TEST_OR_SEED.test(p) || MIGRATION_DIR.test(p) || dbKind(p, undefined)) continue;
     const kind = ctx.fileByPath.get(p)?.kind;
     if (kind && kind !== 'source') continue;
@@ -370,20 +370,20 @@ function codeFiles(ctx: AnalysisContext): { file: string; text: string }[] {
   return out;
 }
 
-/** Mot-clé insensible à la casse dans un motif qui, lui, l'est : from → [fF][rR][oO][mM]. */
+/** Case-insensitive keyword inside a pattern that is case-sensitive: from → [fF][rR][oO][mM]. */
 const ci = (w: string) => w.replace(/[a-z]/gi, (c) => `[${c.toLowerCase()}${c.toUpperCase()}]`);
 const alt = (xs: (string | undefined)[]) => [...new Set(xs.filter((n): n is string => !!n && n.length > 2))].map(escapeRe).join('|');
 const SQL_CONTEXT = `(?:${['from', 'join', 'into', 'update', 'table'].map(ci).join('|')}|knex|trx|db|tableName|table_name|__tablename__|db_table|Entity|[a-z]\\w*Table)`;
 const ORM_METHOD = 'objects|query|where|find\\w*|create\\w*|update\\w*|delete\\w*|destroy\\w*|upsert\\w*|insert\\w*|bulk_create|filter|exclude|count|aggregate|all|first|last|get|select|exists';
 
 /**
- * Références à une table dans le code, noms sensibles à la casse et dans un contexte SQL / ORM : après
- * FROM / JOIN / INTO / UPDATE / TABLE, dans `knex('users')`, `db('users')`, `.from('users')`, `pgTable('users')`,
- * `tableName: 'users'`, `__tablename__ = 'users'`, `@Table(name = "users")`, `@Entity({ name: 'users' })`, le modèle
- * suivi d'une requête (`User.objects`, `User.findAll(`, `prisma.user.findMany(`, `getRepository(User)`) ou sa
- * définition sur une base ORM (`class User < ApplicationRecord`, `class User(models.Model)`, `extends Model`).
- * `Array.from(files)` / `Buffer.from(…)` (méthode statique d'une classe) ne comptent pas.
- * ponytail: contextes usuels sans AST ; un nom nu (`log`, `event`) ne compte plus, une phrase (« Update tags ») si.
+  * References to a table in the code, case-sensitive names in an SQL / ORM context: after
+  * FROM / JOIN / INTO / UPDATE / TABLE, in `knex('users')`, `db('users')`, `.from('users')`, `pgTable('users')`,
+  * `tableName: 'users'`, `__tablename__ = 'users'`, `@Table(name = "users")`, `@Entity({ name: 'users' })`, the model
+  * followed by a query (`User.objects`, `User.findAll(`, `prisma.user.findMany(`, `getRepository(User)`) or its
+  * definition on an ORM base (`class User < ApplicationRecord`, `class User(models.Model)`, `extends Model`).
+  * `Array.from(files)` / `Buffer.from(…)` (static method of a class) do not count.
+  * ponytail: usual contexts without AST; a bare name (`log`, `event`) no longer counts, a sentence (“Update tags”) does.
  */
 function tablePattern(t: DbTable): RegExp | undefined {
   const short = t.name.split('.').pop()!;
@@ -406,7 +406,7 @@ function findUsages(files: { file: string; text: string }[], t: DbTable, column?
   if (!tableRe) return [];
   const variants = column ? [...new Set([column, column.replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase())])] : [];
   const colRe = column ? new RegExp(`\\b(${variants.map(escapeRe).join('|')})\\b`) : undefined;
-  // ponytail: une colonne n'est retenue que dans les fichiers qui mentionnent aussi sa table ou son modèle.
+  // ponytail: a column is only kept in files that also mention its table or model.
   return files.filter((f) => tableRe.test(f.text) && (!colRe || colRe.test(f.text))).map((f) => f.file).sort();
 }
 
@@ -436,7 +436,7 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
   const sqlTexts: string[] = [];
   let provider: string | undefined;
 
-  // Fichiers changés pertinents, et groupes (dossiers de migrations / schémas) à rejouer.
+  // Relevant changed files, and groups (migration / schema folders) to replay.
   const changed = ctx.files.flatMap((f) => {
     const kind = dbKind(f.path, f.status === 'deleted' ? ctx.readBase(f.oldPath ?? f.path) : ctx.readHead(f.path));
     return kind ? [{ f, kind }] : [];
@@ -448,8 +448,8 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
 
   const touchedPaths = new Set(ctx.files.flatMap((f) => [f.path, f.oldPath ?? f.path]));
   const readSide = (side: 'base' | 'head', p: string) => {
-    // Fichier inchangé : même contenu des deux côtés (évite une lecture git par fichier).
-    // ponytail: une lecture git par migration inchangée absente du cache ; lire par lot si des dépôts à milliers de migrations le demandent.
+    // Unchanged file: same content on both sides (avoids one git read per file).
+    // ponytail: one git read per unchanged migration missing from the cache; batch reads if repositories with thousands of migrations require it.
     if (side === 'base' && !touchedPaths.has(p)) return ctx.readHead(p) ?? ctx.readBase(p);
     return side === 'base' ? ctx.readBase(p) : ctx.readHead(p);
   };
@@ -459,7 +459,7 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
     const out: { file: string; text: string }[] = [];
     for (const p of paths) {
       if (p !== kind.group && !p.startsWith(prefix)) continue;
-      // Le chemin suffit sauf pour les migrations JS/TS (moteur déduit du contenu).
+      // The path is enough except for JS/TS migrations (engine inferred from the content).
       const byPath = /\.(sql|rb|py|prisma)$/.test(p) ? dbKind(p, undefined) : undefined;
       if (byPath && (byPath.role !== kind.role || byPath.parser !== kind.parser || byPath.group !== kind.group)) continue;
       if (!byPath && !/\.[cm]?[jt]s$/.test(p)) continue;
@@ -506,12 +506,12 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
       const bt = base.schema.get(k);
       const ht = head.schema.get(k);
       if (bt?.stub && !ht) continue;
-      // Table connue au head par ses seuls ALTER (créée hors du périmètre rejoué) : modifiée, pas ajoutée.
+      // Table known at the head by its ALTERs only (created outside the replayed scope): modified, not added.
       mergeTables(tables, diffTable(bt ?? (ht?.stub ? { ...emptyTableDef(ht.name), stub: true } : undefined), ht, renames));
     }
   }
 
-  // ── Migrations changées ──
+  // ── Changed migrations ──
   const newTablesInPr = new Set<string>();
   for (const { f, kind } of changed) {
     if (kind.role !== 'migration') continue;
@@ -522,10 +522,10 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
     if (!ops.length && status !== 'deleted') mig.unparsed = true;
     migrations.push(mig);
     if (status !== 'deleted') for (const op of ops) if (op.kind === 'create_table' && op.table) newTablesInPr.add(tableKey(op.table));
-    // Une migration renommée sans changement de contenu, ou seulement réindentée, n'est pas « modifiée ».
+    // A migration renamed without content change, or only reindented, is not “modified”.
     if ((f.status === 'modified' || (f.status === 'renamed' && f.additions + f.deletions > 0)) && !f.whitespaceOnly) {
-      // Info si seuls commentaires / mise en forme changent ; critique si les opérations de schéma (hors ligne et
-      // texte d'origine) changent ; sinon (données, corps de fonction, CHECK, format non analysé) avertissement.
+      // Info if only comments / formatting change; critical if schema operations (excluding line and original text)
+      // change; otherwise (data, function body, CHECK, unanalyzed format) warning.
       const baseText = ctx.readBase(f.oldPath ?? f.path) ?? '';
       const headText = ctx.readHead(f.path) ?? '';
       const why = tr('Une migration déjà fusionnée a peut-être été appliquée en production : la modifier ne rejouera pas le changement.', 'An already merged migration may have been applied in production: changing it will not replay the change.');
@@ -567,7 +567,7 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
     for (const op of ops) if (op.kind === 'create_table' && op.table) newTablesInPr.add(tableKey(op.table));
   }
 
-  // ── Tables : touchées + voisines par clé étrangère ──
+  // ── Tables: touched + foreign key neighbors ──
   const touched = [...tables.values()].filter((t) => t.status !== 'unchanged');
   const touchedKeys = new Set(touched.map((t) => fuzzyKey(t.name)));
   const neighbors = new Set<string>();
@@ -584,7 +584,7 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
     }))
     .sort((a, b) => STATUS_RANK[b.status] - STATUS_RANK[a.status] || cmp(a.name, b.name));
 
-  // ── Utilisations dans le code applicatif ──
+  // ── Usages in application code ──
   const code = codeFiles(ctx);
   const usages: DbUsage[] = [];
   const usageOf = (t: DbTable, column?: string, reason?: DbUsage['reason']) => {
@@ -609,7 +609,7 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
   const usageFor = (table: string, column?: string) =>
     usages.find((u) => fuzzyKey(u.table) === fuzzyKey(tableByKey(table)?.name ?? table) && (column ? u.column && colKey(u.column) === colKey(column) : !u.column && u.reason));
 
-  // ── Constats sur les opérations (migrations d'abord, puis schémas : les doublons sont fusionnés par id) ──
+  // ── Findings on operations (migrations first, then schemas: duplicates are merged by id) ──
   const dialect = detectDialect(ctx, provider, sqlTexts);
   const opSources: { file: string; ops: SchemaOp[]; isSchema: boolean }[] = [
     ...migrations.filter((m) => m.status !== 'deleted').map((m) => ({ file: m.file, ops: opsByFile.get(m.file) ?? [], isSchema: false })),
@@ -673,7 +673,7 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
         case 'rename_column':
         case 'rename_table': {
           const col = op.kind === 'rename_column';
-          // ponytail: pour une table renommée, l'ancien et le nouveau nom se confondent dans la recherche : pas d'usage.
+          // ponytail: for a renamed table, the former and new names are conflated in the search: no usage.
           const u = col ? usageFor(op.table ?? '', op.column) : undefined;
           const target = col ? `${op.table}.${op.column} → ${op.def?.newName}` : `${op.table} → ${op.def?.newName}`;
           findings.push(finding('database', u ? 'critical' : 'warning', `rename:${tKey}.${cKey}`, tr(`${col ? 'Colonne' : 'Table'} renommée : ${target}`, `${col ? 'Column' : 'Table'} renamed: ${target}`), {
@@ -693,9 +693,9 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
         case 'data': {
           const u = op.def?.unbounded;
           if (u) {
-            findings.push(finding('database', 'critical', `unbounded:${tKey}:${u}:${op.line ?? 0}`, `${u === 'truncate' ? 'TRUNCATE' : u === 'delete' ? 'DELETE sans WHERE' : 'UPDATE sans WHERE'} sur ${op.table}`, {
+            findings.push(finding('database', 'critical', `unbounded:${tKey}:${u}:${op.line ?? 0}`, `${u === 'truncate' ? 'TRUNCATE' : u === 'delete' ? tr('DELETE sans WHERE', 'DELETE without WHERE') : tr('UPDATE sans WHERE', 'UPDATE without WHERE')} ${tr('sur', 'on')} ${op.table}`, {
               ...loc,
-              detail: `Affecte toutes les lignes de la table.${stmt}`,
+              detail: `${tr('Affecte toutes les lignes de la table.', 'Affects every row of the table.')}${stmt}`,
             }));
           }
           break;
@@ -717,7 +717,7 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
     }
   }
 
-  // Clé étrangère ajoutée inline (ADD COLUMN … REFERENCES) : même contrôle d'index.
+  // Foreign key added inline (ADD COLUMN … REFERENCES): same index check.
   for (const t of outTables) {
     if (t.status === 'unchanged' || t.status === 'dropped' || t.status === 'added') continue;
     for (const fk of t.foreignKeys.filter((x) => x.status === 'added')) {
@@ -732,7 +732,7 @@ export async function analyzeDatabase(ctx: AnalysisContext): Promise<DatabaseRes
     }
   }
 
-  // Schéma ORM modifié sans nouvelle migration, alors que le dépôt en contient.
+  // ORM schema changed without a new migration, while the repository contains some.
   const hasMigrationsInRepo = ctx.headPaths.some((p) => dbKind(p, undefined)?.role === 'migration' || /(^|\/)migrations\/[^/]+\/migration\.sql$/.test(p));
   const addedMigration = migrations.some((m) => m.status === 'added');
   for (const s of schemas) {

@@ -1,42 +1,42 @@
-# Cartographie DiffBoard de DiffBoard (dogfooding). Format : docs/configuration.md
+# DiffBoard project map of DiffBoard (dogfooding). Format: docs/configuration.md
 version: 1
 project:
   name: diffboard
-  description: Rapport d'impact déterministe des pull requests (CLI Node.js, viewer Preact, GitHub Action).
+  description: Deterministic impact report for pull requests (Node.js CLI, Preact viewer, GitHub Action).
 layers:
   - { id: ui, name: Viewer }
-  - { id: entry, name: Entrées & sorties }
-  - { id: domain, name: Analyse }
-  - { id: shared, name: Partagé }
+  - { id: entry, name: Inputs & outputs }
+  - { id: domain, name: Analysis }
+  - { id: shared, name: Shared }
   - { id: infra, name: Infra & config }
   - { id: tests, name: Tests }
   - { id: docs, name: Documentation }
 modules:
-  - { id: viewer, name: Viewer du rapport, layer: ui, paths: ["viewer/**"], description: "Application Preact (un onglet par spectre) compilée en un seul fichier HTML." }
-  - { id: cli, name: CLI et GitHub, layer: entry, paths: ["src/cli.ts", "src/github.ts"], description: "Commandes init, report, capture, map et comment ; publication du commentaire de PR." }
-  - { id: render, name: Rendu, layer: entry, paths: ["src/render/**"], description: "Injection du JSON dans le viewer et génération du commentaire Markdown." }
-  - { id: pipeline, name: Orchestration et score, layer: domain, paths: ["src/report.ts", "src/summary.ts"], description: "Lance les analyseurs, calcule le risque et le guide de revue, plafonne et masque les hunks." }
-  - { id: context, name: Contexte d'analyse, layer: domain, paths: ["src/context.ts", "src/git.ts", "src/diff.ts", "src/classify.ts"], description: "Lecture git, parseur de patch et nature des fichiers." }
-  - { id: captures, name: Captures d'écran, layer: domain, paths: ["src/capture.ts", "src/visual.ts"], description: "Captures Playwright des pages et comparaison pixel à pixel." }
-  - { id: analyzers, name: Analyseurs, layer: domain, paths: ["src/analyzers/**"], description: "Un analyseur par spectre : architecture, interface, base de données, API, dépendances, infra, sécurité, tests." }
-  - { id: graph, name: Graphe d'imports, layer: domain, paths: ["src/graph/**"], description: "Imports multi-langages et diff des symboles exportés, par extraction lexicale." }
-  - { id: map, name: Cartographie, layer: domain, paths: ["src/map/**"], description: "Format de map.yml et config.yml, détection initiale, résolution fichier vers module." }
-  - { id: types, name: Contrat du rapport, layer: shared, paths: ["src/types/**"], description: "Types du rapport JSON, partagés entre la CLI et le viewer.", critical: true }
-  - { id: i18n, name: Langues, layer: shared, paths: ["src/i18n.ts"], description: "Traductions français et anglais." }
-  - { id: action, name: GitHub Action et modèles, layer: infra, paths: ["action.yml", "templates/**"], description: "Action composite et fichiers copiés chez les utilisateurs par init.", critical: true }
-  - { id: ci, name: CI et publication, layer: infra, paths: [".github/**"], description: "Tests, rapport des PR, site Pages et publication npm.", critical: true }
-  - { id: scripts, name: Scripts de démo, layer: infra, paths: ["scripts/**"], description: "Dépôt de démonstration, rapport d'exemple et captures de la documentation." }
-  - { id: root, name: Fichiers racine, layer: infra, paths: ["*", ".diffboard/**"], description: "Manifeste npm, configuration TypeScript, Vite, Vitest et cartographie." }
-  - { id: tests, name: Tests, layer: tests, paths: ["test/**"], description: "Tests Vitest sur de vrais dépôts git temporaires." }
-  - { id: bench, name: Corpus de véracité, layer: tests, paths: ["bench/**"], description: "Cas étiquetés (constats attendus et interdits) et baseline du cliquet de test/bench.test.ts." }
-  - { id: agent-skills, name: Skills et configuration d'agents, layer: docs, paths: [".claude/skills/**", ".agents/**", ".impeccable/**"], description: "Panel de personas, boucle d'amélioration, configuration partagée Claude Code / Antigravity et brief de design (Impeccable)." }
-  - { id: skill, name: Skill de cartographie, layer: docs, paths: ["skills/**"], description: "Instructions pour qu'un agent enrichisse map.yml." }
-  - { id: docs, name: Documentation, layer: docs, paths: ["docs/**", "*.md"], description: "Guides, référence de configuration et README." }
+  - { id: viewer, name: Report viewer, layer: ui, paths: ["viewer/**"], description: "Preact application (one tab per spectrum) compiled into a single HTML file." }
+  - { id: cli, name: CLI and GitHub, layer: entry, paths: ["src/cli.ts", "src/github.ts"], description: "init, report, capture, map and comment commands; PR comment publication." }
+  - { id: render, name: Rendering, layer: entry, paths: ["src/render/**"], description: "JSON injection into the viewer and Markdown comment generation." }
+  - { id: pipeline, name: Orchestration and score, layer: domain, paths: ["src/report.ts", "src/summary.ts"], description: "Runs the analyzers, computes the risk and the review guide, caps and masks hunks." }
+  - { id: context, name: Analysis context, layer: domain, paths: ["src/context.ts", "src/git.ts", "src/diff.ts", "src/classify.ts"], description: "Git reading, patch parser and file nature." }
+  - { id: captures, name: Screenshots, layer: domain, paths: ["src/capture.ts", "src/visual.ts"], description: "Playwright page screenshots and pixel-by-pixel comparison." }
+  - { id: analyzers, name: Analyzers, layer: domain, paths: ["src/analyzers/**"], description: "One analyzer per spectrum: architecture, UI, database, API, dependencies, infra, security, tests." }
+  - { id: graph, name: Import graph, layer: domain, paths: ["src/graph/**"], description: "Multi-language imports and exported symbol diff, through lexical extraction." }
+  - { id: map, name: Project map, layer: domain, paths: ["src/map/**"], description: "Format of map.yml and config.yml, initial detection, file to module resolution." }
+  - { id: types, name: Report contract, layer: shared, paths: ["src/types/**"], description: "Types of the JSON report, shared between the CLI and the viewer.", critical: true }
+  - { id: i18n, name: Languages, layer: shared, paths: ["src/i18n.ts"], description: "English and French translations." }
+  - { id: action, name: GitHub Action and templates, layer: infra, paths: ["action.yml", "templates/**"], description: "Composite action and files copied to users by init.", critical: true }
+  - { id: ci, name: CI and release, layer: infra, paths: [".github/**"], description: "Tests, PR report, Pages site and npm publication.", critical: true }
+  - { id: scripts, name: Demo scripts, layer: infra, paths: ["scripts/**"], description: "Demo repository, sample report and documentation screenshots." }
+  - { id: root, name: Root files, layer: infra, paths: ["*", ".diffboard/**"], description: "npm manifest, TypeScript, Vite and Vitest configuration, and project map." }
+  - { id: tests, name: Tests, layer: tests, paths: ["test/**"], description: "Vitest tests on real temporary git repositories." }
+  - { id: bench, name: Truthfulness corpus, layer: tests, paths: ["bench/**"], description: "Labelled cases (expected and forbidden findings) and baseline of the test/bench.test.ts ratchet." }
+  - { id: agent-skills, name: Agent skills and configuration, layer: docs, paths: [".claude/skills/**", ".agents/**", ".impeccable/**"], description: "Persona panel, improvement loop, shared Claude Code / Antigravity configuration and design brief (Impeccable)." }
+  - { id: skill, name: Project map skill, layer: docs, paths: ["skills/**"], description: "Instructions for an agent to enrich map.yml." }
+  - { id: docs, name: Documentation, layer: docs, paths: ["docs/**", "*.md"], description: "Guides, configuration reference and README." }
 rules:
-  - { from: ui, to: domain, reason: "Le viewer ne lit que le rapport JSON (contrat partagé), pas le code d'analyse." }
-  - { from: ui, to: entry, reason: "Le viewer fonctionne hors ligne, sans la CLI." }
-  - { from: domain, to: entry, reason: "L'analyse ne dépend pas de la CLI ni du rendu." }
-  - { from: shared, to: domain, reason: "Le contrat et les traductions restent sans logique d'analyse." }
+  - { from: ui, to: domain, reason: "The viewer only reads the JSON report (shared contract), not the analysis code." }
+  - { from: ui, to: entry, reason: "The viewer works offline, without the CLI." }
+  - { from: domain, to: entry, reason: "The analysis depends on neither the CLI nor the rendering." }
+  - { from: shared, to: domain, reason: "The contract and the translations stay free of analysis logic." }
 critical:
   - "src/analyzers/security.ts"
   - "src/render/html.ts"

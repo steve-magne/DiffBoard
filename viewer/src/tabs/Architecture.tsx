@@ -16,7 +16,7 @@ import { tr } from '../../../src/i18n.js';
 
 type View = 'modules' | 'files';
 
-/** Au-delà, la vue Modules n'affiche par défaut que l'impact (modules touchés + voisins directs). */
+/** Beyond this, the Modules view only shows the impact by default (touched modules + direct neighbors). */
 const IMPACT_ONLY_THRESHOLD = 12;
 
 function selectionFromRoute(params: URLSearchParams, arch: ArchitectureResult): Selection {
@@ -24,10 +24,10 @@ function selectionFromRoute(params: URLSearchParams, arch: ArchitectureResult): 
   return m && arch.modules.some((x) => x.id === m) ? { kind: 'module', id: m } : undefined;
 }
 
-/** Au-delà, les raccourcis sont repliés derrière un bouton « +N ». */
+/** Beyond this, shortcuts are folded behind a “+N” button. */
 const MAX_ALERTS = 6;
 
-/** Raccourcis vers ce qui mérite l'attention : règles enfreintes, cycles, zones critiques. */
+/** Shortcuts to what deserves attention: broken rules, cycles, critical areas. */
 export function Alerts({ idx, onSelect }: { idx: ArchIndex; onSelect: (s: Selection) => void }) {
   const { arch } = idx;
   const [all, setAll] = useState(false);
@@ -140,7 +140,7 @@ export function ArchitectureTab({ report, route }: TabProps) {
   const touched = useMemo(() => displayable.filter((m) => m.status !== 'unchanged'), [displayable]);
   const hasFiles = arch.fileGraph.nodes.length > 0;
 
-  // La carte des modules ouvre la page (Vue d'ensemble) : cette section commence par le zoom sur les fichiers.
+  // The module map opens the page (Overview): this section starts with the zoom on files.
   const [view, setView] = useState<View>(() => (hasFiles && !route.params.get('m') && route.params.get('v') !== 'modules' ? 'files' : 'modules'));
   const [impactPref, setImpactPref] = useState<boolean | undefined>(undefined);
   const impactOnly = touched.length > 0 && (impactPref ?? displayable.length > IMPACT_ONLY_THRESHOLD);
@@ -151,14 +151,14 @@ export function ArchitectureTab({ report, route }: TabProps) {
     if (s) setSel(s);
   }, [routeModule]);
 
-  // Lien partageable vers la vue et le module affichés, sans empiler d'entrées d'historique ; seulement quand l'URL
-  // désigne déjà cette section (la page unique monte toutes les sections au chargement).
+  // Shareable link to the displayed view and module, without stacking history entries; only when the URL already
+  // designates this section (the single page mounts all sections on load).
   useEffect(() => {
     if (!location.hash.startsWith('#/architecture')) return;
     try {
       history.replaceState(history.state, '', href('architecture', { v: view === 'modules' ? 'modules' : undefined, m: sel?.kind === 'module' ? sel.id : undefined }));
     } catch {
-      /* contexte sans historique modifiable (iframe isolée) */
+      /* context without modifiable history (isolated iframe) */
     }
   }, [view, sel]);
 
@@ -167,19 +167,19 @@ export function ArchitectureTab({ report, route }: TabProps) {
     () => (view === 'modules' ? moduleElements(arch, visible) : { elements: fileElements(arch, (id) => moduleName(idx, id)), height: 0 }),
     [arch, visible, view, idx],
   );
-  // Canevas à la hauteur du contenu (zoom ≈ 1, textes lisibles), borné par la fenêtre.
+  // Canvas at the height of the content (zoom ≈ 1, legible text), bounded by the window.
   const stageHeight =
     view === 'modules'
       ? `clamp(440px, ${Math.round(graph.height + 56)}px, 84vh)`
       : `clamp(460px, ${Math.round(160 + arch.fileGraph.nodes.length * 22)}px, 84vh)`;
-  // En vue Fichiers, le graphe prend toute la largeur ; le panneau n'apparaît que pour un fichier sélectionné.
+  // In Files view, the graph takes the full width; the panel only appears for a selected file.
   const showPanel = view === 'modules' || sel?.kind === 'file';
   const api = useRef<GraphApi | null>(null);
   const graphRef = useRef<HTMLDivElement>(null);
 
   const select = (s: Selection) => {
     if (s && s.kind !== 'file') {
-      // Un module ou une dépendance se lit dans la vue Modules ; on lève le filtre s'il le masque.
+      // A module or a dependency is read in the Modules view; the filter is lifted if it hides it.
       const ids = s.kind === 'module' ? [s.id] : [s.from, s.to];
       if (impactOnly && ids.some((id) => !visible.has(id))) setImpactPref(false);
       if (view !== 'modules') setView('modules');
@@ -192,7 +192,7 @@ export function ArchitectureTab({ report, route }: TabProps) {
   };
   const onGraphSelect = (cyId: string | undefined) => {
     const s = cyId ? parseCyId(cyId) : undefined;
-    // Fichier de la PR : on ouvre son diff. Fichier non modifié : détail dans le panneau.
+    // PR file: open its diff. Unchanged file: detail in the panel.
     if (s?.kind === 'file' && idx.files.has(s.path)) navigate('files', { f: s.path });
     else setSel(s);
   };
@@ -225,7 +225,7 @@ export function ArchitectureTab({ report, route }: TabProps) {
     return (
       <div class="page arch">
         {head}
-        {/* Constats sans module affichable : erreur d'analyseur notamment. */}
+        {/* Findings without a displayable module: analyzer errors in particular. */}
         {arch.findings.length > 0 && (
           <Card title={tr('Constats d’architecture', 'Architecture findings')} icon="architecture" flush actions={<span class="count">{fmt(arch.findings.length)}</span>}>
             <Findings findings={arch.findings} />

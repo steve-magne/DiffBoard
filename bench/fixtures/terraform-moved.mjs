@@ -1,4 +1,4 @@
-// Ressources Terraform déplacées entre fichiers ou renommées par un bloc moved : rien n'est détruit, aucun constat.
+// Terraform resources moved between files or renamed by a moved block: nothing is destroyed, no finding.
 const lines = (...l) => l.join('\n') + '\n';
 
 export const base = {

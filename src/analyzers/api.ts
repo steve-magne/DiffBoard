@@ -11,8 +11,8 @@ import { redact } from './security.js';
 import { cmp, finding, sortFindings, uniqueFindings } from './util.js';
 import { bullets, count as plural, list, tr } from '../i18n.js';
 
-// Spectre « API & contrats » : diff des contrats (OpenAPI, GraphQL, Protobuf), endpoints déclarés
-// dans le code et API publique des modules (symboles exportés et leurs importeurs).
+// “API & contracts” spectrum: diff of contracts (OpenAPI, GraphQL, Protobuf), endpoints declared
+// in the code and public API of modules (exported symbols and their importers).
 
 
 const OPENAPI_NAME = /(^|\/)[^/]*(openapi|swagger)[^/]*\.(ya?ml|json)$/i;
@@ -29,7 +29,7 @@ function specFormat(path: string, text: string | undefined): ApiSpec['format'] |
 
 interface SpecDocs {
   spec: ApiSpec;
-  /** Documents OpenAPI parsés (pour le croisement avec les endpoints du code). */
+  /** Parsed OpenAPI documents (for cross-checking with the code endpoints). */
   base?: unknown;
   head?: unknown;
 }
@@ -49,7 +49,7 @@ function analyzeSpec(ctx: AnalysisContext, f: FileChange): SpecDocs | undefined 
     else {
       const base = readOpenApi(basePath, baseText);
       const head = readOpenApi(f.path, headText);
-      // Lisible des deux côtés mais sans `openapi:` / `swagger:` versionné au premier niveau : pas un contrat.
+      // Readable on both sides but without a versioned top-level `openapi:` / `swagger:`: not a contract.
       if (base === undefined && head === undefined) return undefined;
       if (head === null) spec.error = tr('Contrat illisible au head (YAML/JSON invalide) : comparaison impossible.', 'Contract unreadable at head (invalid YAML/JSON): comparison impossible.');
       else if (base === null) spec.error = tr('Version de base illisible : comparaison impossible.', 'Base version unreadable: comparison impossible.');
@@ -67,7 +67,7 @@ function analyzeSpec(ctx: AnalysisContext, f: FileChange): SpecDocs | undefined 
   return { spec };
 }
 
-/** Une montée majeure de `info.version` signale-t-elle la rupture aux clients ? */
+/** Does a major bump of `info.version` signal the break to clients? */
 function majorOf(v: string | undefined): number | undefined {
   const m = v?.match(/^\D*(\d+)/);
   return m ? Number(m[1]) : undefined;
@@ -98,7 +98,7 @@ function specFindings(s: ApiSpec): Finding[] {
 const METHOD_ORDER = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'WS', '*'];
 const endpointKey = (e: { method: string; path: string }) => `${e.method} ${pathKey(e.path)}`;
 
-/** Lignes [début, fin] de chaque endpoint : de sa déclaration à la suivante (ponytail: approximation). */
+/** [start, end] lines of each endpoint: from its declaration to the next one (ponytail: approximation). */
 function ranges(list: RawEndpoint[]): Map<string, [number, number]> {
   const out = new Map<string, [number, number]>();
   for (const e of list) {
@@ -142,7 +142,7 @@ function fileEndpoints(ctx: AnalysisContext, f: FileChange): ApiEndpoint[] {
   return out;
 }
 
-/** Un endpoint retiré d'un fichier et ajouté dans un autre est un déplacement, pas un retrait. */
+/** An endpoint removed from one file and added to another is a move, not a removal. */
 function pairMoves(list: ApiEndpoint[]): ApiEndpoint[] {
   const removed = list.filter((e) => e.status === 'removed');
   const consumed = new Set<ApiEndpoint>();
@@ -163,7 +163,7 @@ function opIndex(docs: { file: string; doc: unknown }[]): OpIndex {
   return docs.map(({ file, doc }) => ({ file, keys: new Set(operationList(doc).map((o) => `${o.method} ${pathKey(o.path)}`)) }));
 }
 
-/** Contrats qui décrivent l'endpoint (correspondance par suffixe de chemin : préfixe `/api`, `servers`…). */
+/** Contracts describing the endpoint (match by path suffix: `/api` prefix, `servers`…). */
 function describedBy(index: OpIndex, e: ApiEndpoint): string[] {
   const p = pathKey(e.path);
   return index
@@ -182,11 +182,11 @@ function describedBy(index: OpIndex, e: ApiEndpoint): string[] {
 
 const CHANGE_RANK = { removed: 0, modified: 1, added: 2 } as const;
 
-/** Importeurs du fichier au head qui mentionnent encore le symbole. ponytail: simple recherche du nom. */
+/** Head importers of the file that still mention the symbol. ponytail: plain name search. */
 function usersOf(ctx: AnalysisContext, f: FileChange, name: string): string[] {
   const importers = ctx.graph.head.rdeps.get(f.path);
   if (!importers?.size) return [];
-  if (name === 'default') return [...importers].sort(); // import par défaut : nom local libre
+  if (name === 'default') return [...importers].sort(); // default import: free local name
   const re = new RegExp(`(^|[^\\w$])${escapeRe(name)}(?![\\w$])`);
   return [...importers].filter((p) => p !== f.path && re.test(ctx.readHead(p) ?? '')).sort();
 }
@@ -201,21 +201,21 @@ function publicApiOf(ctx: AnalysisContext, f: FileChange): PublicApiChange[] {
       before: new Map(extractExports(basePath, (f.status === 'added' ? undefined : ctx.readBase(basePath)) ?? '').map((s) => [s.name, s])),
       after: new Map(extractExports(f.path, (f.status === 'deleted' ? undefined : ctx.readHead(f.path)) ?? '').map((s) => [s.name, s])),
     });
-  // Les handlers de route (`export async function GET`) figurent déjà parmi les endpoints.
+  // Route handlers (`export async function GET`) already appear among the endpoints.
   const routeFile = isRouteFile(f.path);
   return f.symbols.filter((s) => !(routeFile && (HTTP_METHODS.has(s.name) || s.name === 'default'))).map((s) => {
     const { before, after } = signatures();
     const entry: PublicApiChange = { file: f.path, symbol: s.name, kind: s.kind, change: s.change, dependents };
     if (s.line !== undefined && s.change !== 'removed') entry.line = s.line;
     const sig = { before: s.change === 'added' ? undefined : before.get(s.name)?.signature, after: s.change === 'removed' ? undefined : after.get(s.name)?.signature };
-    // La déclaration est recopiée telle quelle (onglet API, détail du constat) : `export const KEY = "sk_live_…"` y serait en clair.
+    // The declaration is copied as is (API tab, finding detail): `export const KEY = "sk_live_…"` would be in clear text.
     if (sig.before || sig.after) entry.signature = { before: sig.before && redact(sig.before), after: sig.after && redact(sig.after) };
     if (s.change === 'modified') {
       entry.compatible = isCompatibleSignature(s.kind, f.language, sig.before, sig.after);
       const note = entry.compatible ? undefined : signatureNote(s.name, f.path, sig.before, sig.after);
       if (note) entry.note = note;
     }
-    // Le fichier supprimé est couvert par l'architecture (imports cassés) : seuls les fichiers encore présents comptent ici.
+    // The deleted file is covered by architecture (broken imports): only files still present count here.
     if (s.change !== 'added' && f.status !== 'deleted' && dependents > 0 && !entry.compatible) {
       const users = usersOf(ctx, f, s.name);
       if (users.length) entry.usedBy = users;
@@ -229,8 +229,8 @@ function publicApiFindings(entries: PublicApiChange[]): Finding[] {
   const byFile = new Map<string, PublicApiChange[]>();
   for (const e of entries) if (e.usedBy?.length) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
   for (const [file, items] of [...byFile].sort(([a], [b]) => cmp(a, b))) {
-    // Une méthode s'appelle `x.nom(…)` : le nom seul (`Update`, `save`) se retrouve chez d'autres types, la
-    // recherche lexicale ne permet pas de conclure. ponytail: avertissement au lieu de critique, un typage trancherait.
+    // A method is called as `x.name(…)`: the name alone (`Update`, `save`) is found on other types, lexical
+    // search cannot conclude. ponytail: warning instead of critical, typing would settle it.
     const removed = items.filter((e) => e.change === 'removed' && e.kind !== 'method');
     const methods = items.filter((e) => e.change === 'removed' && e.kind === 'method');
     const modified = items.filter((e) => e.change === 'modified');
@@ -263,8 +263,8 @@ function publicApiFindings(entries: PublicApiChange[]): Finding[] {
       const users = [...new Set(modified.flatMap((e) => e.usedBy!))].sort();
       out.push(
         finding('api', 'warning', `signature:${file}`, tr(`Signature modifiée de ${list(names, 3)} (${plural(users.length, 'fichier appelant', 'calling file', 'fichiers appelants')})`, `Signature changed for ${list(names, 3)} (${plural(users.length, 'fichier appelant', 'calling file', 'fichiers appelants')})`), {
-          // La note dit quoi vérifier ; à défaut, on montre la déclaration avant → après.
-          detail: `${bullets(modified.map((e) => (e.note ? `${e.symbol} — ${e.note}` : `${e.symbol} : ${e.signature?.before ?? '?'}  →  ${e.signature?.after ?? '?'}`)), 5)}\n${tr('Appelants à vérifier :', 'Callers to check:')} ${list(users)}.`,
+          // The note says what to check; failing that, the declaration is shown before → after.
+          detail: `${bullets(modified.map((e) => (e.note ? `${e.symbol} — ${e.note}` : `${e.symbol}${tr(' : ', ': ')}${e.signature?.before ?? '?'}  →  ${e.signature?.after ?? '?'}`)), 5)}\n${tr('Appelants à vérifier :', 'Callers to check:')} ${list(users)}.`,
           file,
           line: modified[0].line,
         }),
@@ -279,7 +279,7 @@ function publicApiFindings(entries: PublicApiChange[]): Finding[] {
 export async function analyzeApi(ctx: AnalysisContext): Promise<ApiResult> {
   const findings: Finding[] = [];
 
-  // Contrats modifiés.
+  // Changed contracts.
   const specDocs: SpecDocs[] = [];
   for (const f of ctx.files) {
     const s = analyzeSpec(ctx, f);
@@ -288,20 +288,20 @@ export async function analyzeApi(ctx: AnalysisContext): Promise<ApiResult> {
   const specs = specDocs.map((s) => s.spec).sort((a, b) => cmp(a.file, b.file));
   for (const s of specs) findings.push(...specFindings(s));
 
-  // Endpoints du code.
+  // Code endpoints.
   let endpoints: ApiEndpoint[] = [];
   for (const f of ctx.files) {
     try {
       endpoints.push(...fileEndpoints(ctx, f));
     } catch {
-      /* fichier inattendu : ignoré */
+      /* unexpected file: ignored */
     }
   }
   endpoints = pairMoves(endpoints).sort(
     (a, b) => cmp(a.path, b.path) || METHOD_ORDER.indexOf(a.method) - METHOD_ORDER.indexOf(b.method) || cmp(a.file, b.file),
   );
 
-  // Croisement avec les contrats OpenAPI du dépôt (modifiés ou non par la PR).
+  // Cross-check with the repository's OpenAPI contracts (changed by the PR or not).
   const changedSpecs = new Set(specs.map((s) => s.file));
   const parsed = (side: 'base' | 'head') => {
     const docs = specDocs.filter((s) => s.spec.format === 'openapi' && s[side]).map((s) => ({ file: s.spec.file, doc: s[side] }));
@@ -321,7 +321,7 @@ export async function analyzeApi(ctx: AnalysisContext): Promise<ApiResult> {
     if (index.length && e.method !== '*' && e.method !== 'WS') e.documented = describedBy(index, e).length > 0;
   }
 
-  // Constats sur les endpoints.
+  // Findings on endpoints.
   const removedByFile = new Map<string, ApiEndpoint[]>();
   for (const e of endpoints) if (e.status === 'removed') removedByFile.set(e.file, [...(removedByFile.get(e.file) ?? []), e]);
   for (const [file, items] of [...removedByFile].sort(([a], [b]) => cmp(a, b))) {
@@ -332,7 +332,7 @@ export async function analyzeApi(ctx: AnalysisContext): Promise<ApiResult> {
     if (stillDocumented.length) notes.push(tr(`Le contrat ${list(stillDocumented)} le décrit encore : mettez-le à jour ou rétablissez l’endpoint.`, `Contract ${list(stillDocumented)} still describes it: update it or restore the endpoint.`));
     else if (removedInSpec.length) notes.push(tr('Le retrait est reflété dans le contrat OpenAPI (voir le changement cassant correspondant).', 'The removal is reflected in the OpenAPI contract (see the matching breaking change).'));
     findings.push(
-      finding('api', 'warning', `endpoint-removed:${file}`, items.length > 1 ? `${plural(items.length, 'endpoint retiré', 'endpoint removed', 'endpoints retirés', 'endpoints removed')} : ${list(labels, 3)}` : tr(`Endpoint retiré : ${labels[0]}`, `Endpoint removed: ${labels[0]}`), {
+      finding('api', 'warning', `endpoint-removed:${file}`, items.length > 1 ? `${plural(items.length, 'endpoint retiré', 'endpoint removed', 'endpoints retirés', 'endpoints removed')}${tr(' : ', ': ')}${list(labels, 3)}` : tr(`Endpoint retiré : ${labels[0]}`, `Endpoint removed: ${labels[0]}`), {
         detail: [tr('Les appelants (front, applications mobiles, partenaires, webhooks) recevront une 404. Vérifiez qu’aucun client ne l’utilise encore ou prévoyez une période de dépréciation.', 'Callers (frontend, mobile apps, partners, webhooks) will get a 404. Check that no client still uses it or plan a deprecation period.'), ...notes].join('\n'),
         file,
       }),
@@ -363,7 +363,7 @@ export async function analyzeApi(ctx: AnalysisContext): Promise<ApiResult> {
     );
   }
 
-  // API publique des modules.
+  // Public API of modules.
   const publicApi = ctx.files
     .flatMap((f) => {
       try {

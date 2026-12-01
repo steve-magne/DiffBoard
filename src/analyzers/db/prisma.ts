@@ -1,11 +1,11 @@
 import { lineIndex, list, literal, matching, splitTop, stripComments, topIndex } from './lex.js';
 import { tableKey, type ColumnDef, type FkDef, type IndexDef, type Schema, type TableDef } from './model.js';
 
-// Schéma Prisma (schema.prisma, ou dossier multi-fichiers prisma/schema/*.prisma) → schéma en mémoire.
-// ponytail: lecture ligne à ligne des blocs `model` ; les types composites (MongoDB) et les vues sont ignorés.
+// Prisma schema (schema.prisma, or multi-file folder prisma/schema/*.prisma) → in-memory schema.
+// ponytail: line-by-line reading of `model` blocks; composite types (MongoDB) and views are ignored.
 
 const SCALARS = new Set(['String', 'Int', 'BigInt', 'Float', 'Decimal', 'Boolean', 'DateTime', 'Json', 'Bytes']);
-/** Valeurs par défaut calculées par le client Prisma, pas par la base. */
+/** Default values computed by the Prisma client, not by the database. */
 export const CLIENT_DEFAULT = /^(cuid|uuid|nanoid|ulid)\s*\(/;
 
 interface Field {
@@ -25,7 +25,7 @@ interface Model {
   blockAttrs: string[];
 }
 
-/** Argument d'un attribut : `@default(now())` → `now()` ; `@id` → '' ; absent → undefined. */
+/** Argument of an attribute: `@default(now())` → `now()`; `@id` → ''; absent → undefined. */
 function attr(attrs: string, name: string): string | undefined {
   const re = new RegExp(`@${name.replace('.', '\\.')}(?![\\w.])`, 'g');
   const m = re.exec(attrs);
@@ -36,7 +36,7 @@ function attr(attrs: string, name: string): string | undefined {
   return attrs.slice(i + 1, matching(attrs, i, 'js')).trim();
 }
 
-/** Argument nommé d'un attribut : `fields: [a, b]` dans `@relation(fields: [a, b], references: [id])`. */
+/** Named argument of an attribute: `fields: [a, b]` in `@relation(fields: [a, b], references: [id])`. */
 function namedArg(args: string, name: string): string | undefined {
   for (const part of splitTop(args, 'js')) {
     const colon = topIndex(part, ':', 'js');
@@ -45,13 +45,13 @@ function namedArg(args: string, name: string): string | undefined {
   return undefined;
 }
 
-/** Premier argument positionnel : `[a, b]` dans `@@index([a, b], map: "x")`. */
+/** First positional argument: `[a, b]` in `@@index([a, b], map: "x")`. */
 function firstPositional(args: string): string | undefined {
   const first = splitTop(args, 'js')[0];
   return first && topIndex(first, ':', 'js') < 0 ? first : undefined;
 }
 
-/** Noms de champs d'une liste Prisma : `[a, b(sort: Desc)]` → ['a', 'b']. */
+/** Field names of a Prisma list: `[a, b(sort: Desc)]` → ['a', 'b']. */
 const fieldList = (raw: string | undefined) => list(raw, 'js').map((x) => x.replace(/\(.*$/, '').trim()).filter(Boolean);
 
 function parseFile(file: string, text: string, models: Model[]): string | undefined {
@@ -92,7 +92,7 @@ export interface PrismaSchema {
   provider?: string;
 }
 
-/** Lit un ou plusieurs fichiers `.prisma` (même schéma logique). */
+/** Reads one or more `.prisma` files (same logical schema). */
 export function parsePrisma(files: { file: string; text: string }[]): PrismaSchema {
   const models: Model[] = [];
   let provider: string | undefined;
@@ -100,7 +100,7 @@ export function parsePrisma(files: { file: string; text: string }[]): PrismaSche
     try {
       provider = parseFile(f.file, f.text, models) ?? provider;
     } catch {
-      // Fichier illisible : ignoré.
+      // Unreadable file: ignored.
     }
   }
   const byName = new Map(models.map((m) => [m.name, m]));
@@ -131,7 +131,7 @@ export function parsePrisma(files: { file: string; text: string }[]): PrismaSche
         continue;
       }
       const base = f.type.replace(/\(.*$/, '');
-      // Types composites MongoDB (`type Address {}`) : pas de colonne.
+      // MongoDB composite types (`type Address {}`): no column.
       if (!SCALARS.has(base) && base !== 'Unsupported' && !/^[A-Z]/.test(base)) continue;
       const native = /@db\.(\w+)(\([^)]*\))?/.exec(f.attrs);
       const def = attr(f.attrs, 'default');

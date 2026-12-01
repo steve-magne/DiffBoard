@@ -2,18 +2,18 @@ import { isNullish, isTrue, list, literal, parseArgs, scalar, stripComments, upS
 import { makeOp, pluralize, singular, type ColumnDef, type FkDef, type IndexDef, type SchemaOp } from './model.js';
 import { parseSql } from './sql.js';
 
-// Migrations ActiveRecord (db/migrate/*.rb) et db/schema.rb : mêmes appels (create_table, t.string…).
-// ponytail: découpage ligne à ligne avec continuation (parenthèses ouvertes, virgule finale) ; les blocs
-// `reversible`, `up_only` et les conditions Ruby ne sont pas interprétés finement.
+// ActiveRecord migrations (db/migrate/*.rb) and db/schema.rb: same calls (create_table, t.string…).
+// ponytail: line-by-line splitting with continuation (open parentheses, trailing comma); `reversible`,
+// `up_only` blocks and Ruby conditions are not finely interpreted.
 
 interface RbStatement {
   text: string;
   line: number;
-  /** Corps d'un heredoc ouvert sur la ligne (`execute <<~SQL`). */
+  /** Body of a heredoc opened on the line (`execute <<~SQL`). */
   heredoc?: string;
 }
 
-/** Instructions logiques d'un fichier Ruby (heredocs extraits, commentaires retirés). */
+/** Logical statements of a Ruby file (heredocs extracted, comments removed). */
 export function rubyStatements(source: string): RbStatement[] {
   const lines = source.split('\n');
   const heredocs = new Map<number, string>();
@@ -66,7 +66,7 @@ function call(text: string): { recv?: string; name: string; args: Args; raw: str
 
 const sym = (raw: string | undefined) => scalar(raw, 'rb');
 
-/** Valeur par défaut lisible : `"x"` → 'x', `-> { "now()" }` → now(). */
+/** Readable default value: `"x"` → 'x', `-> { "now()" }` → now(). */
 function defaultOf(raw: string | undefined): string | undefined {
   if (isNullish(raw)) return undefined;
   const lambda = /^->\s*\{\s*([\s\S]*?)\s*\}$/.exec(raw!.trim());
@@ -75,7 +75,7 @@ function defaultOf(raw: string | undefined): string | undefined {
   return lit !== undefined && /^["']/.test(raw!.trim()) ? `'${lit}'` : (lit ?? raw!.trim());
 }
 
-/** Type SQL lisible d'une colonne Rails : string(50), decimal(10,2), integer[]… */
+/** Readable SQL type of a Rails column: string(50), decimal(10,2), integer[]… */
 function typeOf(type: string, kw: Record<string, string>): string {
   let t = type === 'references' || type === 'belongs_to' ? 'bigint' : type;
   const limit = sym(kw.limit);
@@ -142,7 +142,7 @@ interface Block {
   op?: SchemaOp;
 }
 
-/** Opérations d'une migration ActiveRecord (ou de db/schema.rb). */
+/** Operations of an ActiveRecord migration (or of db/schema.rb). */
 export function parseRails(source: string): SchemaOp[] {
   const text = upSection(source, /^\s*def\s+(self\.)?up\b/m, /^\s*def\s+(self\.)?down\b/m);
   const ops: SchemaOp[] = [];
@@ -166,7 +166,7 @@ export function parseRails(source: string): SchemaOp[] {
     const c = call(s);
     const top = stack[stack.length - 1];
 
-    // ── Instructions dans un bloc create_table / change_table ──
+    // ── Statements inside a create_table / change_table block ──
     if (c && top && (top.kind === 'create' || top.kind === 'change') && c.recv === top.recv) {
       const table = top.table!;
       const { pos, kw } = c.args;
@@ -229,7 +229,7 @@ export function parseRails(source: string): SchemaOp[] {
 
     const data = dataOp(st, mk);
     if (opensBlock) {
-      // `dir.down do` / `down do` : retour arrière, ignoré.
+      // `dir.down do` / `down do`: rollback, ignored.
       stack.push({ kind: /^(\w+\.)?down\b/.test(s) ? 'down' : 'other' });
     }
     if (data) ops.push(data);
@@ -238,7 +238,7 @@ export function parseRails(source: string): SchemaOp[] {
   return ops;
 }
 
-/** Code Ruby de données : `Model.where(…).update_all`, `delete_all`, `find_each`… */
+/** Ruby data code: `Model.where(…).update_all`, `delete_all`, `find_each`… */
 function dataOp(st: RbStatement, mk: (k: SchemaOp['kind'], e?: Partial<SchemaOp>) => SchemaOp): SchemaOp | undefined {
   const m = /^([A-Z]\w*)(?:::\w+)*\.[\s\S]*?\b(update_all|delete_all|destroy_all|find_each|in_batches|insert_all|upsert_all|update_columns?|each)\b/.exec(st.text);
   if (!m || m[1] === 'ActiveRecord') return undefined;

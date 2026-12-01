@@ -9,7 +9,7 @@ export interface CommentOptions {
   apiUrl?: string;
 }
 
-/** Crée ou met à jour (« sticky ») le commentaire DiffBoard d'une PR. Retourne son URL. */
+/** Creates or updates (“sticky”) the DiffBoard comment of a PR. Returns its URL. */
 export async function upsertComment({ token, repo, pr, body, apiUrl = 'https://api.github.com' }: CommentOptions): Promise<string> {
   const headers = {
     Authorization: `Bearer ${token}`,
@@ -24,12 +24,12 @@ export async function upsertComment({ token, repo, pr, body, apiUrl = 'https://a
     return res.json() as Promise<any>;
   };
 
-  // Le marqueur ouvre toujours le corps : c'est lui qui permet de retrouver le commentaire au passage suivant.
+  // The marker always opens the body: it is what allows finding the comment again on the next run.
   const text = body.startsWith(COMMENT_MARKER) ? body : `${COMMENT_MARKER}\n${body}`;
-  // N'importe qui peut écrire le marqueur (invisible au rendu) dans un commentaire : seul celui d'un bot
-  // (github-actions[bot] avec GITHUB_TOKEN, ou une GitHub App) qui commence par le marqueur est repris.
-  // ponytail: avec un jeton personnel (auteur de type User), un nouveau commentaire est publié à chaque passage ;
-  // comparer à l'identité du jeton (GET /user) si ce cas devient courant.
+  // Anyone can write the marker (invisible once rendered) in a comment: only a bot's comment
+  // (github-actions[bot] with GITHUB_TOKEN, or a GitHub App) starting with the marker is reused.
+  // ponytail: with a personal token (User-type author), a new comment is posted on every run;
+  // compare with the token identity (GET /user) if this case becomes common.
   let existing: { id: number } | undefined;
   for (let page = 1; page <= 10 && !existing; page++) {
     const comments: any[] = await call('GET', `${apiUrl}/repos/${repo}/issues/${pr}/comments?per_page=100&page=${page}`);

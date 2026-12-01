@@ -72,14 +72,14 @@ function SignalRow({ finding, signal }: Entry) {
 
 export function SecurityTab({ report }: TabProps) {
   const { findings, sensitiveFiles } = report.security;
-  const signals = report.security.signals ?? []; // rapport antérieur à l'ajout des signaux : on se rabat sur les constats seuls
+  const signals = report.security.signals ?? []; // report predating the addition of signals: fall back on findings only
   const fileStatus = useMemo(() => new Map(report.files.map((f) => [f.path, f.status])), [report.files]);
   const groups = useMemo(() => {
     const byId = new Map(signals.map((s) => [s.findingId, s]));
     const entries: Entry[] = findings.map((f) => ({ finding: f, signal: byId.get(f.id) }));
     return CATEGORIES.map((c) => ({ ...c, entries: entries.filter((e) => (e.signal?.category ?? 'code') === c.id) })).filter((g) => g.entries.length);
   }, [findings, signals]);
-  // Nombre de signaux par fichier, avec la sévérité la plus haute (les constats sont triés par sévérité).
+  // Number of signals per file, with the highest severity (findings are sorted by severity).
   const perFile = useMemo(() => {
     const map = new Map<string, { n: number; worst: Severity }>();
     for (const f of findings) if (f.file) map.set(f.file, { n: (map.get(f.file)?.n ?? 0) + 1, worst: map.get(f.file)?.worst ?? f.severity });
@@ -107,7 +107,7 @@ export function SecurityTab({ report }: TabProps) {
             </div>
           </div>
         ))}
-        {/* Bouton et non lien : le hash de l'URL porte la route de l'onglet. */}
+        {/* Button and not link: the URL hash carries the tab route. */}
         <button
           type="button"
           class={`card sec-tile sensitive ${sensitiveFiles.length ? 'on' : ''}`}

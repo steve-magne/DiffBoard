@@ -12,7 +12,7 @@ import { tr } from '../../../src/i18n.js';
 
 const ROUTE_LABEL: Record<UiRoute['status'], string> = { added: tr('Ajoutée', 'Added'), modified: tr('Modifiée', 'Changed'), deleted: tr('Supprimée', 'Deleted'), impacted: tr('Impactée', 'Impacted') };
 
-// ───────────────────────────── Chiffres clés ─────────────────────────────
+// ───────────────────────────── Key figures ─────────────────────────────
 
 function KeyFigures({ ui }: { ui: UiResult }) {
   const count = (s: UiRoute['status'][]) => ui.routes.filter((r) => s.includes(r.status)).length;
@@ -96,7 +96,7 @@ function Gallery(props: { shots: Screenshot[]; viewport: string; viewports: stri
   const [onlyDiff, setOnlyDiff] = useState(true);
   const showDiff = onlyDiff && different.length > 0;
   const visible = showDiff ? different : inViewport;
-  // Même proportion pour toutes les vignettes d'un viewport : la grille reste alignée.
+  // Same proportion for every thumbnail of a viewport: the grid stays aligned.
   const aspect = thumbAspect(inViewport);
   return (
     <Card
@@ -483,7 +483,7 @@ export function UiTab({ report, route }: TabProps) {
     openedHere.current = true;
     navigate('ui', { shot: s.id, mode: rawMode ?? undefined });
   };
-  // Navigation dans le comparateur : remplace l'entrée d'historique (« Précédent » referme le comparateur).
+  // Navigation inside the comparator: replaces the history entry (“Back” closes the comparator).
   const replace = (params: Record<string, string | undefined>) => location.replace(href('ui', params));
   const close = () => {
     if (openedHere.current) {
@@ -491,9 +491,9 @@ export function UiTab({ report, route }: TabProps) {
       history.back();
     } else replace({});
   };
-  // Capture d'une page : route identique, sinon route concrète du motif (`/products/1` pour `/products/[id]`)
-  // qui n'est pas elle-même une page connue (`/[slug]` ne doit pas récupérer la capture de `/products`).
-  // ponytail: une capture n'a pas d'application ; en monorepo, deux pages de même URL partagent la capture, ajouter `Screenshot.app` si besoin.
+  // Screenshot of a page: identical route, else a concrete route of the pattern (`/products/1` for `/products/[id]`)
+  // that is not itself a known page (`/[slug]` must not grab the screenshot of `/products`).
+  // ponytail: a screenshot has no application; in a monorepo, two pages with the same URL share it, add `Screenshot.app` if needed.
   const shotFor = (r: string) => {
     const norm = (x: string) => x.replace(/\/+$/, '') || '/';
     const exact = shots.filter((s) => norm(s.route) === norm(r));
@@ -501,7 +501,7 @@ export function UiTab({ report, route }: TabProps) {
     return all.find((s) => s.viewport === viewport) ?? all[0];
   };
   const list = current && listRef.current.some((s) => s.id === current.id) ? listRef.current : shots.filter((s) => !current || s.viewport === current.viewport);
-  // Affichés aussi sur l'état vide : erreur d'analyseur, captures ignorées faute de manifest valide…
+  // Also displayed on the empty state: analyzer errors, screenshots skipped for lack of a valid manifest…
   const attention = ui.findings.length > 0 && (
     <Card
       title={

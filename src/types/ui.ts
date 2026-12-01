@@ -3,15 +3,15 @@ import type { Finding } from './core.js';
 export interface UiRoute {
   route: string; // ex. /products/[id]
   /**
-   * Dossier racine de l'application quand la route vient d'un monorepo (ex. `apps/admin`), absent sinon.
-   * Une route est identifiée par le couple (app, route) : deux applications peuvent servir la même URL.
+    * Root folder of the application when the route comes from a monorepo (e.g. `apps/admin`), absent otherwise.
+    * A route is identified by the pair (app, route): two applications may serve the same URL.
    */
   app?: string;
   file: string;
   status: 'added' | 'modified' | 'deleted' | 'impacted';
-  /** Fichiers modifiés qui impactent la route via le graphe d'imports (les 5 plus proches). */
+  /** Changed files impacting the route through the import graph (the 5 closest). */
   via: string[];
-  /** Nombre total de fichiers modifiés à l'origine de l'impact (`via` est limité à 5). */
+  /** Total number of changed files behind the impact (`via` is limited to 5). */
   viaTotal?: number;
 }
 
@@ -19,11 +19,11 @@ export interface UiComponent {
   file: string;
   name: string;
   status: 'added' | 'modified' | 'deleted';
-  /** Ancien chemin si le fichier a été renommé. */
+  /** Former path if the file was renamed. */
   oldFile?: string;
-  /** Routes qui utilisent (transitivement) ce composant : l'URL, ou `app:URL` en monorepo (ex. `apps/admin:/settings`). */
+  /** Routes using this component (transitively): the URL, or `app:URL` in a monorepo (e.g. `apps/admin:/settings`). */
   usedBy: string[];
-  /** Props ajoutées/supprimées détectées statiquement (React/Vue/Svelte). */
+  /** Props added/removed, statically detected (React/Vue/Svelte). */
   propsAdded: string[];
   propsRemoved: string[];
 }
@@ -31,7 +31,7 @@ export interface UiComponent {
 export interface UiToken {
   /** `--color-primary`, `$spacing`, `@radius`… */
   name: string;
-  /** Sélecteur où la variable est déclarée (`:root`, `[data-theme=dark]`…), vide au niveau racine (SCSS/LESS). */
+  /** Selector declaring the variable (`:root`, `[data-theme=dark]`…), empty at root level (SCSS/LESS). */
   scope?: string;
   before?: string;
   after?: string;
@@ -40,10 +40,10 @@ export interface UiToken {
 export interface UiStyleChange {
   file: string;
   status: 'added' | 'modified' | 'deleted';
-  /** Sélecteurs / variables CSS touchés. */
+  /** CSS selectors / variables touched. */
   selectors: string[];
   tokens: UiToken[];
-  /** Routes qui chargent (transitivement) cette feuille de style (même format que `UiComponent.usedBy`). */
+  /** Routes loading this stylesheet (transitively), same format as `UiComponent.usedBy`. */
   usedBy?: string[];
 }
 
@@ -55,20 +55,20 @@ export interface Region {
 }
 
 export interface Screenshot {
-  id: string; // `${route}@${viewport}` normalisé
+  id: string; // normalized `${route}@${viewport}`
   route: string;
   viewport: string;
   width: number;
   height: number;
-  /** Chemins relatifs au rapport (dossier `shots/`). */
+  /** Paths relative to the report (`shots/` folder). */
   base?: string;
   head?: string;
   diff?: string;
-  /** Ratio de pixels différents (0..1). */
+  /** Ratio of differing pixels (0..1). */
   mismatch: number;
   regions: Region[];
   status: 'changed' | 'unchanged' | 'added' | 'removed';
-  /** Erreur de capture (HTTP 500, délai dépassé…) côté base ou head. */
+  /** Capture error (HTTP 500, timeout…) on the base or head side. */
   error?: string;
 }
 

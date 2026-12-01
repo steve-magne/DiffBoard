@@ -1,62 +1,59 @@
 # FAQ
 
-### DiffBoard utilise-t-il une IA pour analyser mes PR ?
+### Does DiffBoard use AI to analyze my PRs?
 
-Non. Chaque rapport est calculé par des scripts déterministes : mêmes commits, même rapport à l'octet près, sans coût
-par PR ni envoi de code à un service externe. Un agent IA peut **optionnellement** enrichir la cartographie une fois
-(noms, descriptions, zones critiques, règles) grâce à la skill `skills/diffboard-map` ; c'est un fichier YAML versionné
-que vous relisez comme du code.
+No. Every report is computed by deterministic scripts: same commits, same report byte for byte, with no per-PR cost
+and no code sent to an external service. An AI agent can **optionally** enrich the project map once (names,
+descriptions, critical areas, rules) thanks to the `skills/diffboard-map` skill; the map is a versioned YAML file that
+you review like code.
 
-### Faut-il une cartographie pour commencer ?
+### Do I need a project map to get started?
 
-Non. Sans `.diffboard/map.yml`, DiffBoard détecte les modules à la volée (workspaces, dossiers `src/*`, conventions).
-Le rapport le signale et vous invite à lancer `diffboard init` : une cartographie relue rend l'onglet Architecture
-nettement plus parlant (noms, descriptions, règles de couches).
+No. Without `.diffboard/map.yml`, DiffBoard detects modules on the fly (workspaces, `src/*` folders, conventions).
+The report says so and invites you to run `diffboard init`: a reviewed map makes the Architecture tab far more telling
+(names, descriptions, layer rules).
 
-### Le rapport remplace-t-il la revue de code ?
+### Does the report replace code review?
 
-Non : il l'oriente. Il dit où regarder en premier (contrats, données, zones critiques), ce qui a des effets de bord
-(modules impactés, pages touchées, colonnes supprimées encore lues) et ce qu'on peut survoler. La décision reste
-humaine.
+No: it steers it. It says where to look first (contracts, data, critical areas), what has side effects (impacted
+modules, touched pages, dropped columns still read) and what can be skimmed. The decision stays human.
 
-### Quelle est la précision de l'analyse ?
+### How accurate is the analysis?
 
-L'analyse est lexicale (expressions régulières), pas sémantique : elle est rapide, multi-langages et sans
-configuration, mais peut manquer des imports calculés, de l'injection de dépendances ou des routes générées
-dynamiquement. Les constats sont formulés pour être vérifiés en un coup d'œil (fichier, ligne, extrait). Les sources
-de faux positifs connues sont marquées `ponytail:` dans le code.
+The analysis is lexical (regular expressions), not semantic: it is fast, multi-language and needs no configuration, but
+may miss computed imports, dependency injection or dynamically generated routes. Findings are worded so they can be
+checked at a glance (file, line, excerpt). Known sources of false positives are marked `ponytail:` in the code.
 
-### Mon code est-il publié quelque part ?
+### Is my code published anywhere?
 
-Seulement là où vous le décidez. En mode `deploy: auto`, un dépôt privé reçoit son rapport en **artefact** de
-l'exécution, et un dépôt public sur GitHub Pages. Les secrets reconnus sont masqués dans les constats comme dans le
-diff de l'onglet Fichiers, et les valeurs d'un `.env` versionné y apparaissent sous la forme `CLÉ=****`. Le reste du
-diff figure en clair, y compris un secret dont le format n'est pas reconnu : hébergez le rapport avec la même
-visibilité que le code. Les identifiants d'une URL de remote (`https://jeton@forge/…`) sont retirés.
+Only where you decide. In `deploy: auto` mode, a private repository gets its report as a run **artifact**, and a public
+repository on GitHub Pages. Recognized secrets are masked in the findings as well as in the diff of the Files tab, and
+the values of a versioned `.env` appear as `KEY=****`. The rest of the diff appears in clear text, including a secret
+whose format is not recognized: host the report with the same visibility as the code. The credentials of a remote URL
+(`https://token@forge/…`) are stripped.
 
-### Les captures d'écran sont-elles obligatoires ?
+### Are screenshots mandatory?
 
-Non. Sans captures, l'onglet Interface liste déjà les pages et composants impactés, les props et variables CSS
-modifiées. Les captures demandent de pouvoir démarrer l'application en CI : voir [ui-captures.md](ui-captures.md).
+No. Without screenshots, the UI tab already lists the impacted pages and components, the modified props and CSS
+variables. Screenshots require being able to start the application in CI: see [ui-captures.md](ui-captures.md).
 
-### Comment bloquer une PR trop risquée ?
+### How do I block a PR that is too risky?
 
-`fail-on: high` (action) ou `diffboard report --fail-on high` (CLI, code de sortie 2). Le rapport et le commentaire
-sont publiés avant l'échec. Ajustez les seuils dans `.diffboard/config.yml` (`risk.thresholds`).
+`fail-on: high` (action) or `diffboard report --fail-on high` (CLI, exit code 2). The report and the comment are
+published before the failure. Adjust the thresholds in `.diffboard/config.yml` (`risk.thresholds`).
 
-### Ça marche avec GitLab, Bitbucket, Azure DevOps ?
+### Does it work with GitLab, Bitbucket, Azure DevOps?
 
-La CLI et le rapport oui : ils ne dépendent que de git. Seul le commentaire automatique (`diffboard comment`) cible
-GitHub. Voir l'exemple GitLab CI dans [github-action.md](github-action.md).
+The CLI and the report do: they only depend on git. Only the automatic comment (`diffboard comment`) targets GitHub.
+See the GitLab CI example in [github-action.md](github-action.md).
 
-### Et les très gros dépôts ou très grosses PR ?
+### What about very large repositories or very large PRs?
 
-Le graphe d'imports du head est construit en lisant tous les fichiers source en un seul `git cat-file --batch`, et
-celui de la base uniquement pour les fichiers modifiés. Les hunks affichés sont plafonnés (`limits.maxDiffLinesPerFile`,
-`limits.maxDiffLines`) ; l'analyse, elle, porte sur tout le diff : un secret ou un `.only` au-delà de la limite est
-signalé.
+The import graph of the head is built by reading all source files in a single `git cat-file --batch`, and the one of
+the base only for modified files. Displayed hunks are capped (`limits.maxDiffLinesPerFile`, `limits.maxDiffLines`);
+the analysis covers the whole diff: a secret or a `.only` beyond the limit is flagged.
 
-### Pourquoi l'interface est-elle en français ?
+### Which languages are the reports available in?
 
-DiffBoard est né dans une équipe francophone. Les textes sont centralisés (libellés dans `viewer/src/format.ts` et dans
-chaque analyseur) ; une traduction est bienvenue (voir [CONTRIBUTING.md](../CONTRIBUTING.md)).
+English (default) and French (`lang: fr` in `.diffboard/config.yml`, `--lang fr`, or the `lang` input of the action).
+A new language is welcome (see [CONTRIBUTING.md](../CONTRIBUTING.md)).

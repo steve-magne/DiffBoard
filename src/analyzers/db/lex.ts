@@ -1,6 +1,6 @@
-// Outils lexicaux partagés par les parseurs de migrations (SQL, Ruby, Python, JS/TS).
-// ponytail: analyse lexicale (pas d'AST) — suffisante pour du code de migration, généralement
-// très régulier ; un vrai parseur par langage serait la piste si des cas exotiques remontent.
+// Lexical tools shared by the migration parsers (SQL, Ruby, Python, JS/TS).
+// ponytail: lexical analysis (no AST) — enough for migration code, usually very regular;
+// a real per-language parser would be the way if exotic cases come up.
 
 export type Lang = 'sql' | 'js' | 'py' | 'rb';
 
@@ -9,7 +9,7 @@ const CLOSE: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 
 export const isQuote = (c: string, lang: Lang) => QUOTES[lang].includes(c);
 
-/** Index juste après la chaîne littérale qui commence en `i`. */
+/** Index right after the string literal starting at `i`. */
 export function skipString(s: string, i: number, lang: Lang, backslash = lang !== 'sql'): number {
   const q = s[i];
   if (lang === 'py' && s.startsWith(q.repeat(3), i)) {
@@ -39,7 +39,7 @@ export function skipString(s: string, i: number, lang: Lang, backslash = lang !=
   return s.length;
 }
 
-/** Index du commentaire terminé (ou -1 si `i` n'ouvre pas de commentaire). */
+/** Index of the finished comment (or -1 if `i` does not open a comment). */
 function skipComment(s: string, i: number, lang: Lang): number {
   const c = s[i];
   const d = s[i + 1];
@@ -57,7 +57,7 @@ function skipComment(s: string, i: number, lang: Lang): number {
   return -1;
 }
 
-/** Index du caractère fermant qui correspond à l'ouvrant `(`, `[` ou `{` situé en `i` (s.length si absent). */
+/** Index of the closing character matching the `(`, `[` or `{` opening at `i` (s.length if absent). */
 export function matching(s: string, i: number, lang: Lang): number {
   const stack = [CLOSE[s[i]]];
   let j = i + 1;
@@ -82,7 +82,7 @@ export function matching(s: string, i: number, lang: Lang): number {
   return s.length;
 }
 
-/** Remplace les commentaires par des espaces (les sauts de ligne sont conservés : index et lignes restent valides). */
+/** Replaces comments with spaces (line breaks are kept: indexes and lines remain valid). */
 export function stripComments(s: string, lang: Lang): string {
   let out = '';
   let i = 0;
@@ -94,7 +94,7 @@ export function stripComments(s: string, lang: Lang): string {
       i = e;
       continue;
     }
-    // Ruby : `#` dans `#{…}` n'apparaît que dans les chaînes (déjà sautées).
+    // Ruby: `#` in `#{…}` only appears inside strings (already skipped).
     const k = skipComment(s, i, lang);
     if (k >= 0) {
       out += s.slice(i, k).replace(/[^\n]/g, ' ');
@@ -107,7 +107,7 @@ export function stripComments(s: string, lang: Lang): string {
   return out;
 }
 
-/** Découpe au séparateur de premier niveau (hors chaînes, parenthèses, crochets, accolades). */
+/** Splits on the top-level separator (outside strings, parentheses, brackets, braces). */
 export function splitTop(s: string, lang: Lang, sep = ','): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -131,7 +131,7 @@ export function splitTop(s: string, lang: Lang, sep = ','): string[] {
   return parts.map((p) => p.trim()).filter(Boolean);
 }
 
-/** Contenu d'une suite de littéraux chaîne (`'a'`, `"b" "c"`, `'a' + 'b'`, `:sym`, `r"…"`), sinon undefined. */
+/** Content of a sequence of string literals (`'a'`, `"b" "c"`, `'a' + 'b'`, `:sym`, `r"…"`), else undefined. */
 export function literal(raw: string | undefined, lang: Lang): string | undefined {
   if (raw === undefined) return undefined;
   let s = raw.trim();
@@ -162,7 +162,7 @@ function unescape(body: string, q: string, lang: Lang): string {
   return body.replace(/\\(.)/g, (_m, c: string) => (c === 'n' ? '\n' : c === 't' ? '\t' : c));
 }
 
-/** Valeur simple d'un argument : chaîne, symbole, booléen, nombre ou nil/None/null → texte brut sinon. */
+/** Simple value of an argument: string, symbol, boolean, number or nil/None/null → raw text otherwise. */
 export function scalar(raw: string | undefined, lang: Lang): string | undefined {
   if (raw === undefined) return undefined;
   const lit = literal(raw, lang);
@@ -172,7 +172,7 @@ export function scalar(raw: string | undefined, lang: Lang): string | undefined 
 export const isTrue = (raw: string | undefined) => raw !== undefined && /^(true|True)$/.test(raw.trim());
 export const isNullish = (raw: string | undefined) => raw === undefined || /^(nil|None|null|undefined)$/.test(raw.trim());
 
-/** Liste littérale `[a, b]` / `(a, b)` / `%w[a b]` → éléments (littéraux résolus). Un scalaire seul → [scalaire]. */
+/** Literal list `[a, b]` / `(a, b)` / `%w[a b]` → items (literals resolved). A lone scalar → [scalar]. */
 export function list(raw: string | undefined, lang: Lang): string[] {
   if (raw === undefined) return [];
   const s = raw.trim();
@@ -188,11 +188,11 @@ export function list(raw: string | undefined, lang: Lang): string[] {
 export interface Args {
   /** Arguments positionnels (texte brut). */
   pos: string[];
-  /** Arguments nommés (texte brut de la valeur). */
+  /** Named arguments (raw text of the value). */
   kw: Record<string, string>;
 }
 
-/** Arguments d'un appel : `a, b, key: v` (Ruby), `a, key=v` (Python), `a, { key: v }` (JS : l'objet reste positionnel). */
+/** Arguments of a call: `a, b, key: v` (Ruby), `a, key=v` (Python), `a, { key: v }` (JS: the object stays positional). */
 export function parseArgs(s: string, lang: Lang): Args {
   const pos: string[] = [];
   const kw: Record<string, string> = {};
@@ -210,7 +210,7 @@ export function parseArgs(s: string, lang: Lang): Args {
   return { pos, kw };
 }
 
-/** Propriétés d'un objet littéral JS `{ a: 1, 'b': x }` (texte brut des valeurs). */
+/** Properties of a JS object literal `{ a: 1, 'b': x }` (raw text of values). */
 export function jsObject(raw: string | undefined): Record<string, string> | undefined {
   if (!raw) return undefined;
   const s = raw.trim();
@@ -226,7 +226,7 @@ export function jsObject(raw: string | undefined): Record<string, string> | unde
   return out;
 }
 
-/** Index du premier `ch` de premier niveau (-1 si absent). */
+/** Index of the first top-level `ch` (-1 if absent). */
 export function topIndex(s: string, ch: string, lang: Lang): number {
   let depth = 0;
   let i = 0;
@@ -246,17 +246,17 @@ export function topIndex(s: string, ch: string, lang: Lang): number {
 
 export interface Call {
   name: string;
-  /** Texte entre les parenthèses. */
+  /** Text between the parentheses. */
   args: string;
   index: number;
-  /** Index juste après la parenthèse fermante. */
+  /** Index right after the closing parenthesis. */
   end: number;
   line: number;
 }
 
 /**
- * Appels `nom(…)` dont le nom correspond à `pattern` (groupe 1 = nom). Le motif doit se terminer juste avant
- * la parenthèse ouvrante (espaces tolérés).
+  * `name(…)` calls whose name matches `pattern` (group 1 = name). The pattern must end right before the opening
+  * parenthesis (spaces tolerated).
  */
 export function findCalls(text: string, pattern: RegExp, lang: Lang, lineOf = lineIndex(text)): Call[] {
   const re = new RegExp(`${pattern.source}\\s*\\(`, pattern.flags.includes('g') ? pattern.flags : pattern.flags + 'g');
@@ -271,7 +271,7 @@ export function findCalls(text: string, pattern: RegExp, lang: Lang, lineOf = li
   return calls;
 }
 
-/** Fonction index → numéro de ligne (1-based), par recherche dichotomique. */
+/** Function index → line number (1-based), by binary search. */
 export function lineIndex(text: string): (index: number) => number {
   const starts = [0];
   for (let i = 0; i < text.length; i++) if (text[i] === '\n') starts.push(i + 1);
@@ -288,9 +288,9 @@ export function lineIndex(text: string): (index: number) => number {
 }
 
 /**
- * Partie « montante » d'un fichier de migration : du marqueur `up` jusqu'au marqueur `down`.
- * Les migrations réversibles décrivent aussi le retour arrière, qu'il ne faut ni rejouer ni signaler.
- * Le texte retiré est remplacé par des espaces pour conserver les numéros de ligne.
+  * “Up” part of a migration file: from the `up` marker to the `down` marker.
+  * Reversible migrations also describe the rollback, which must be neither replayed nor flagged.
+  * The removed text is replaced with spaces to keep line numbers.
  */
 export function upSection(text: string, up: RegExp | undefined, down: RegExp): string {
   const d = down.exec(text);

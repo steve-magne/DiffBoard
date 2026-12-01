@@ -1,204 +1,198 @@
 ---
 name: diffboard-map
 description: >-
-  Enrichit une fois la cartographie DiffBoard d'un dépôt (.diffboard/map.yml) à partir de l'exploration du code :
-  noms et descriptions des modules, couches, zones critiques, responsables (CODEOWNERS) et règles de dépendances.
-  À utiliser quand l'utilisateur demande d'initialiser, enrichir, compléter, réorganiser ou corriger la cartographie
-  DiffBoard, juste après « diffboard init », ou quand « diffboard map » signale des modules sans description ou une
-  couverture faible. Ne sert pas à produire les rapports de PR, qui restent 100 % déterministes.
+  Enriches a repository's DiffBoard project map (.diffboard/map.yml) once, by exploring the code: module names and
+  descriptions, layers, critical areas, owners (CODEOWNERS) and dependency rules. Use when the user asks to initialize,
+  enrich, complete, reorganize or fix the DiffBoard map, right after "diffboard init", or when "diffboard map" reports
+  modules without description or low coverage. Not used to produce PR reports, which remain 100% deterministic.
 ---
 
-# Enrichir la cartographie DiffBoard
+# Enrich the DiffBoard project map
 
-DiffBoard génère pour chaque pull request un rapport d'impact **sans aucun appel à un LLM**. Pour parler le langage de
-l'équipe, il s'appuie sur une cartographie versionnée, `.diffboard/map.yml` : modules, couches, zones critiques et
-règles de dépendances. `diffboard init` en détecte une première version à partir de l'arborescence ; ton rôle est de la
-rendre juste et parlante, **une fois**. Ensuite, chaque rapport la relit telle quelle, de façon déterministe.
+For every pull request, DiffBoard generates an impact report **without any LLM call**. To speak the team's language, it
+relies on a versioned project map, `.diffboard/map.yml`: modules, layers, critical areas and dependency rules.
+`diffboard init` detects a first version from the directory tree; your role is to make it accurate and telling,
+**once**. Afterwards, every report reads it as is, deterministically.
 
-Ce que la cartographie change dans les rapports :
+What the map changes in reports:
 
-- les noms et descriptions des modules apparaissent dans l'onglet Architecture et le guide de revue ;
-- les couches structurent le graphe ; les `rules` produisent des alertes « dépendance interdite » ;
-- `critical` et `owners` augmentent le score de risque et indiquent qui doit relire ;
-- un fichier hors cartographie est signalé comme tel : une bonne couverture évite ce bruit.
+- module names and descriptions appear in the Architecture tab and the review guide;
+- layers structure the graph; `rules` produce "forbidden dependency" alerts;
+- `critical` and `owners` raise the risk score and say who should review;
+- an unmapped file is flagged as such: good coverage avoids that noise.
 
-## Règles d'or
+## Golden rules
 
-1. **N'invente jamais de chemin.** Chaque glob de `paths` doit correspondre à des fichiers suivis : vérifie avec
-   `git ls-files '<glob>'` (une ligne au moins). Pas de module « prévu pour plus tard ».
-2. **Garde les ids stables.** Les ids existants sont référencés par les règles et par l'historique des rapports : ne
-   les renomme pas, même s'ils sont imparfaits ; change plutôt `name`. Nouveaux ids : kebab-case dérivé du chemin
-   (`billing-api`, `web-checkout`).
-3. **Ne modifie que `.diffboard/`.** Pas de changement de code, pas de dépendance ajoutée, pas de commit sans accord.
-4. **Décris ce que tu as lu.** Une description vient de fichiers ouverts (README, points d'entrée, exports), pas du
-   nom du dossier. Si tu n'es pas sûr, écris moins plutôt que faux.
-5. **Aucun secret** dans la cartographie : ni valeur d'environnement, ni URL interne sensible.
-6. Rédige en français, sauf si le projet est documenté dans une autre langue (suis alors celle du README).
+1. **Never invent a path.** Every `paths` glob must match tracked files: check with `git ls-files '<glob>'` (at least
+   one line). No module "planned for later".
+2. **Keep ids stable.** Existing ids are referenced by rules and by the report history: do not rename them, even if
+   imperfect; change `name` instead. New ids: kebab-case derived from the path (`billing-api`, `web-checkout`).
+3. **Only modify `.diffboard/`.** No code change, no added dependency, no commit without consent.
+4. **Describe what you have read.** A description comes from opened files (README, entry points, exports), not from the
+   folder name. If unsure, write less rather than wrong.
+5. **No secret** in the map: neither environment values nor sensitive internal URLs.
+6. Write in English, unless the project is documented in another language (then follow the README's).
 
-## Commande DiffBoard
+## DiffBoard command
 
-Utilise `npx diffboard` si DiffBoard est installé dans le projet, sinon `npx --yes diffboard`.
-Les exemples ci-dessous écrivent `npx diffboard`.
+Use `npx diffboard` if DiffBoard is installed in the project, else `npx --yes diffboard`.
+The examples below write `npx diffboard`.
 
-## Étapes
+## Steps
 
-### 1. État des lieux
+### 1. Take stock
 
 ```bash
 ls .diffboard/ 2>/dev/null
 ```
 
-- Pas de `.diffboard/map.yml` : lance `npx diffboard init` (sans `--force`, qui écraserait un travail existant).
-- Cartographie existante : lance `npx diffboard map --update` pour ajouter les répertoires non couverts sans toucher
-  aux modules existants.
+- No `.diffboard/map.yml`: run `npx diffboard init` (without `--force`, which would overwrite existing work).
+- Existing map: run `npx diffboard map --update` to add the uncovered directories without touching existing modules.
 
-Puis note la situation de départ :
+Then note the starting situation:
 
 ```bash
 npx diffboard map
 ```
 
-La commande liste chaque module (nombre de fichiers, couche, `critique`, `sans description`), la couverture et les
-erreurs (`✖`). Un `!` devant un module signale qu'aucun fichier ne lui est rattaché.
+The command lists each module (file count, layer, `critical`, `no description`), the coverage and the errors (`✖`). A
+`!` in front of a module means no file is assigned to it.
 
-### 2. Explorer le code
+### 2. Explore the code
 
-- Lis le README, `docs/`, les ADR et les manifestes (`package.json` et workspaces, `pyproject.toml`, `go.mod`,
+- Read the README, `docs/`, ADRs and manifests (`package.json` and workspaces, `pyproject.toml`, `go.mod`,
   `Cargo.toml`, `pom.xml`…).
-- Survole l'arborescence : `git ls-files | cut -d/ -f1-3 | sort | uniq -c | sort -rn | head -60`.
-- Pour chaque module, ouvre 2 à 5 fichiers représentatifs : point d'entrée, fichier `index`, exports principaux,
-  modèles de données, routes.
-- Pour voir les dépendances réelles entre modules, prends un instantané du répertoire de travail et génère un rapport
-  à diff vide (la cartographie en cours d'édition est prise en compte) :
+- Skim the tree: `git ls-files | cut -d/ -f1-3 | sort | uniq -c | sort -rn | head -60`.
+- For each module, open 2 to 5 representative files: entry point, `index` file, main exports, data models, routes.
+- To see the real dependencies between modules, take a snapshot of the working directory and generate an empty-diff
+  report (the map being edited is taken into account):
 
 ```bash
-git add .diffboard/                      # indexe la cartographie, sans commit
-SNAP="$(git stash create)"; SNAP="${SNAP:-HEAD}"   # commit temporaire : ni fichier ni pile de stash modifiés
+git add .diffboard/                      # stages the map, without committing
+SNAP="$(git stash create)"; SNAP="${SNAP:-HEAD}"   # temporary commit: neither files nor the stash stack change
 OUT="$(mktemp -d)"
 npx diffboard report --base "$SNAP" --head "$SNAP" --out "$OUT" --json "$OUT/report.json" --quiet
 node -e '
 const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-for (const m of r.architecture.modules) console.log(`${m.id.padEnd(28)} ${String(m.fileCount).padStart(5)} fichiers · entrant ${m.fanIn} · sortant ${m.fanOut}`);
+for (const m of r.architecture.modules) console.log(`${m.id.padEnd(28)} ${String(m.fileCount).padStart(5)} files · fan-in ${m.fanIn} · fan-out ${m.fanOut}`);
 console.log("");
 for (const e of r.architecture.edges) console.log(`${e.from} → ${e.to} (${e.weight} import(s))${e.violation ? "  ✖ " + e.violation : ""}`);
 ' "$OUT/report.json"
 ```
 
-Relance ce bloc après chaque modification importante de la cartographie.
+Run this block again after every significant change to the map.
 
 ### 3. Modules
 
-Pour chaque module :
+For each module:
 
-- `name` : 2 à 4 mots, dans le vocabulaire métier de l'équipe (« Paiements », « Catalogue produits », « Client API
-  généré »), pas le nom du dossier.
-- `description` : 1 à 2 phrases. Sa responsabilité, les données qu'il manipule et, si utile, avec qui il échange.
-  Exemple : « Calcule les remises et les échéances de paiement. Lit les commandes et les codes promo, écrit les
-  échéanciers. »
-- `layer` : l'id d'une couche déclarée (étape 4).
-- **Découper** un module trop gros (au-delà d'environ 150 fichiers, ou plusieurs responsabilités distinctes) en
-  sous-modules par sous-répertoire. Le glob le plus spécifique gagne : tu peux déclarer `src/billing/**` à côté d'un
-  module `src/**` sans modifier ce dernier.
-- **Fusionner** les modules minuscules (1 ou 2 fichiers) dans le module voisin de même responsabilité ; garde l'id du
-  module conservé et ajoute les chemins du module absorbé à ses `paths`.
-- Fichiers épars à la racine ou outillage : rattache-les à un module `infra` ou `tooling` plutôt que de les laisser
-  hors cartographie.
+- `name`: 2 to 4 words, in the team's business vocabulary ("Payments", "Product catalog", "Generated API client"), not
+  the folder name.
+- `description`: 1 to 2 sentences. Its responsibility, the data it handles and, if useful, who it exchanges with.
+  Example: "Computes discounts and payment instalments. Reads orders and promo codes, writes the schedules."
+- `layer`: the id of a declared layer (step 4).
+- **Split** a module that is too big (beyond about 150 files, or several distinct responsibilities) into submodules by
+  subdirectory. The most specific glob wins: you can declare `src/billing/**` next to a `src/**` module without
+  modifying the latter.
+- **Merge** tiny modules (1 or 2 files) into the neighboring module with the same responsibility; keep the id of the
+  remaining module and add the paths of the absorbed one to its `paths`.
+- Scattered root files or tooling: attach them to an `infra` or `tooling` module rather than leaving them unmapped.
 
-### 4. Couches
+### 4. Layers
 
-Couches par défaut, de haut en bas : `ui`, `api`, `domain`, `data`, `shared`, `infra`, `tests`, `docs`. Conserve celles
-qui servent, retire celles qu'aucun module n'utilise, n'en ajoute que si l'architecture l'impose (ex. `workers`,
-`mobile`). L'ordre de `layers` est l'ordre d'affichage du graphe.
+Default layers, from top to bottom: `ui`, `api`, `domain`, `data`, `shared`, `infra`, `tests`, `docs`. Keep the useful
+ones, remove those no module uses, add some only if the architecture requires it (e.g. `workers`, `mobile`). The order
+of `layers` is the display order of the graph.
 
-### 5. Zones critiques et responsables
+### 5. Critical areas and owners
 
-- `critical: true` sur les modules dont une erreur coûte cher : authentification, autorisations, paiement,
-  facturation, données personnelles, cryptographie, migrations de production.
-- `critical:` (liste de globs à la racine du fichier) pour des fichiers précis hors de ces modules, ex.
+- `critical: true` on modules where a mistake is expensive: authentication, authorization, payment, billing, personal
+  data, cryptography, production migrations.
+- `critical:` (list of globs at the root of the file) for specific files outside those modules, e.g.
   `src/config/security.ts`.
-- `owners` depuis `CODEOWNERS` (`.github/CODEOWNERS`, `CODEOWNERS` ou `docs/CODEOWNERS`) : pour chaque module, les
-  propriétaires de la dernière règle qui couvre ses chemins (sémantique CODEOWNERS). Sans CODEOWNERS, n'invente pas
-  d'équipe : laisse `owners` absent.
+- `owners` from `CODEOWNERS` (`.github/CODEOWNERS`, `CODEOWNERS` or `docs/CODEOWNERS`): for each module, the owners of
+  the last rule covering its paths (CODEOWNERS semantics). Without CODEOWNERS, do not invent a team: leave `owners`
+  out.
 
-### 6. Règles de dépendances
+### 6. Dependency rules
 
-Propose des règles **cohérentes avec le graphe actuel** (étape 2) : une règle déjà violée aujourd'hui produirait une
-alerte sur chaque PR qui touche ces fichiers. Si une violation existe, signale-la à l'utilisateur et laisse-le choisir :
-corriger le code plus tard, ajouter une exception `allow: true`, ou renoncer à la règle.
+Suggest rules **consistent with the current graph** (step 2): a rule already violated today would raise an alert on
+every PR touching those files. If a violation exists, report it to the user and let them choose: fix the code later,
+add an `allow: true` exception, or drop the rule.
 
-- `from` et `to` sont des ids de couche ou de module ; la règle la plus spécifique gagne (module > couche).
-- Chaque règle a une `reason` courte, lisible par un relecteur.
-- Une règle `allow: true` entre deux modules crée une exception à un interdit entre leurs couches.
+- `from` and `to` are layer or module ids; the most specific rule wins (module > layer).
+- Each rule has a short `reason`, readable by a reviewer.
+- An `allow: true` rule between two modules creates an exception to a ban between their layers.
 
-Règles typiques (à adapter) :
+Typical rules (to adapt):
 
 ```yaml
 rules:
-  - { from: ui, to: data, reason: "L'interface passe par l'API ou les services, jamais directement par la base." }
-  - { from: domain, to: ui, reason: "Le domaine ne dépend pas de l'interface." }
-  - { from: data, to: api, reason: "La couche de données ne connaît pas le transport HTTP." }
-  - { from: shared, to: domain, reason: "Les utilitaires partagés restent sans logique métier." }
+  - { from: ui, to: data, reason: "The UI goes through the API or services, never straight to the database." }
+  - { from: domain, to: ui, reason: "The domain does not depend on the UI." }
+  - { from: data, to: api, reason: "The data layer knows nothing about HTTP transport." }
+  - { from: shared, to: domain, reason: "Shared utilities stay free of business logic." }
 ```
 
-### 7. Valider
+### 7. Validate
 
 ```bash
 npx diffboard map
 ```
 
-Itère jusqu'à obtenir : code de sortie 0, aucune ligne `✖`, aucun module marqué `!`, aucun `sans description`, et
-une couverture d'au moins 95 % (le reste doit être justifiable : fichiers racine, assets). Vérifie que le YAML reste
-lisible : une ligne par module en style `{ … }` ou en bloc, de façon homogène.
+Iterate until you get: exit code 0, no `✖` line, no module marked `!`, no `no description`, and at least 95% coverage
+(the rest must be justifiable: root files, assets). Check that the YAML stays readable: one line per module in `{ … }`
+style or block style, consistently.
 
-Tu peux montrer le résultat sur la branche courante : `npx diffboard report --open`.
+You can show the result on the current branch: `npx diffboard report --open`.
 
-### 8. Conclure
+### 8. Wrap up
 
-Résume à l'utilisateur : modules renommés, décrits, découpés ou fusionnés ; zones critiques et responsables ; règles
-proposées et violations existantes repérées. Puis **propose** (sans l'exécuter) un commit :
+Summarize for the user: modules renamed, described, split or merged; critical areas and owners; suggested rules and
+existing violations spotted. Then **suggest** (without running it) a commit:
 
 ```bash
-git add .diffboard/ && git commit -m "chore(diffboard): enrichir la cartographie"
+git add .diffboard/ && git commit -m "chore(diffboard): enrich the project map"
 ```
 
-## Format de référence
+## Reference format
 
 ```yaml
 version: 1
 project:
   name: acme-shop
-  description: Boutique en ligne (Next.js, Prisma, Stripe)
+  description: Online shop (Next.js, Prisma, Stripe)
 layers:
-  - { id: ui, name: Interface }
+  - { id: ui, name: UI }
   - { id: api, name: API }
-  - { id: domain, name: Domaine }
-  - { id: data, name: Données }
+  - { id: domain, name: Domain }
+  - { id: data, name: Data }
 modules:
   - id: payments
-    name: Paiements
+    name: Payments
     layer: domain
     paths: ["services/payments.ts", "services/payments/**"]
-    description: Intégration Stripe (intentions de paiement, remboursements, webhooks).
+    description: Stripe integration (payment intents, refunds, webhooks).
     owners: ["@acme/payments"]
     critical: true
   - id: components
-    name: Composants
+    name: Components
     layer: ui
     paths: ["components/**"]
-    description: Composants React réutilisables du design system.
+    description: Reusable React components of the design system.
 rules:
-  - { from: ui, to: data, reason: "L'interface passe par l'API ou les services." }
+  - { from: ui, to: data, reason: "The UI goes through the API or services." }
 critical:
   - "src/config/security.ts"
 ```
 
-- `paths` : globs picomatch ; un chemin sans joker couvre le fichier ou tout le répertoire (`src/api` = `src/api/**`).
-- Référence complète : `docs/configuration.md` du dépôt DiffBoard.
+- `paths`: picomatch globs; a path without wildcard covers the file or the whole directory (`src/api` = `src/api/**`).
+- Full reference: `docs/configuration.md` of the DiffBoard repository.
 
-## Ce que cette skill ne fait pas
+## What this skill does not do
 
-- Elle ne génère pas les rapports de PR : ils sont produits par des scripts déterministes, sans LLM, sans réseau.
-- Elle n'a pas à être relancée à chaque PR. Refais-la après une réorganisation importante ; entre-temps,
-  `npx diffboard map --update` suffit pour les nouveaux répertoires.
-- Une PR qui assouplit plus tard la cartographie (règle supprimée, exception ajoutée, zone critique retirée) est
-  signalée dans son rapport : la cartographie est un garde-fou relu comme du code.
+- It does not generate PR reports: those are produced by deterministic scripts, without LLM or network.
+- It does not have to be run on every PR. Redo it after a major reorganization; in between,
+  `npx diffboard map --update` is enough for new directories.
+- A PR that later relaxes the map (rule removed, exception added, critical area dropped) is flagged in its report: the
+  map is a guardrail reviewed like code.

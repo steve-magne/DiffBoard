@@ -13,19 +13,19 @@ import { compareImages } from '../visual.js';
 import { cmp, finding, uniqueFindings } from './util.js';
 import { count as plural, tr } from '../i18n.js';
 
-// Spectre « interface » : pages (routes) touchées directement ou via le graphe d'imports, composants
-// et leurs props, feuilles de style et variables CSS, comparaison des captures d'écran base/head.
-// Tout est lexical (regex) et déterministe. ponytail: pas d'AST ; les déclarations exotiques
-// (props calculées, routes générées dynamiquement) sont manquées — passer à un parseur si besoin.
+// “UI” spectrum: pages (routes) touched directly or through the import graph, components and their
+// props, stylesheets and CSS variables, comparison of base/head screenshots.
+// Everything is lexical (regex) and deterministic. ponytail: no AST; exotic declarations (computed
+// props, dynamically generated routes) are missed — switch to a parser if needed.
 
 const UI_KINDS = new Set<FileKind>(['source', 'style', 'i18n', 'asset']);
 const MAX_VIA = 5;
 const MAX_SELECTORS = 40;
 const BFS_LIMIT = 50_000;
 /**
- * Nombre de pixels différents au-delà duquel une capture est « changée » (pixelmatch ignore déjà l'anticrénelage).
- * Plancher absolu et non ratio : un prix ou un mot modifié ne pèse que quelques centaines de pixels sur une pleine page.
- * ponytail: plancher fixe ; rendre configurable (ui.minDiffPixels) si un rendu bruité le dépasse.
+  * Number of differing pixels beyond which a screenshot is “changed” (pixelmatch already ignores anti-aliasing).
+  * Absolute floor rather than ratio: a changed price or word only weighs a few hundred pixels on a full page.
+  * ponytail: fixed floor; make it configurable (ui.minDiffPixels) if a noisy rendering exceeds it.
  */
 const MIN_CHANGED_PIXELS = 10;
 const VERY_DIFFERENT_RATIO = 0.05;
@@ -53,9 +53,9 @@ const FRAMEWORK_FILES: [RegExp, string][] = [
   [/(^|\/)astro\.config\.[cm]?[jt]s$/, 'Astro'], [/(^|\/)angular\.json$/, 'Angular'], [/(^|\/)remix\.config\.[cm]?js$/, 'Remix'],
   [/(^|\/)gatsby-config\.[cm]?[jt]s$/, 'Gatsby'],
 ];
-/** Frameworks qui définissent leurs routes : les fichiers HTML ne sont alors pas des pages. */
+/** Frameworks defining their routes: HTML files are then not pages. */
 const ROUTING = new Set(['Next.js', 'Nuxt', 'SvelteKit', 'Remix', 'Astro', 'Gatsby', 'Angular', 'React Router', 'Vue Router']);
-/** Routeurs configurés dans le code (`{ path, component }`, `<Route path element>`). */
+/** Routers configured in code (`{ path, component }`, `<Route path element>`). */
 const CONFIG_ROUTERS = new Set(['React Router', 'Vue Router', 'Angular']);
 const IGNORED = /(^|\/)(node_modules|\.next|\.nuxt|\.svelte-kit|\.output|dist|build|coverage)\//;
 
@@ -80,13 +80,13 @@ function detectFrameworks(ctx: AnalysisContext): Set<string> {
 
 interface RouteDef {
   route: string;
-  /** Application du monorepo qui déclare la route (`apps/admin`), absente hors monorepo. */
+  /** Monorepo application declaring the route (`apps/admin`), absent outside a monorepo. */
   app?: string;
   file: string;
-  /** Fichier principal de la route (page) ; sinon fichier annexe (loader SvelteKit…). */
+  /** Main file of the route (page); otherwise ancillary file (SvelteKit loader…). */
   primary: boolean;
 }
-/** Fichier qui enveloppe toutes les routes dont un fichier commence par `prefix` (layout, _app, root…). */
+/** File wrapping every route having a file starting with `prefix` (layout, _app, root…). */
 interface LayoutDef {
   file: string;
   prefix: string;
@@ -94,12 +94,12 @@ interface LayoutDef {
 interface Collected {
   defs: RouteDef[];
   layouts: LayoutDef[];
-  /** Dépendances implicites [dépendance, dépendant] (ex. `<script src>` d'une page HTML). */
+  /** Implicit dependencies [dependency, dependent] (e.g. `<script src>` of an HTML page). */
   edges: [string, string][];
   detected: Set<string>;
 }
 
-// Conventions avec ou sans `src/`, et dans un monorepo `apps/x/` ou `packages/x/`.
+// Conventions with or without `src/`, and inside an `apps/x/` or `packages/x/` monorepo.
 const P = '((?:(?:apps|packages)/[^/]+/)?(?:src/)?)';
 const conv = (body: string) => new RegExp(`^${P}${body}$`);
 const NEXT_PAGE = conv('app/(?:(.+)/)?page\\.(?:[jt]sx?|mdx)');
@@ -119,24 +119,24 @@ const TESTLIKE = /(^|\/)(__tests__|__mocks__|tests?|spec|e2e|cypress|fixtures)\/
 const ROUTER_HINT = /['"](?:react-router(?:-dom)?|vue-router|@angular\/router|@tanstack\/react-router)['"]/;
 
 const isGroup = (s: string) => /^\(.*\)$/.test(s);
-/** Application d'un monorepo contenant le fichier (`apps/admin/app/page.tsx` → `apps/admin`). */
+/** Monorepo application containing the file (`apps/admin/app/page.tsx` → `apps/admin`). */
 const appOf = (p: string) => /^((?:apps|packages)\/[^/]+)\//.exec(p)?.[1];
-/** Clé d'une route : deux applications d'un monorepo peuvent servir la même URL. */
+/** Key of a route: two applications of a monorepo may serve the same URL. */
 const routeKey = (app: string | undefined, route: string) => `${app ?? ''}\u0000${route}`;
-/** Libellé d'une route dans les listes (`usedBy`, constats) : `apps/admin:/settings` en monorepo, l'URL sinon. */
+/** Label of a route in lists (`usedBy`, findings): `apps/admin:/settings` in a monorepo, the URL otherwise. */
 const routeLabel = (app: string | undefined, route: string) => (app ? `${app}:${route}` : route);
 const toRoute = (segs: string[]) => `/${segs.filter(Boolean).join('/')}`;
 
 function remixDef(prefix: string, name: string, file: string, out: Collected) {
-  // Toute route Remix enveloppe ses enfants `parent.enfant` (routes imbriquées).
+  // Every Remix route wraps its `parent.child` children (nested routes).
   out.layouts.push({ file, prefix: `${prefix}app/routes/${name}.` });
   const segs = name.split('.');
   const last = segs[segs.length - 1];
-  if (last.startsWith('_') && last !== '_index') return; // layout sans chemin
+  if (last.startsWith('_') && last !== '_index') return; // pathless layout
   const route = toRoute(
     segs.map((s) => {
       let m: RegExpExecArray | null;
-      if (s.startsWith('_')) return ''; // _index, layout sans chemin
+      if (s.startsWith('_')) return ''; // _index, pathless layout
       if (s === '$') return '*';
       if ((m = /^\(\$(.+)\)$/.exec(s))) return `:${m[1]}?`;
       if ((m = /^\((.+)\)$/.exec(s))) return `${m[1]}?`;
@@ -147,13 +147,13 @@ function remixDef(prefix: string, name: string, file: string, out: Collected) {
   out.defs.push({ route, file, primary: true });
 }
 
-/** Routes et layouts déduits du seul chemin (conventions de fichiers). Retourne true si le fichier est concerné. */
+/** Routes and layouts inferred from the path alone (file conventions). Returns true if the file is concerned. */
 function conventionDefs(p: string, fw: Set<string>, out: Collected): boolean {
   let m: RegExpExecArray | null;
   const nextApp = fw.has('Next.js') || !fw.has('Remix');
   if (nextApp && (m = NEXT_PAGE.exec(p))) {
     const segs = (m[2] ?? '').split('/').filter(Boolean);
-    // Dossiers privés `_x` et routes interceptées `(.)x` : pas de page propre.
+    // Private `_x` folders and intercepted `(.)x` routes: no page of their own.
     if (segs.some((s) => s.startsWith('_') || (s.startsWith('(') && !isGroup(s)))) return true;
     out.defs.push({ route: toRoute(segs.filter((s) => !isGroup(s) && !s.startsWith('@'))), file: p, primary: true });
     out.detected.add('Next.js');
@@ -219,7 +219,7 @@ function conventionDefs(p: string, fw: Set<string>, out: Collected): boolean {
   return false;
 }
 
-/** Page HTML statique : retourne la racine servie (`public/`, `''`…) ou undefined si ce n'est pas une page. */
+/** Static HTML page: returns the served root (`public/`, `''`…) or undefined if it is not a page. */
 function htmlDef(p: string, out: Collected): string | undefined {
   const segs = p.split('/');
   let root = '';
@@ -231,7 +231,7 @@ function htmlDef(p: string, out: Collected): string | undefined {
   return root;
 }
 
-/** Scripts et feuilles de style référencés par une page HTML : dépendances implicites. */
+/** Scripts and stylesheets referenced by an HTML page: implicit dependencies. */
 function htmlEdges(file: string, root: string, content: string, paths: Set<string>): [string, string][] {
   const out: [string, string][] = [];
   for (const m of content.matchAll(/\b(?:src|href)\s*=\s*["']([^"'#?]+)/gi)) {
@@ -244,7 +244,7 @@ function htmlEdges(file: string, root: string, content: string, paths: Set<strin
   return out;
 }
 
-/** Remplace les commentaires par des espaces (positions et sauts de ligne conservés). */
+/** Replaces comments with spaces (positions and line breaks kept). */
 function blank(src: string, lineComments: boolean): string {
   const re = lineComments ? /\/\*[\s\S]*?\*\/|(?<![:\\])\/\/[^\n]*/g : /\/\*[\s\S]*?\*\//g;
   return src.replace(re, (m) => m.replace(/[^\n]/g, ' '));
@@ -252,11 +252,11 @@ function blank(src: string, lineComments: boolean): string {
 
 function normalizeRoutePath(raw: string): string | undefined {
   const r = raw.trim();
-  if (/^\/?\*{1,2}$/.test(r) || r.includes('${')) return undefined; // 404 attrape-tout, chemin calculé
+  if (/^\/?\*{1,2}$/.test(r) || r.includes('${')) return undefined; // catch-all 404, computed path
   return `/${r}`.replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1');
 }
 
-/** Routes déclarées dans le code (React Router, Vue Router, Angular) : chemin + composant importé. */
+/** Routes declared in code (React Router, Vue Router, Angular): path + imported component. */
 function configDefs(file: string, content: string, env: ResolverEnv): RouteDef[] {
   const text = blank(content, true);
   const imports = new Map<string, string>();
@@ -271,14 +271,14 @@ function configDefs(file: string, content: string, env: ResolverEnv): RouteDef[]
   for (const m of text.matchAll(lazy)) imports.set(m[1], m[2]);
 
   const defs: RouteDef[] = [];
-  const app = appOf(file); // l'application est celle qui déclare la route, pas celle du composant importé
+  const app = appOf(file); // the application is the one declaring the route, not that of the imported component
   const add = (raw: string, spec: string | undefined) => {
     const route = normalizeRoutePath(raw);
     if (!route) return;
     const target = spec ? resolveImport(env, file, { spec })[0] : undefined;
     defs.push({ route, ...(app ? { app } : {}), file: target ?? file, primary: true });
   };
-  // JSX : <Route path="/x" element={<Page />} /> ou component={Page}
+  // JSX: <Route path="/x" element={<Page />} /> or component={Page}
   for (const m of text.matchAll(/<Route\b([^>]*)>/g)) {
     const p = /\bpath\s*=\s*\{?\s*['"`]([^'"`]*)['"`]/.exec(m[1]);
     if (!p) continue;
@@ -298,11 +298,11 @@ function configDefs(file: string, content: string, env: ResolverEnv): RouteDef[]
 }
 
 interface Side {
-  /** clé (app, route) → fichier principal et fichiers qui la composent. */
+  /** key (app, route) → main file and the files composing it. */
   routes: Map<string, { app?: string; route: string; file: string; members: string[] }>;
-  /** fichier → clés des routes dont il fait partie. */
+  /** file → keys of the routes it belongs to. */
   memberOf: Map<string, string[]>;
-  /** Arêtes inverses implicites : fichier → fichiers qui en dépendent (layouts, scripts HTML). */
+  /** Implicit reverse edges: file → files depending on it (layouts, HTML scripts). */
   implicit: Map<string, Set<string>>;
   graph: ImportGraph;
 }
@@ -316,7 +316,7 @@ function collect(ctx: AnalysisContext, side: 'head' | 'base', fw: Set<string>, c
   const staticHtml = ![...fw].some((f) => ROUTING.has(f));
   const scanConfig = [...fw].some((f) => CONFIG_ROUTERS.has(f));
   const pathSet = new Set(paths);
-  // Résultats dépendant du contenu : réutilisés pour la base quand le fichier n'a pas changé (évite de relire la base).
+  // Content-dependent results: reused for the base when the file did not change (avoids re-reading the base).
   const content: ContentDefs = new Map();
   const fromContent = (p: string, compute: (text: string) => { defs: RouteDef[]; edges: [string, string][] }) => {
     const cached = side === 'base' && headContent && !changed.has(p) ? headContent.get(p) : undefined;
@@ -326,7 +326,7 @@ function collect(ctx: AnalysisContext, side: 'head' | 'base', fw: Set<string>, c
       try {
         r = text === undefined ? undefined : compute(text);
       } catch {
-        r = undefined; // contenu inattendu : le fichier est ignoré plutôt que de faire échouer le rapport
+        r = undefined; // unexpected content: the file is ignored rather than making the report fail
       }
     }
     if (r) {
@@ -384,13 +384,13 @@ function buildSide(c: Collected, graph: ImportGraph): Side {
 }
 
 interface Reach {
-  /** clé de route → fichier modifié à l'origine → distance dans le graphe. */
+  /** route key → changed file at the origin → distance in the graph. */
   byRoute: Map<string, Map<string, number>>;
-  /** fichier modifié → clés des routes atteintes. */
+  /** changed file → keys of the routes reached. */
   byStart: Map<string, Set<string>>;
 }
 
-/** BFS inverse (imports + dépendances implicites) depuis chaque fichier modifié jusqu'aux fichiers de route. */
+/** Reverse BFS (imports + implicit dependencies) from each changed file up to route files. */
 function reach(side: Side, starts: string[]): Reach {
   const byRoute: Reach['byRoute'] = new Map();
   const byStart: Reach['byStart'] = new Map();
@@ -402,7 +402,7 @@ function reach(side: Side, starts: string[]): Reach {
       const f = queue[qi];
       const d = dist.get(f)!;
       for (const route of side.memberOf.get(f) ?? []) {
-        if (own.has(route)) continue; // le fichier fait partie de la route : elle est « modifiée », pas « impactée »
+        if (own.has(route)) continue; // the file is part of the route: it is “changed”, not “impacted”
         let m = byRoute.get(route);
         if (!m) byRoute.set(route, (m = new Map()));
         if (!m.has(s)) m.set(s, d);
@@ -431,7 +431,7 @@ function pascal(file: string): string {
   return base.replace(/(?:^|[-_.\s]+)(\w)/g, (_m, c: string) => c.toUpperCase());
 }
 
-/** Composants exportés (nom PascalCase) et ligne de déclaration. */
+/** Exported components (PascalCase name) and declaration line. */
 function componentNames(file: string, content: string | undefined): { name: string; line: number }[] {
   if (content === undefined) return [];
   if (!/\.[jt]sx$/.test(file)) return [{ name: pascal(file), line: 1 }]; // SFC Vue / Svelte / Astro
@@ -443,7 +443,7 @@ function componentNames(file: string, content: string | undefined): { name: stri
   };
   for (const e of extractExports(file, content)) {
     if (!['function', 'const', 'let', 'var', 'class', 'default', 'reexport'].includes(e.kind)) continue;
-    if (e.kind === 'reexport' && /\bfrom\b/.test(e.signature)) continue; // fichier « barrel »
+    if (e.kind === 'reexport' && /\bfrom\b/.test(e.signature)) continue; // “barrel” file
     if (e.name !== 'default') push(e.name, e.line);
     else push(/export\s+default\s+(?:(?:React\.)?(?:memo|forwardRef|observer)\s*\(\s*)?([A-Z][\w$]*)/.exec(e.signature)?.[1] ?? pascal(file), e.line);
   }
@@ -461,7 +461,7 @@ function skipString(src: string, i: number): number {
   return src.length - 1;
 }
 
-/** Index de la parenthèse/accolade/crochet fermant celui ouvert en `open` (-1 si déséquilibré). */
+/** Index of the parenthesis/brace/bracket closing the one opened at `open` (-1 if unbalanced). */
 function matchClose(src: string, open: number): number {
   const pairs: Record<string, string> = { '(': ')', '{': '}', '[': ']' };
   const stack: string[] = [];
@@ -477,7 +477,7 @@ function matchClose(src: string, open: number): number {
   return -1;
 }
 
-/** Découpe le contenu d'un objet / type littéral en membres de premier niveau. */
+/** Splits the content of an object / literal type into top-level members. */
 function splitTop(body: string): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -506,12 +506,12 @@ const skipWs = (s: string, i: number) => {
   return i;
 };
 
-/** Dernier identifiant d'une expression de type : `FC<Props>` → Props, `forwardRef<El, Props>` → Props. */
+/** Last identifier of a type expression: `FC<Props>` → Props, `forwardRef<El, Props>` → Props. */
 const lastIdent = (s: string) => s.match(/[A-Za-z_$][\w$]*/g)?.pop();
 
 /**
- * Props d'un composant : déstructuration de la signature, type/interface des props, `defineProps` (Vue),
- * `export let` / `$props()` (Svelte), `interface Props` (Astro). undefined si la déclaration est introuvable.
+  * Props of a component: signature destructuring, props type/interface, `defineProps` (Vue),
+  * `export let` / `$props()` (Svelte), `interface Props` (Astro). undefined if the declaration cannot be found.
  */
 export function propsOf(file: string, content: string | undefined, name: string): string[] | undefined {
   if (content === undefined) return undefined;
@@ -564,7 +564,7 @@ export function propsOf(file: string, content: string | undefined, name: string)
   const n = escapeRe(name);
   let open = -1;
   let typeName: string | undefined;
-  // `const A = forwardRef<El, Props>(function A(props, ref) …)` : la variable prime sur la fonction interne.
+  // `const A = forwardRef<El, Props>(function A(props, ref) …)`: the variable prevails over the inner function.
   const v = new RegExp(`\\b(?:const|let|var)\\s+${n}\\s*(?::\\s*([^=]+?))?\\s*=\\s*`).exec(text);
   if (v) {
     if (v[1]) typeName = lastIdent(v[1]);
@@ -573,7 +573,7 @@ export function propsOf(file: string, content: string | undefined, name: string)
     if (w) {
       open = v.index + v[0].length + w[0].length - 1;
       if (w[1] && !typeName) typeName = lastIdent(w[1]);
-    } else if (/^(?:async\s*)?[\w$]+\s*=>/.test(rest)) known = true; // `props => …` sans type : props inconnues
+    } else if (/^(?:async\s*)?[\w$]+\s*=>/.test(rest)) known = true; // `props => …` without type: unknown props
   }
   const fn = open < 0 && !known ? new RegExp(`\\bfunction\\s+${n}\\s*(?:<[^>]*>)?\\s*\\(`).exec(text) : null;
   if (fn) open = fn.index + fn[0].length - 1;
@@ -608,7 +608,7 @@ export function propsOf(file: string, content: string | undefined, name: string)
   return known || keys.size ? [...keys].sort() : undefined;
 }
 
-/** Le composant `name` est-il touché par les lignes `hits` ? (de sa déclaration à l'export suivant) */
+/** Is component `name` touched by the `hits` lines? (from its declaration to the next export) */
 function touchedRange(file: string, content: string | undefined, line: number, hits: Set<number>): boolean {
   if (content === undefined || !hits.size) return false;
   const starts = [...new Set(extractExports(file, content).map((e) => e.line))].sort((a, b) => a - b);
@@ -630,11 +630,11 @@ interface CssBlock {
 function combineSelector(parent: string | undefined, sel: string): string {
   if (!parent) return sel;
   if (parent.startsWith('@') || sel.startsWith('@')) return `${parent} ${sel}`;
-  if (parent.includes(',')) return sel; // ponytail: pas de produit cartésien des sélecteurs multiples
+  if (parent.includes(',')) return sel; // ponytail: no Cartesian product of multiple selectors
   return sel.includes('&') ? sel.replace(/&/g, parent) : `${parent} ${sel}`;
 }
 
-/** Blocs `sélecteur { … }` avec leurs lignes, imbrication SCSS/LESS résolue (`&`). */
+/** `selector { … }` blocks with their lines, SCSS/LESS nesting resolved (`&`). */
 export function cssBlocks(src: string, lang: string | undefined): CssBlock[] {
   const text = blank(src, lang !== 'css');
   const blocks: CssBlock[] = [];
@@ -692,7 +692,7 @@ interface TokenDecl {
   line: number;
 }
 
-/** Variables CSS (`--x`), SCSS (`$x`) et LESS (`@x`) déclarées, par portée (dernière déclaration gagnante). */
+/** Declared CSS (`--x`), SCSS (`$x`) and LESS (`@x`) variables, per scope (last declaration wins). */
 export function cssTokens(src: string | undefined, lang: string | undefined): Map<string, TokenDecl> {
   const out = new Map<string, TokenDecl>();
   if (src === undefined) return out;
@@ -801,7 +801,7 @@ function analyzeShots(ctx: AnalysisContext, deletedRoutes: Set<string>): { shots
     try {
       if (b?.abs && h?.abs) {
         const d = compareImages(readFileSync(b.abs), readFileSync(h.abs), { threshold: ctx.config.ui.threshold });
-        // En dessous du plancher : bruit de rendu, ni zones ni image de différences (cohérent avec « inchangée »).
+        // Below the floor: rendering noise, neither areas nor difference image (consistent with “unchanged”).
         const changed = d.diffPixels > MIN_CHANGED_PIXELS;
         Object.assign(shot, { width: d.width, height: d.height, mismatch: Math.round(d.mismatch * 1e6) / 1e6, regions: changed ? d.regions : [] });
         shot.status = changed ? 'changed' : 'unchanged';
@@ -816,9 +816,9 @@ function analyzeShots(ctx: AnalysisContext, deletedRoutes: Set<string>): { shots
         Object.assign(shot, pngSize(b.abs), { status: 'removed' });
         shot.base = save(b.abs, 'base');
         if (h?.error) shot.error = h.error;
-      } else continue; // aucune image exploitable de part et d'autre
+      } else continue; // no usable image on either side
     } catch (err) {
-      shot.error = `Comparaison impossible : ${String((err as Error)?.message ?? err).split('\n')[0]}`;
+      shot.error = `${tr('Comparaison impossible :', 'Comparison failed:')} ${String((err as Error)?.message ?? err).split('\n')[0]}`;
     }
     shots.push(shot);
   }
@@ -835,7 +835,7 @@ function analyzeShots(ctx: AnalysisContext, deletedRoutes: Set<string>): { shots
   return { shots, findings: uniqueFindings(findings) };
 }
 
-/** Composants exportés par un fichier modifié (nom PascalCase), avec props ajoutées / retirées. */
+/** Components exported by a changed file (PascalCase name), with added / removed props. */
 function componentChanges(ctx: AnalysisContext, f: FileChange, used: string[]): (UiComponent & { line: number })[] {
   const oldPath = f.oldPath ?? f.path;
   const before = f.status === 'added' ? undefined : ctx.readBase(oldPath);
@@ -865,7 +865,7 @@ function componentChanges(ctx: AnalysisContext, f: FileChange, used: string[]): 
     if (c.status !== 'modified' || single || c.propsAdded.length || c.propsRemoved.length || touchedRange(f.path, after, b!.line, hitsHead) || touchedRange(oldPath, before, a!.line, hitsBase)) found.push(c);
     else untouched.push(c);
   }
-  // Seul du code partagé du fichier a changé (helpers, imports) : tous ses composants sont concernés.
+  // Only shared code of the file changed (helpers, imports): all its components are concerned.
   if (!found.length) found.push(...untouched);
   return found;
 }
@@ -912,7 +912,7 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
     routes.push(r);
   }
 
-  // ── Composants (hors pages et layouts : ils apparaissent déjà dans les routes et leur « via ») ──
+  // ── Components (excluding pages and layouts: they already appear in routes and their “via”) ──
   const routeFiles = new Set([
     ...head.memberOf.keys(), ...base.memberOf.keys(),
     ...headC.collected.layouts.map((l) => l.file), ...baseC.collected.layouts.map((l) => l.file),
@@ -923,7 +923,7 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
     try {
       components.push(...componentChanges(ctx, f, usedBy(f)));
     } catch {
-      /* syntaxe inattendue : composant ignoré */
+      /* unexpected syntax: component ignored */
     }
   }
   components.sort((a, b) => cmp(a.file, b.file) || cmp(a.name, b.name));
@@ -938,7 +938,7 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
     try {
       analyzed = analyzeStyle(f, before, after);
     } catch {
-      /* feuille illisible : on garde le fichier sans détail */
+      /* unreadable sheet: the file is kept without detail */
     }
     const used = usedBy(f);
     styles.push({ file: f.path, status: f.status === 'renamed' ? 'modified' : f.status, ...analyzed, ...(used.length ? { usedBy: used } : {}) });
@@ -946,8 +946,8 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
   styles.sort((a, b) => cmp(a.file, b.file));
 
   // ── Captures ──
-  // URL que plus aucune application ne sert : en monorepo, une autre app peut encore servir la même URL
-  // (son échec de capture reste alors signalé).
+  // URL no application serves any more: in a monorepo, another app may still serve the same URL
+  // (its capture failure is then still reported).
   const served = new Set([...head.routes.values()].map((r) => r.route));
   const deletedRoutes = new Set(routes.filter((r) => r.status === 'deleted' && !served.has(r.route)).map((r) => r.route));
   let shots: ReturnType<typeof analyzeShots> = { shots: [], findings: [] };
@@ -972,13 +972,13 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
     if (!globals.length) continue;
     const names = globals.map((t) => t.name);
     const many = globals.length > 1;
-    const lines = globals.map((t) => `${t.name} : ${t.before} → ${t.after ?? tr('supprimée', 'removed')}`);
+    const lines = globals.map((t) => `${t.name}${tr(' : ', ': ')}${t.before} → ${t.after ?? tr('supprimée', 'removed')}`);
     const removed = globals.filter((t) => t.after === undefined).map((t) => t.name);
     if (removed.length) {
       const users = stillUsed(ctx, removed, s.file);
       for (const [name, n] of users) lines.push(tr(`${name} est encore utilisée dans ${plural(n, 'fichier', 'file')}.`, `${name} is still used in ${plural(n, 'fichier', 'file')}.`));
     }
-    lines.push(s.usedBy?.length ? `${tr('Pages concernées', 'Affected pages')} (${s.usedBy.length}) : ${list(s.usedBy)}.` : tr('Toutes les pages qui chargent cette feuille de style sont concernées.', 'Every page loading this stylesheet is affected.'));
+    lines.push(s.usedBy?.length ? `${tr('Pages concernées', 'Affected pages')} (${s.usedBy.length})${tr(' : ', ': ')}${list(s.usedBy)}.` : tr('Toutes les pages qui chargent cette feuille de style sont concernées.', 'Every page loading this stylesheet is affected.'));
     findings.push(finding('ui', 'warning', `global-token:${s.file}`, globals.length <= 3
       ? tr(`Variable${many ? 's' : ''} CSS globale${many ? 's' : ''} modifiée${many ? 's' : ''} : ${names.join(', ')}`, `Global CSS variable${many ? 's' : ''} changed: ${names.join(', ')}`)
       : tr(`${globals.length} variables CSS globales modifiées`, `${globals.length} global CSS variables changed`), {
@@ -1022,10 +1022,10 @@ export async function analyzeUi(ctx: AnalysisContext): Promise<UiResult> {
   };
 }
 
-/** Nombre de fichiers (hors feuille d'origine) qui référencent encore `var(--x)` / `$x` / `@x`. */
+/** Number of files (excluding the original sheet) still referencing `var(--x)` / `$x` / `@x`. */
 function stillUsed(ctx: AnalysisContext, names: string[], origin: string): Map<string, number> {
   const out = new Map<string, number>();
-  // `(?![\w-])` et non `\b` : `--x` ne doit pas compter `var(--x-dark)` comme une utilisation.
+  // `(?![\w-])` and not `\b`: `--x` must not count `var(--x-dark)` as a usage.
   const res = names.map((n) => [n, new RegExp(`${n.startsWith('--') ? 'var\\(\\s*' : ''}${escapeRe(n)}(?![\\w-])`)] as const);
   for (const p of ctx.headPaths) {
     if (p === origin || IGNORED.test(p) || !/\.(?:css|scss|sass|less|[jt]sx?|vue|svelte|astro|html)$/.test(p)) continue;
@@ -1036,9 +1036,9 @@ function stillUsed(ctx: AnalysisContext, names: string[], origin: string): Map<s
   return out;
 }
 
-// ───────────────────────────── captures à réaliser ─────────────────────────────
+// ───────────────────────────── screenshots to take ─────────────────────────────
 
-/** Route concrète : `[id]`, `[...slug]`, `:id` et `*` remplacés par `params[nom]` (défaut « 1 »). */
+/** Concrete route: `[id]`, `[...slug]`, `:id` and `*` replaced with `params[name]` (default “1”). */
 export function concreteRoute(route: string, params: Record<string, string> = {}): string {
   return route
     .replace(/\[\[?(?:\.\.\.)?([^\]]+)\]\]?/g, (_m, name: string) => params[name] ?? '1')
@@ -1047,10 +1047,10 @@ export function concreteRoute(route: string, params: Record<string, string> = {}
 }
 
 /**
- * Routes concrètes à capturer : `config.routes` si fourni, sinon les routes impactées de `ui` ;
- * segments dynamiques substitués (`config.params`), sans doublon, au plus `config.maxRoutes`.
- * ponytail: une URL de base ne sert qu'une application ; en monorepo, les routes de toutes les apps sont
- * mêlées (ordre déterministe, URL dédoublonnées). Piste : filtrer par `app` (option dédiée) si besoin.
+  * Concrete routes to capture: `config.routes` if provided, else the impacted routes of `ui`;
+  * dynamic segments substituted (`config.params`), without duplicates, at most `config.maxRoutes`.
+  * ponytail: a base URL only serves one application; in a monorepo, the routes of all apps are mixed
+  * (deterministic order, deduplicated URLs). Upgrade path: filter by `app` (dedicated option) if needed.
  */
 export function routesToCapture(ui: Pick<UiResult, 'routes'>, config: UiCaptureConfig): string[] {
   const max = config.maxRoutes > 0 ? config.maxRoutes : Infinity;
