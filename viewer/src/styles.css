@@ -229,6 +229,7 @@ p { margin: 0; text-wrap: pretty; }
 
 /* ───────────── Primitives ───────────── */
 .card {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -405,8 +406,8 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
 }
 .finding:hover { background: color-mix(in oklab, var(--surface-2) 50%, transparent); }
 .finding:last-child { border-bottom: 0; }
-.finding .ttl { font-weight: 600; color: var(--text); }
-.finding .dtl { color: var(--muted); font-size: 0.8125rem; margin-top: 3px; white-space: pre-wrap; }
+.finding .ttl { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.finding .dtl { color: var(--muted); font-size: 0.8125rem; margin-top: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .finding .loc { margin-top: 5px; }
 .finding svg { margin-top: 2px; }
 

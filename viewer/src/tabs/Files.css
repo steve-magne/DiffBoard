@@ -71,11 +71,11 @@
 
 /* ── Détail du fichier ── */
 .fl-content { min-width: 0; }
-.fl-detail { display: flex; flex-direction: column; gap: 14px; }
-.fl-head { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.fl-detail { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.fl-head { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .fl-head-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .fl-path { font: 600 15px/1.4 var(--mono); overflow-wrap: anywhere; min-width: 0; letter-spacing: 0; }
-.fl-head-actions { flex: none; }
+.fl-head-actions { flex: none; flex-wrap: wrap; max-width: 100%; }
 .fl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; }
 .fl-old code { overflow-wrap: anywhere; }
 .fl-syms { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
@@ -94,7 +94,7 @@ a.fl-sym:hover { text-decoration: none; border-color: var(--border-strong); colo
 .fl-sym.modified { border-color: color-mix(in srgb, var(--c-modified) 35%, transparent); background: color-mix(in srgb, var(--c-modified) 8%, var(--surface)); }
 .fl-sym.modified b { color: var(--c-modified); }
 .card.fl-diff-card { overflow: hidden; }
-.fl-foot { justify-content: flex-end; }
+.fl-foot { justify-content: flex-end; flex-wrap: wrap; }
 .fl-detail .btn[disabled] { opacity: 0.55; cursor: default; }
 
 @media (max-width: 1000px) {
