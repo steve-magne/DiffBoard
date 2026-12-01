@@ -80,7 +80,7 @@ Extrait du commentaire publié sur la PR :
 
 | Onglet | Ce qui est mis en évidence |
 |---|---|
-| **Vue d'ensemble** | Score de risque 0-100 et ses facteurs, temps de revue estimé, part du diff à survoler, treemap des modules, points d'attention |
+| **Vue d'ensemble** | La carte de la PR en trois calques : écrans avant / après (zones changées encadrées), carte des modules et nouvelles dépendances, tables et colonnes touchées ; bascule Avant / Après, points d'attention, facteurs du score de risque |
 | **Guide de revue** | Ordre de lecture conseillé (contrats → cœur → interface → config → tests → à survoler), raisons, cases « relu » mémorisées |
 | **Architecture** | Modules modifiés et impactés via le graphe d'imports multi-langages, nouvelles dépendances entre modules, violations des règles de couches, cycles introduits, rayon d'impact des fichiers |
 | **Interface** | Routes et pages impactées (conventions Next.js, Remix, SvelteKit, Nuxt, Astro, Gatsby…), composants et props, variables CSS, captures avant / après avec diff visuel (pixelmatch) et zones changées encadrées |

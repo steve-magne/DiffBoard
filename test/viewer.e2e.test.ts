@@ -256,7 +256,8 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
     ]) {
       await page.evaluate((h) => (location.hash = h), hash);
       await page.waitForSelector('.empty');
-      expect(await page.locator('.findings').allInnerTexts(), hash).toEqual([expect.stringContaining(title)]);
+      // Page unique : les constats attendus sont ceux de la section visée par l'URL.
+      expect(await page.locator(`#s-${hash.slice(2)} .findings`).allInnerTexts(), hash).toEqual([expect.stringContaining(title)]);
     }
     await page.close();
   });
@@ -334,7 +335,30 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
         await page.waitForTimeout(150);
         if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) overflow.push(tab);
       }
-      expect(overflow).toEqual(['ui']); // écart connu : onglet Interface ; retirez-le de la liste une fois corrigé
+      expect(overflow).toEqual([]);
+      await page.close();
+    });
+
+    it('page unique : la carte réunit écrans, architecture et données ; le menu amène à la section et la signale', async () => {
+      const { page } = await open(demo, '#/overview');
+      expect(await page.locator('#s-overview .ov-layer-head h3').allInnerTexts()).toEqual([
+        demo.summary.spectra.ui.headline,
+        demo.summary.spectra.architecture.headline,
+        demo.summary.spectra.database.headline,
+      ]);
+      // Avant : la table créée par la PR n'existe pas encore.
+      await page.locator('#s-overview .seg button').first().click();
+      await page.waitForSelector('#s-overview .ov-table.base');
+      await page.locator('.sidebar a[href="#/database"]').click();
+      await page.waitForFunction(() => {
+        const top = document.getElementById('s-database')!.getBoundingClientRect().top;
+        return top >= 0 && top < 120;
+      });
+      await page.waitForSelector('.sidebar a[href="#/database"][aria-current="page"]');
+      // Lien déjà courant après défilement : le menu ramène quand même à la section.
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.locator('.sidebar a[href="#/database"]').click();
+      await page.waitForFunction(() => document.getElementById('s-database')!.getBoundingClientRect().top < 120);
       await page.close();
     });
 

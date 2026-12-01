@@ -142,16 +142,19 @@ Dépôt privé, PR de forks, autres hébergements, GitLab CI : voir [github-acti
 
 Un parcours efficace :
 
-1. **Vue d'ensemble** : le score de risque et ses facteurs, les spectres concernés, la treemap des modules. Les points
-   d'attention critiques sont en tête.
+1. **Vue d'ensemble** : la carte de la PR, de haut en bas comme les couches de l'application — les écrans qui changent
+   (miniatures centrées sur les zones modifiées), la carte des modules (cliquez un module pour son détail), les tables
+   et colonnes touchées. « Avant » rejoue les trois calques sur la base. Suivent les points d'attention et les facteurs
+   du score de risque.
 2. **Guide de revue** : l'ordre de lecture conseillé. Cochez « relu » au fur et à mesure (mémorisé dans le navigateur).
    La section « à survoler » regroupe ce qui ne mérite pas une lecture attentive.
 3. **Onglets des spectres** concernés : la navigation affiche le nombre de constats coloré par sévérité et estompe
    les spectres que la PR ne touche pas.
 4. **Fichiers** : le diff complet, quand il faut descendre au niveau de la ligne.
 
-Chaque onglet a une adresse (`index.html#/architecture`) : les liens du commentaire de PR mènent directement au bon
-endroit.
+Le rapport est une page unique : le menu de gauche reste à l'écran, signale la section en cours de lecture et y mène en
+un clic. Chaque section a une adresse (`index.html#/architecture`) : les liens du commentaire de PR mènent directement au
+bon endroit.
 
 ## Et ensuite
 

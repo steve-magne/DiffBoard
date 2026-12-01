@@ -4,7 +4,7 @@ import { DiffView } from '../components/diff';
 import { Icon } from '../components/icons';
 import { Callout, Card, Count, Delta, DeltaBar, Empty, PageHead, StatusBadge } from '../components/ui';
 import { fmt, KIND_LABEL, plural, splitPath, STATUS_LABEL } from '../format';
-import { href, navigate, usePersistentState, type Route } from '../router';
+import { href, navigate, scrollToSection, usePersistentState, type Route } from '../router';
 import { SpectrumFindingList } from './files/FindingList';
 import { useShortcuts } from './files/keys';
 import {
@@ -206,11 +206,14 @@ export function FilesTab({ report, route }: TabProps) {
   const index = selectedPath ? ordered.indexOf(selectedPath) : -1;
   const nextPath = index >= 0 ? ordered[index + 1] : ordered.find((p) => p !== selectedPath);
 
-  // Nouveau fichier : on remonte en haut du détail (sauf ancrage sur une ligne, géré par DiffView) et on amène la
-  // ligne choisie dans le tiers supérieur du panneau, sans faire défiler la fenêtre (contrairement à scrollIntoView).
+  // Nouveau fichier : on remonte en haut de la section (sauf au chargement de la page et pour un ancrage sur une
+  // ligne, géré par DiffView) et on amène la ligne choisie dans le tiers supérieur du panneau, sans faire défiler la
+  // fenêtre (contrairement à scrollIntoView).
   const listRef = useRef<HTMLDivElement>(null);
+  const mounted = useRef(false);
   useEffect(() => {
-    if (!lineParam) window.scrollTo(0, 0);
+    if (mounted.current && !lineParam) scrollToSection('files');
+    mounted.current = true;
     const list = listRef.current;
     const row = list?.querySelector('.fl-row.selected');
     if (!list || !row) return;
@@ -219,7 +222,7 @@ export function FilesTab({ report, route }: TabProps) {
   }, [selectedPath]);
 
   // j / k : fichier suivant / précédent de la liste filtrée ; x : relu.
-  useShortcuts((e) => {
+  useShortcuts('files', (e) => {
     if (e.key === 'j' || e.key === 'k') {
       const current = selectedPath && ordered.includes(selectedPath) ? selectedPath : undefined;
       const target = stepThrough(ordered, current, e.key === 'j' ? 1 : -1);

@@ -43,8 +43,8 @@ src/
   capture.ts          captures Playwright ; visual.ts : comparaison pixelmatch et régions
   types/              contrat JSON du rapport, partagé avec le viewer
 viewer/src/
-  app.tsx             coquille : barre supérieure, navigation, routage par hash
-  tabs/               un onglet par spectre + Vue d'ensemble, Guide, Fichiers
+  app.tsx             coquille : barre supérieure, menu d'ancres, page unique (une section par onglet, #/<onglet>)
+  tabs/               un onglet par spectre + Vue d'ensemble (la carte), Guide, Fichiers
   components/         primitives (Card, badges, FileLink, Findings, DiffView, icônes)
 ```
 

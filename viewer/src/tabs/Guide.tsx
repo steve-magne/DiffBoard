@@ -114,7 +114,7 @@ export function GuideTab({ report }: TabProps) {
     toggle(path);
   };
 
-  useShortcuts((e) => {
+  useShortcuts('guide', (e) => {
     const current = active && visible.includes(active) ? active : undefined;
     if (e.key === 'j' || e.key === 'k') {
       e.preventDefault();
