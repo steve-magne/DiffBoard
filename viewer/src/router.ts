@@ -22,6 +22,21 @@ export function navigate(tab: string, params?: Record<string, string | undefined
   location.hash = href(tab, params);
 }
 
+// Le rapport est une page unique : chaque onglet est une section `#s-<id>` que le menu et les liens `#/<id>` atteignent.
+export const sectionId = (tab: string) => `s-${tab}`;
+
+export function scrollToSection(tab: string) {
+  const el = document.getElementById(sectionId(tab));
+  if (el && !el.previousElementSibling) scrollTo(0, 0); // première section : le haut de la page
+  else el?.scrollIntoView({ block: 'start' });
+}
+
+/** La section occupe le milieu de la fenêtre : ses raccourcis clavier s'appliquent. */
+export function sectionInView(tab: string): boolean {
+  const r = document.getElementById(sectionId(tab))?.getBoundingClientRect();
+  return !!r && r.top < innerHeight / 2 && r.bottom > innerHeight / 3;
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(parse);
   useEffect(() => {

@@ -131,15 +131,21 @@ export interface ModuleGraph {
   height: number;
 }
 
-export function moduleElements(arch: ArchitectureResult, visible: Set<string>): ModuleGraph {
+/**
+ * Éléments Cytoscape de la carte des modules. `layoutFrom` : architecture dont on reprend la disposition (le head pour
+ * afficher la base aux mêmes places) ; ses modules et dépendances doivent contenir ceux de `arch`.
+ */
+export function moduleElements(arch: ArchitectureResult, visible: Set<string>, layoutFrom: ArchitectureResult = arch): ModuleGraph {
   const layerIds = new Set(arch.layers.map((l) => l.id));
-  const mods = arch.modules.filter((m) => visible.has(m.id)).sort((a, b) => a.name.localeCompare(b.name, 'fr') || (a.id < b.id ? -1 : 1));
+  const sorted = (a: ArchitectureResult) => a.modules.filter((m) => visible.has(m.id)).sort((x, y) => x.name.localeCompare(y.name, 'fr') || (x.id < y.id ? -1 : 1));
+  const mods = sorted(arch);
   const width = (m: ArchModule) => Math.round(Math.min(230, Math.max(124, textWidth(m.name, 7.4) + 36, textWidth(subLabel(m), 6.6) + 28)));
-  const nodes = mods.map((m) => ({ id: m.id, lane: laneOf(m, layerIds), width: width(m) }));
-  const widthOf = new Map(nodes.map((n) => [n.id, n.width]));
-  const edges = arch.edges.filter((e) => visible.has(e.from) && visible.has(e.to));
+  const nodes = sorted(layoutFrom).map((m) => ({ id: m.id, lane: laneOf(m, layerIds), width: width(m) }));
+  const widthOf = new Map(mods.map((m) => [m.id, width(m)]));
+  const visibleEdges = (a: ArchitectureResult) => a.edges.filter((e) => visible.has(e.from) && visible.has(e.to));
+  const edges = visibleEdges(arch);
   const order = [...new Set([...arch.layers].sort((a, b) => a.order - b.order).map((l) => l.id).concat([NONE_LANE, UNMAPPED_LANE]))];
-  const { positions, lanes, halfWidth, routes } = laneLayout(nodes, edges.map((e) => [e.from, e.to]), order);
+  const { positions, lanes, halfWidth, routes } = laneLayout(nodes, visibleEdges(layoutFrom).map((e) => [e.from, e.to]), order);
   // Modules par rangée (même ordonnée) : obstacles des arcs entre modules d'une même rangée.
   const rows = new Map<number, { id: string; x: number; half: number }[]>();
   for (const n of nodes) {

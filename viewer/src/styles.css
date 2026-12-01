@@ -131,7 +131,7 @@ code, .mono { font-family: var(--mono); font-size: 0.78rem; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 h1, h2, h3, h4 { margin: 0; line-height: 1.22; letter-spacing: -0.022em; text-wrap: balance; }
-h1 { font-size: 1.5rem; font-weight: 700; }
+h1, .page-head h2 { font-size: 1.5rem; font-weight: 700; }
 h2 { font-size: 1.1rem; font-weight: 650; letter-spacing: -0.018em; }
 h3 { font-size: 0.9375rem; font-weight: 620; letter-spacing: -0.012em; }
 p { margin: 0; text-wrap: pretty; }
@@ -216,6 +216,10 @@ p { margin: 0; text-wrap: pretty; }
 .main { padding: 28px 32px 72px; min-width: 0; }
 .page { max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
 
+/* Page unique : une section par entrée du menu, atteinte par #/<onglet> sous la barre supérieure. */
+.section { scroll-margin-top: 76px; }
+.section + .section { margin-top: 56px; padding-top: 44px; border-top: 1px solid var(--border); }
+
 @keyframes page-enter {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
@@ -259,7 +263,11 @@ p { margin: 0; text-wrap: pretty; }
   .topbar-title { order: 3; flex-basis: 100%; }
   .topbar-actions { margin-left: auto; }
   .topbar-actions .delta { display: none; }
-  .sidebar { position: static; height: auto; display: flex; overflow-x: auto; gap: 4px; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--border); }
+  /* Page unique sur mobile : la barre supérieure défile, le menu horizontal reste accroché en haut. */
+  .topbar { position: static; }
+  .sidebar { position: sticky; top: 0; z-index: 19; height: auto; display: flex; overflow-x: auto; gap: 4px; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--border); background: var(--bg); }
+  .section { scroll-margin-top: 64px; }
+  .section + .section { margin-top: 36px; padding-top: 28px; }
   .nav-section, .sidebar .sidebar-toggle { display: none; }
   .nav-item { width: auto; flex: none; padding: 6px 10px; }
   .grid-2, .grid-3, .grid-4 { grid-template-columns: minmax(0, 1fr); }
@@ -394,6 +402,8 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
   display: flex; gap: 11px; padding: 13px 16px; border-radius: var(--radius-md);
   border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-size: 0.825rem;
 }
+/* Le texte de l'encadré peut rétrécir : un bloc de commande défile au lieu d'élargir la page (390 px). */
+.callout > div { min-width: 0; }
 .callout.warning { border-color: color-mix(in oklab, var(--c-warning) 35%, transparent); background: color-mix(in oklab, var(--c-warning) 8%, var(--surface)); }
 .callout.info { border-color: color-mix(in oklab, var(--c-info) 30%, transparent); background: color-mix(in oklab, var(--c-info) 6%, var(--surface)); }
 

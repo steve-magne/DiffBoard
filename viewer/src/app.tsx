@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Report } from '../../src/types/index.js';
 import { Icon } from './components/icons';
 import { Count, Delta, PrFiles } from './components/ui';
 import { fmt, RISK_LABEL } from './format';
 import { languagesOf, LensContext, PERSONAS, type Lens } from './lens';
-import { href, usePersistentState, useRoute } from './router';
+import { href, scrollToSection, sectionId, usePersistentState, useRoute, type Route } from './router';
 import { ALL_TABS, FILES_TAB, MAIN_TABS, SPECTRUM_TABS, type TabDef } from './tabs';
 import { tr } from '../../src/i18n.js';
 
@@ -37,6 +37,8 @@ function NavItem({ tab, active, report, collapsed }: { tab: TabDef; active: bool
       class={`nav-item ${active ? 'active' : ''} ${status && !status.touched ? 'dim' : ''}`}
       href={href(tab.id)}
       aria-current={active ? 'page' : undefined}
+      // Lien déjà courant (#/files après défilement) : pas de hashchange, on défile nous-mêmes.
+      onClick={() => scrollToSection(tab.id)}
       title={collapsed ? [tab.label, status?.headline].filter(Boolean).join(' — ') : status?.headline}
     >
       <Icon name={tab.icon} />
@@ -72,6 +74,33 @@ function LensSelect({ value, languages, onChange }: { value: Lens; languages: st
   );
 }
 
+/** Section dont le haut a franchi la barre supérieure : élément actif du menu pendant le défilement. */
+function useSectionInView(initial: string): string {
+  const [current, setCurrent] = useState(initial);
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        let id = ALL_TABS[0].id;
+        for (const t of ALL_TABS) if ((document.getElementById(sectionId(t.id))?.getBoundingClientRect().top ?? Infinity) <= 120) id = t.id;
+        setCurrent(id);
+      });
+    };
+    update();
+    addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    return () => {
+      cancelAnimationFrame(frame);
+      removeEventListener('scroll', update);
+      removeEventListener('resize', update);
+    };
+  }, []);
+  return current;
+}
+
+const emptyRoute = (tab: string): Route => ({ tab, params: new URLSearchParams() });
+
 /** Nom de branche lisible, ou SHA court quand la ref est un SHA ou HEAD. */
 const refLabel = (c: Report['head']) => (c.ref && c.ref !== 'HEAD' && !/^[0-9a-f]{40}$/i.test(c.ref) ? c.ref : c.shortSha);
 
@@ -93,7 +122,15 @@ export function App({ report }: { report: Report }) {
   }, [collapsed]);
   const toggleLabel = collapsed ? tr('Déplier la barre latérale', 'Expand sidebar') : tr('Réduire la barre latérale', 'Collapse sidebar');
   const tab = ALL_TABS.find((t) => t.id === route.tab) ?? ALL_TABS[0];
-  const Tab = tab.component;
+  const inView = useSectionInView(tab.id);
+  // Chaque section garde la dernière URL qui la visait (fichier ouvert, module choisi) quand on navigue ailleurs ;
+  // sauf l'Interface : son comparateur plein écran suit l'URL courante et se ferme dès qu'on la quitte.
+  const sectionRoutes = useRef<Record<string, Route>>({});
+  for (const t of ALL_TABS) {
+    const last = sectionRoutes.current[t.id];
+    if (t.id === tab.id) sectionRoutes.current[t.id] = route;
+    else if (!last || (t.id === 'ui' && last.params.toString())) sectionRoutes.current[t.id] = emptyRoute(t.id);
+  }
   const { pr, base, head, summary } = report;
   const title = pr?.title ?? head.subject ?? `${refLabel(base)} → ${refLabel(head)}`;
   const prFiles = useMemo(() => new Set(report.files.map((f) => f.path)), [report]);
@@ -105,9 +142,12 @@ export function App({ report }: { report: Report }) {
   useEffect(() => {
     document.title = `${pr?.number ? `#${pr.number} ` : ''}${title} · DiffBoard`;
   }, [title]);
-  // Effet de mise en page : il passe avant les `useEffect` des onglets (enfants), donc avant le défilement
-  // de DiffView vers la ligne d'un lien `#/files?f=…&l=N` venu d'un autre onglet ou ouvert directement.
-  useLayoutEffect(() => window.scrollTo(0, 0), [route.tab]);
+  // Effet de mise en page : il passe avant les `useEffect` des sections (enfants), donc avant le défilement
+  // de DiffView vers la ligne d'un lien `#/files?f=…&l=N` venu d'une autre section ou ouvert directement.
+  // Le comparateur de captures (`#/ui?shot=…`) se superpose à la page : elle ne bouge pas dessous.
+  useLayoutEffect(() => {
+    if (!(tab.id === 'ui' && route.params.has('shot'))) scrollToSection(tab.id);
+  }, [tab.id]);
 
   return (
     <div class={`app ${collapsed ? 'collapsed' : ''}`}>
@@ -152,16 +192,20 @@ export function App({ report }: { report: Report }) {
         <button class="btn icon sidebar-toggle" onClick={() => setCollapsed(!collapsed)} title={toggleLabel} aria-label={toggleLabel} aria-expanded={!collapsed}>
           <Icon name="panel" />
         </button>
-        {MAIN_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === tab.id} report={report} collapsed={collapsed} />)}
+        {MAIN_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === inView} report={report} collapsed={collapsed} />)}
         <div class="nav-section">{tr('Spectres', 'Spectra')}</div>
-        {SPECTRUM_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === tab.id} report={report} collapsed={collapsed} />)}
+        {SPECTRUM_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === inView} report={report} collapsed={collapsed} />)}
         <div class="nav-section">Code</div>
-        <NavItem tab={FILES_TAB} active={tab.id === 'files'} report={report} collapsed={collapsed} />
+        <NavItem tab={FILES_TAB} active={inView === 'files'} report={report} collapsed={collapsed} />
       </nav>
       <main class="main">
         <PrFiles.Provider value={prFiles}>
           <LensContext.Provider value={lens}>
-            <Tab report={report} route={route} />
+            {ALL_TABS.map((t) => (
+              <section key={t.id} id={sectionId(t.id)} class="section" aria-label={t.label}>
+                <t.component report={report} route={sectionRoutes.current[t.id]} />
+              </section>
+            ))}
           </LensContext.Provider>
         </PrFiles.Provider>
       </main>

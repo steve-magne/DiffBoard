@@ -1,91 +1,325 @@
-import { useMemo, useState } from 'preact/hooks';
-import type { CommitInfo, FileChange, FileKind, Finding, GuideItem, KindStats, Report, Risk, Summary } from '../../../src/types/index.js';
+import type { ComponentChildren } from 'preact';
+import { useMemo, useRef, useState } from 'preact/hooks';
+import type { ArchitectureResult, DatabaseResult, DbTable, FileChange, Finding, Report, Risk, Screenshot, UiResult } from '../../../src/types/index.js';
 import { Icon } from '../components/icons';
-import { Callout, Card, Delta, Empty, FileLink, PageHead, SeverityBadge, SeverityIcon } from '../components/ui';
-import { fmt, fmtDate, GROUP_LABEL, KIND_LABEL, pct, plural, RISK_LABEL } from '../format';
+import { Card, Empty, PageHead, StatusBadge } from '../components/ui';
+import { fmt, pct, plural, RISK_LABEL, splitPath } from '../format';
 import { findingInLens, useLens } from '../lens';
 import { href } from '../router';
+import { Alerts, Legend } from './Architecture';
+import { displayableModules, moduleElements, parseCyId, selectionCyId, visibleModules, type Selection } from './architecture/elements';
+import { Graph, type GraphApi } from './architecture/Graph';
+import { EdgePanel, ModulePanel, TouchedList, type ArchIndex } from './architecture/Inspector';
 import { SpectrumFindingList } from './files/FindingList';
-import {
-  bodyLines, changedLines, collectFindings, findingsByFile, isSkim, moduleNamer, previewLines, safeUrl, SPECTRUM_META, SPECTRUM_ORDER,
-} from './files/model';
-import { ModuleTreemap } from './overview/Treemap';
+import { collectFindings } from './files/model';
 import type { TabProps } from './types';
 import './Overview.css';
 import { tr } from '../../../src/i18n.js';
 
-const refName = (c: CommitInfo) => (c.ref && c.ref !== 'HEAD' ? c.ref : c.shortSha);
+// Vue d'ensemble : la « carte » de la PR, lue de haut en bas comme les couches de l'application —
+// ce que voient les utilisateurs (écrans), la structure du code (modules), ce que stocke la base (tables).
+// Le sélecteur Avant / Après rejoue les trois calques sur la base de la PR.
 
-function PrHeader({ report }: { report: Report }) {
-  const { pr, base, head, commits } = report;
-  const [open, setOpen] = useState(false);
-  const title = pr?.title ?? head.subject ?? `${refName(base)} → ${refName(head)}`;
-  const author = pr?.author ?? head.author;
-  const prUrl = safeUrl(pr?.url);
-  const body = useMemo(() => bodyLines(pr?.body), [pr?.body]);
-  const preview = useMemo(() => previewLines(body, 6, 420), [body]);
-  const long = preview.truncated;
-  const shown = open || !long ? body : preview.lines;
+type Moment = 'base' | 'head';
+
+/** Au-delà, la carte n'affiche que l'impact (modules touchés + voisins directs), comme la section Architecture. */
+const IMPACT_ONLY_THRESHOLD = 12;
+const SHOTS_SHOWN = 4;
+const ROUTES_SHOWN = 8;
+const COLUMNS_SHOWN = 7;
+
+/**
+ * Architecture telle qu'elle était sur la base : sans les modules ni les dépendances ajoutés, sans statut de
+ * changement. Nombre de fichiers approché : celui du head, moins les fichiers ajoutés, plus les fichiers supprimés.
+ */
+export function baseArchitecture(arch: ArchitectureResult, files: FileChange[]): ArchitectureResult {
+  const delta = new Map<string, number>();
+  for (const f of files) if (f.status === 'added' || f.status === 'deleted') delta.set(f.module, (delta.get(f.module) ?? 0) + (f.status === 'added' ? -1 : 1));
+  return {
+    ...arch,
+    modules: arch.modules
+      .filter((m) => m.status !== 'added')
+      .map((m) => ({ ...m, status: 'unchanged', fileCount: Math.max(0, m.fileCount + (delta.get(m.id) ?? 0)), additions: 0, deletions: 0, changedFiles: [], impactedBy: [], findingIds: [] })),
+    edges: arch.edges.filter((e) => e.status !== 'added').map((e) => ({ ...e, status: 'unchanged', newImports: undefined, removedImports: undefined })),
+    newCycles: [],
+  };
+}
+
+function LayerHead(props: { kind: 'ui' | 'arch' | 'db'; label: string; title: string; id: string; link: string; linkLabel: string; children?: ComponentChildren }) {
   return (
-    <section class="card ov-pr">
-      <h2 class="ov-pr-title">
-        {pr?.number ? <span class="ov-pr-num">#{pr.number}</span> : null}
-        {title}
-      </h2>
-      <div class="ov-pr-meta">
-        {author && <span>{tr('par', 'by')} <strong>{author}</strong></span>}
-        <span class="row" style={{ gap: 5 }}>
-          <Icon name="branch" size={13} />
-          <code>{refName(base)}</code>
-          <span aria-label={tr('reçoit', 'receives')}>←</span>
-          <code>{refName(head)}</code>
-        </span>
-        <span class="row" style={{ gap: 5 }}>
-          <Icon name="commit" size={13} />
-          {plural(commits.length, 'commit', 'commit')}
-        </span>
-        <span class="row" style={{ gap: 5 }}>
-          <Icon name="clock" size={13} />
-          {fmtDate(head.date)}
-        </span>
-        {prUrl && (
-          <a class="row" style={{ gap: 5 }} href={prUrl} target="_blank" rel="noreferrer">
-            {tr('Ouvrir la PR', 'Open the PR')} <Icon name="external" size={13} />
-          </a>
-        )}
+    <header class="ov-layer-head">
+      <div class="ov-layer-title">
+        <span class={`ov-layer-k ${props.kind}`}>{props.label}</span>
+        <h3 id={props.id}>{props.title}</h3>
       </div>
-      {body.length > 0 && (
-        <div class="ov-pr-body">
-          {shown.map((l, i) =>
-            l.heading ? (
-              <p key={i} class="ov-pr-h">
-                {l.text}
-              </p>
-            ) : l.item ? (
-              <p key={i} class="ov-pr-li">
-                {l.text}
-              </p>
-            ) : l.text ? (
-              <p key={i}>{l.text}</p>
-            ) : (
-              <p key={i} class="ov-pr-gap" aria-hidden="true" />
-            ),
+      <div class="row wrap">
+        {props.children}
+        <a class="small row ov-layer-link" href={props.link}>
+          {props.linkLabel} <Icon name="chevron" size={13} />
+        </a>
+      </div>
+    </header>
+  );
+}
+
+// ───────────────────────────── Écrans ─────────────────────────────
+
+const mismatch = (r: number) => (r > 0 && r < 0.01 ? tr('< 1 %', '<1%') : pct(r));
+
+/** Rapport largeur / hauteur des miniatures (`.ov-shot-frame`). */
+const FRAME_RATIO = 16 / 10;
+
+/**
+ * Cadrage de la miniature sur les zones modifiées (même cadre avant et après) : fenêtre au ratio de la miniature qui
+ * couvre leur enveloppe avec une marge, zoom ×4 au plus ; sans zone, le haut de la page. Styles de `.ov-shot-canvas`.
+ */
+export function shotFocus(s: Pick<Screenshot, 'width' | 'height' | 'regions'>): { width: string; transform?: string } {
+  if (!s.width || !s.height || !s.regions.length) return { width: '100%' };
+  const x0 = Math.min(...s.regions.map((r) => r.x));
+  const y0 = Math.min(...s.regions.map((r) => r.y));
+  const x1 = Math.max(...s.regions.map((r) => r.x + r.w));
+  const y1 = Math.max(...s.regions.map((r) => r.y + r.h));
+  const vw = Math.min(s.width, Math.max((x1 - x0) * 1.3, (y1 - y0) * 1.3 * FRAME_RATIO, s.width / 4));
+  const vh = vw / FRAME_RATIO;
+  const x = Math.min(Math.max(0, (x0 + x1) / 2 - vw / 2), s.width - vw);
+  const y = Math.max(0, Math.min((y0 + y1) / 2 - vh / 2, s.height - vh));
+  const pc = (n: number) => `${Math.round(n * 1000) / 1000}%`;
+  return { width: pc((s.width / vw) * 100), transform: `translate(-${pc((x / s.width) * 100)}, -${pc((y / s.height) * 100)})` };
+}
+
+function ShotThumb({ s, moment }: { s: Screenshot; moment: Moment }) {
+  const src = moment === 'base' ? s.base : s.head;
+  const missing = s.error
+    ? tr('Capture impossible', 'Capture failed')
+    : moment === 'base'
+      ? tr('Page absente avant la PR', 'Page absent before the PR')
+      : tr('Page supprimée par la PR', 'Page removed by the PR');
+  const sized = s.width > 0 && s.height > 0;
+  return (
+    <a class="ov-shot" href={href('ui', { shot: s.id })} aria-label={tr(`Comparer ${s.route} avant et après`, `Compare ${s.route} before and after`)}>
+      <span class="ov-shot-frame">
+        <span class="ov-shot-canvas" style={sized ? { aspectRatio: `${s.width} / ${s.height}`, ...shotFocus(s) } : undefined}>
+          {src && !s.error ? <img src={src} alt="" loading="lazy" /> : <span class="ov-shot-missing small">{missing}</span>}
+          {moment === 'head' && src && sized &&
+            s.regions.map((r, i) => (
+              <i
+                key={i}
+                class="ov-shot-region"
+                style={{ left: `${(r.x / s.width) * 100}%`, top: `${(r.y / s.height) * 100}%`, width: `${(r.w / s.width) * 100}%`, height: `${(r.h / s.height) * 100}%` }}
+              />
+            ))}
+        </span>
+      </span>
+      <span class="ov-shot-meta">
+        <code class="truncate">{s.route}</code>
+        <span class="ov-shot-pct">{s.status === 'added' ? tr('nouvelle page', 'new page') : s.status === 'removed' ? tr('page retirée', 'page removed') : mismatch(s.mismatch)}</span>
+      </span>
+    </a>
+  );
+}
+
+function ScreensLayer({ ui, headline, moment }: { ui: UiResult; headline: string; moment: Moment }) {
+  const changed = ui.screenshots.filter((s) => s.status !== 'unchanged');
+  const viewport = changed.some((s) => s.viewport === 'desktop') ? 'desktop' : changed[0]?.viewport;
+  const shots = changed.filter((s) => s.viewport === viewport);
+  return (
+    <section class="card ov-layer" aria-labelledby="ov-ui-title">
+      <LayerHead kind="ui" label={tr('Écrans', 'Screens')} title={headline} id="ov-ui-title" link={href('ui')} linkLabel={tr('Comparer en détail', 'Compare in detail')} />
+      {shots.length ? (
+        <ul class="ov-shots">
+          {shots.slice(0, SHOTS_SHOWN).map((s) => (
+            <li key={s.id}>
+              <ShotThumb s={s} moment={moment} />
+            </li>
+          ))}
+          {shots.length > SHOTS_SHOWN && (
+            <li class="ov-shots-more">
+              <a class="btn" href={href('ui')}>
+                {tr(`+${fmt(shots.length - SHOTS_SHOWN)} pages`, `+${fmt(shots.length - SHOTS_SHOWN)} pages`)}
+              </a>
+            </li>
           )}
-          {long && (
-            <button type="button" class="ov-link-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {open ? tr('Réduire la description', 'Collapse the description') : tr('Lire toute la description', 'Read the full description')}
-            </button>
-          )}
-        </div>
+        </ul>
+      ) : (
+        <>
+          <ul class="ov-routes">
+            {ui.routes.slice(0, ROUTES_SHOWN).map((r) => (
+              <li key={`${r.app ?? ''}:${r.route}`}>
+                <a class="ov-route" href={href('ui')}>
+                  <span class="ov-route-top">
+                    <code class="truncate">{r.route}</code>
+                    <StatusBadge status={r.status} />
+                  </span>
+                  {r.app && <span class="muted small mono truncate">{r.app}</span>}
+                  {r.via.length > 0 && (
+                    <span class="muted small truncate" title={r.via.join('\n')}>
+                      via {r.via.slice(0, 2).map((v) => splitPath(v).name).join(', ')}
+                      {(r.viaTotal ?? r.via.length) > 2 ? ` +${fmt((r.viaTotal ?? r.via.length) - 2)}` : ''}
+                    </span>
+                  )}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p class="muted small ov-layer-note">
+            {tr('Aucune capture d’écran dans ce rapport : ', 'No screenshot in this report: ')}
+            <a href={href('ui')}>{tr('activez les captures', 'enable screenshots')}</a>
+            {tr(' pour comparer chaque page avant et après.', ' to compare each page before and after.')}
+          </p>
+        </>
       )}
     </section>
   );
 }
 
+// ───────────────────────────── Modules ─────────────────────────────
+
+function ModulesLayer({ report, moment }: { report: Report; moment: Moment }) {
+  const arch = report.architecture;
+  const idx = useMemo<ArchIndex>(
+    () => ({ arch, modules: new Map(arch.modules.map((m) => [m.id, m])), files: new Map(report.files.map((f) => [f.path, f])), findings: new Map(arch.findings.map((f) => [f.id, f])) }),
+    [report],
+  );
+  const displayable = useMemo(() => displayableModules(arch), [arch]);
+  const touched = displayable.some((m) => m.status !== 'unchanged');
+  const visible = useMemo(() => visibleModules(arch, touched && displayable.length > IMPACT_ONLY_THRESHOLD), [arch, touched, displayable]);
+  const base = useMemo(() => baseArchitecture(arch, report.files), [arch, report.files]);
+  // La base reprend la disposition du head : seuls les statuts et les dépendances ajoutées changent à la bascule.
+  const graph = useMemo(() => (moment === 'base' ? moduleElements(base, visible, arch) : moduleElements(arch, visible)), [moment, base, arch, visible]);
+  const [sel, setSel] = useState<Selection>(undefined);
+  const api = useRef<GraphApi | null>(null);
+  if (!displayable.length) return null;
+
+  const select = (s: Selection) => setSel(s?.kind === 'file' ? undefined : s);
+  const panelModule = sel?.kind === 'module' ? idx.modules.get(sel.id) : undefined;
+  const panelEdge = sel?.kind === 'edge' ? arch.edges.find((e) => e.from === sel.from && e.to === sel.to) : undefined;
+  const headline = report.summary.spectra.architecture?.headline || tr('Modules de la cartographie', 'Modules of the map');
+  return (
+    <section class="card ov-layer ov-layer-flush" aria-labelledby="ov-arch-title">
+      <LayerHead kind="arch" label="Architecture" title={headline} id="ov-arch-title" link={href('architecture')} linkLabel={tr('Zoom sur les fichiers', 'Zoom into files')}>
+        {visible.size < displayable.length && <span class="muted small">{tr(`${fmt(visible.size)} modules sur ${fmt(displayable.length)}`, `${fmt(visible.size)} of ${fmt(displayable.length)} modules`)}</span>}
+      </LayerHead>
+      {moment === 'head' && <Alerts idx={idx} onSelect={select} />}
+      <div class="arch-stage" style={{ '--arch-h': `clamp(400px, ${Math.round(graph.height + 56)}px, 72vh)` }}>
+        <div class="arch-canvas-wrap">
+          <Graph
+            elements={graph.elements}
+            layout="preset"
+            selected={selectionCyId(sel)}
+            onSelect={(id) => select(id ? parseCyId(id) : undefined)}
+            apiRef={api}
+            label={tr(
+              `Carte de ${plural(visible.size, 'module', 'module')} et de leurs dépendances${moment === 'base' ? ', avant la PR' : ''}. Le détail est accessible au clavier depuis le panneau latéral.`,
+              `Map of ${plural(visible.size, 'module', 'module')} and their dependencies${moment === 'base' ? ', before the PR' : ''}. Details are keyboard-accessible from the side panel.`,
+            )}
+          />
+        </div>
+        <aside class="arch-panel" aria-label={tr('Détail de la sélection', 'Selection details')} aria-live="polite">
+          {panelModule ? <ModulePanel idx={idx} m={panelModule} onSelect={select} /> : panelEdge ? <EdgePanel idx={idx} e={panelEdge} onSelect={select} /> : <TouchedList idx={idx} onSelect={select} />}
+        </aside>
+      </div>
+      <Legend view="modules" cycles={moment === 'head' && arch.newCycles.length > 0} />
+    </section>
+  );
+}
+
+// ───────────────────────────── Données ─────────────────────────────
+
+interface Row {
+  g: '+' | '−' | '~' | '';
+  text: string;
+  note?: string;
+}
+
+/** Après : les changements d'abord, puis les colonnes inchangées. Avant : la table telle qu'elle était. */
+function tableRows(t: DbTable, moment: Moment): Row[] {
+  const col = (name: string, type?: string) => (type ? `${name} ${type}` : name);
+  if (moment === 'base') {
+    if (t.status === 'added') return [];
+    return t.columns.filter((c) => c.status !== 'added').map((c) => ({ g: '', text: col(c.previousName ?? c.name, c.status === 'modified' ? c.before : c.type) }));
+  }
+  if (t.status === 'dropped') return [{ g: '−', text: tr('table supprimée', 'table dropped') }];
+  const changes: Row[] = [];
+  for (const c of t.columns) {
+    if (c.status === 'added') changes.push({ g: '+', text: col(c.name, c.type) });
+    else if (c.status === 'removed') changes.push({ g: '−', text: col(c.name, c.type) });
+    else if (c.status === 'modified') changes.push({ g: '~', text: c.previousName ? `${c.previousName} → ${c.name}` : c.name, note: c.before && c.after ? `${c.before} → ${c.after}` : undefined });
+  }
+  for (const fk of t.foreignKeys) if (fk.status !== 'unchanged') changes.push({ g: fk.status === 'added' ? '+' : '−', text: `${fk.columns.join(', ')} → ${fk.refTable}.${fk.refColumns.join(', ')}` });
+  for (const ix of t.indexes) if (ix.status !== 'unchanged') changes.push({ g: ix.status === 'added' ? '+' : '−', text: `index ${ix.name}` });
+  return changes.concat(t.columns.filter((c) => c.status === 'unchanged').map((c) => ({ g: '', text: col(c.name, c.type) })));
+}
+
+const GLYPH_CLASS: Record<Row['g'], string> = { '+': 'add', '−': 'del', '~': 'mod', '': '' };
+const TABLE_STATUS: Record<DbTable['status'], string> = { added: tr('Nouvelle', 'New'), modified: tr('Modifiée', 'Changed'), dropped: tr('Supprimée', 'Dropped'), unchanged: tr('Inchangée', 'Unchanged') };
+
+function TableCard({ t, moment }: { t: DbTable; moment: Moment }) {
+  const rows = tableRows(t, moment);
+  const shown = rows.slice(0, COLUMNS_SHOWN);
+  return (
+    <a class={`ov-table ${moment === 'base' ? 'base' : t.status}`} href={href('database')}>
+      <span class="ov-table-head">
+        <code class="truncate">{moment === 'base' && t.previousName ? t.previousName : t.name}</code>
+        {moment === 'head' && <StatusBadge status={t.status} label={TABLE_STATUS[t.status]} />}
+      </span>
+      {rows.length ? (
+        <span class="ov-table-rows">
+          {shown.map((r, i) => (
+            <span key={i} class={`ov-col ${GLYPH_CLASS[r.g]}`} title={r.note}>
+              <span class="ov-col-g" aria-hidden="true">
+                {r.g}
+              </span>
+              <span class="truncate">{r.text}</span>
+              {r.note && <span class="ov-col-note truncate">{r.note}</span>}
+            </span>
+          ))}
+          {rows.length > shown.length && <span class="muted small">{tr(`+${fmt(rows.length - shown.length)} autres`, `+${fmt(rows.length - shown.length)} more`)}</span>}
+        </span>
+      ) : (
+        <span class="muted small">{tr('La table n’existe pas encore.', 'The table does not exist yet.')}</span>
+      )}
+    </a>
+  );
+}
+
+function DataLayer({ db, headline, moment }: { db: DatabaseResult; headline: string; moment: Moment }) {
+  const tables = db.tables.filter((t) => t.status !== 'unchanged');
+  const sources = db.migrations.length ? db.migrations : db.schemas;
+  const ops = sources.flatMap((s) => s.operations);
+  const destructive = ops.filter((o) => o.destructive).length;
+  const locking = ops.filter((o) => o.locking).length;
+  return (
+    <section class="card ov-layer" aria-labelledby="ov-db-title">
+      <LayerHead kind="db" label={tr('Données', 'Data')} title={headline} id="ov-db-title" link={href('database')} linkLabel={tr('Schéma et migration en détail', 'Schema and migration in detail')}>
+        {moment === 'head' && destructive > 0 && <span class="badge critical">{plural(destructive, 'opération destructive', 'destructive operation', 'opérations destructives')}</span>}
+        {moment === 'head' && locking > 0 && <span class="badge warning">{plural(locking, 'verrou de table', 'table lock', 'verrous de table')}</span>}
+      </LayerHead>
+      {sources.length > 0 && (
+        <p class="ov-layer-note mono small muted">
+          {moment === 'base' ? tr('Avant ', 'Before ') : ''}
+          {sources.map((s) => s.file).join(' · ')}
+        </p>
+      )}
+      {tables.length > 0 && (
+        <ul class="ov-tables">
+          {tables.map((t) => (
+            <li key={t.name}>
+              <TableCard t={t} moment={moment} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// ───────────────────────────── Risque et points d'attention ─────────────────────────────
+
+/** Le score seul figure dans le commentaire de PR : ici, ses facteurs et leur justification. */
 function RiskCard({ risk }: { risk: Risk }) {
   const sum = risk.factors.reduce((n, f) => n + f.points, 0) || 1;
   return (
-    <Card title={tr('Risque', 'Risk')} icon="zap" class={`ov-risk risk-${risk.level}`}>
+    <Card title={tr('Pourquoi ce risque', 'Why this risk')} icon="zap" class={`ov-risk risk-${risk.level}`}>
       <div class="ov-risk-head">
         <div class={`risk-ring risk-${risk.level}`} style={{ '--p': risk.score }} role="img" aria-label={tr(`Score de risque : ${risk.score} sur 100`, `Risk score: ${risk.score} out of 100`)}>
           <div>{risk.score}</div>
@@ -119,156 +353,6 @@ function RiskCard({ risk }: { risk: Risk }) {
   );
 }
 
-function KeyFigures({ summary, files, findings }: { summary: Summary; files: FileChange[]; findings: Finding[] }) {
-  const total = summary.additions + summary.deletions;
-  const skip = total ? summary.skippableLines / total : 0;
-  const toReview = files.filter((f) => !isSkim(f));
-  const reviewLines = toReview.reduce((n, f) => n + changedLines(f), 0);
-  const critical = findings.filter((f) => f.severity === 'critical').length;
-  const warnings = findings.filter((f) => f.severity === 'warning').length;
-  return (
-    <Card title={tr('Chiffres clés', 'Key figures')} icon="overview" class="ov-figures">
-      <dl class="ov-figs">
-        <div>
-          <dt>{tr('Fichiers', 'Files')}</dt>
-          <dd>{fmt(summary.files)}</dd>
-        </div>
-        <div>
-          <dt>{tr('Lignes', 'Lines')}</dt>
-          <dd>
-            <span class="ov-plus">+{fmt(summary.additions)}</span> <span class="ov-minus">−{fmt(summary.deletions)}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>{tr('Modules touchés', 'Modules touched')}</dt>
-          <dd>{fmt(summary.modulesTouched)}</dd>
-        </div>
-        <div>
-          <dt>{tr('Revue estimée', 'Estimated review')}</dt>
-          <dd>{summary.reviewMinutes ? `~${fmt(summary.reviewMinutes)} min` : '—'}</dd>
-        </div>
-        <div>
-          <dt>{tr('À relire vraiment', 'Really to review')}</dt>
-          <dd>
-            {fmt(reviewLines)} <small>{reviewLines > 1 ? tr('lignes', 'lines') : tr('ligne', 'line')}</small>
-          </dd>
-          <span class="ov-fig-hint">{plural(toReview.length, 'fichier', 'file')}</span>
-        </div>
-        <div>
-          <dt>{tr('Points d’attention', 'Points of attention')}</dt>
-          <dd class={critical ? 'ov-crit' : warnings ? 'ov-warn' : ''}>{fmt(critical + warnings)}</dd>
-          <span class="ov-fig-hint">
-            {critical + warnings
-              ? `${plural(critical, 'critique', 'critical', 'critiques', 'critical')} · ${plural(warnings, 'avertissement', 'warning')}`
-              : tr('ni critique ni avertissement', 'no critical or warning')}
-          </span>
-        </div>
-      </dl>
-      {summary.skippableLines > 0 ? (
-        <a class="ov-skim" href={href('guide')} title={tr('Voir le guide de revue', 'See the review guide')}>
-          <span class="ov-skim-pct">{pct(skip)}</span>
-          <span class="ov-skim-text">
-            <strong>{tr('du diff peut être survolé', 'of the diff can be skimmed')}</strong>
-            <span class="muted small">
-              {tr(
-                `${plural(summary.skippableLines, 'ligne', 'line')} dans ${plural(summary.skippableFiles, 'fichier', 'file')} : lockfiles, fichiers générés, formatage, renommages purs.`,
-                `${plural(summary.skippableLines, 'ligne', 'line')} in ${plural(summary.skippableFiles, 'fichier', 'file')}: lockfiles, generated files, formatting, pure renames.`,
-              )}
-            </span>
-          </span>
-          <span class="ov-skim-bar" aria-hidden="true">
-            <i style={{ width: `${skip * 100}%` }} />
-          </span>
-        </a>
-      ) : total > 0 ? (
-        <p class="ov-skim none muted small">{tr('Rien à survoler : chaque ligne du diff mérite une relecture.', 'Nothing to skim: every line of the diff deserves a review.')}</p>
-      ) : null}
-    </Card>
-  );
-}
-
-function SpectraGlance({ report }: { report: Report }) {
-  const spectra = report.summary.spectra;
-  const touched = SPECTRUM_ORDER.filter((s) => spectra[s]?.touched).length;
-  return (
-    <Card
-      title={tr('En un coup d’œil', 'At a glance')}
-      icon="layers"
-      actions={<span class="muted small">{tr(`${touched} / ${SPECTRUM_ORDER.length} spectres concernés`, `${touched} / ${SPECTRUM_ORDER.length} spectra involved`)}</span>}
-    >
-      <div class="grid grid-4 ov-spectra">
-        {SPECTRUM_ORDER.map((s) => {
-          const st = spectra[s] ?? { touched: false, severity: 'none' as const, count: 0, headline: '' };
-          const meta = SPECTRUM_META[s];
-          return (
-            <a key={s} class={`ov-spec sev-${st.severity} ${st.touched ? '' : 'dim'}`} href={href(s)}>
-              <span class="ov-spec-top">
-                <span class="ov-spec-icon">
-                  <Icon name={meta.icon} />
-                </span>
-                <span class="ov-spec-label">{meta.label}</span>
-                {st.touched && (st.severity === 'none' ? <span class="badge ok">OK</span> : <SeverityBadge severity={st.severity} />)}
-              </span>
-              <span class="ov-spec-headline">{st.headline || (st.touched ? tr('Concerné', 'Involved') : tr('Rien à relire ici', 'Nothing to review here'))}</span>
-              <span class="ov-spec-foot">{!st.touched ? tr('Non concerné', 'Not involved') : st.count ? plural(st.count, 'constat', 'finding') : tr('Aucun constat', 'No finding')}</span>
-            </a>
-          );
-        })}
-      </div>
-    </Card>
-  );
-}
-
-const START_LIMIT = 3;
-
-/** Les premiers fichiers du guide de lecture : la réponse directe à « par quoi je commence ? ». */
-function StartHere({ guide, fileByPath }: { guide: GuideItem[]; fileByPath: Map<string, FileChange> }) {
-  const toRead = guide.filter((g) => g.group !== 'skim').sort((a, b) => a.order - b.order);
-  const items = toRead.slice(0, START_LIMIT);
-  return (
-    <Card
-      title={tr('Par où commencer', 'Where to start')}
-      icon="guide"
-      flush
-      class="ov-start"
-      actions={
-        toRead.length ? (
-          <a class="small row" style={{ gap: 4 }} href={href('guide')}>
-            {tr('Guide complet', 'Full guide')} ({fmt(toRead.length)}) <Icon name="chevron" size={13} />
-          </a>
-        ) : undefined
-      }
-    >
-      {items.length ? (
-        <ol class="ov-start-list">
-          {items.map((g, i) => {
-            const file = fileByPath.get(g.path);
-            return (
-              <li key={g.path}>
-                <span class="ov-start-n num" aria-hidden="true">
-                  {i + 1}
-                </span>
-                <span class="ov-start-sev">{g.severity !== 'none' && <SeverityIcon severity={g.severity} size={14} />}</span>
-                <span class="ov-start-main">
-                  <FileLink path={g.path} />
-                  <span class="ov-start-why" title={g.reasons.join(' · ')}>
-                    {GROUP_LABEL[g.group]?.title}
-                    {g.reasons.length ? ` · ${g.reasons[0]}` : ''}
-                  </span>
-                </span>
-                {file && <Delta additions={file.additions} deletions={file.deletions} />}
-              </li>
-            );
-          })}
-        </ol>
-      ) : (
-        <Empty icon="ok" title={tr('Rien à relire ligne à ligne', 'Nothing to review line by line')}>
-          {tr('Tous les fichiers de la PR peuvent être survolés.', 'Every file of the PR can be skimmed.')}
-        </Empty>
-      )}
-    </Card>
-  );
-}
 
 const ATTENTION_LIMIT = 8;
 
@@ -320,8 +404,8 @@ function Attention({ findings }: { findings: Finding[] }) {
           {tr('Ni constat critique ni avertissement.', 'No critical finding or warning.')}
           {infos
             ? tr(
-                ` ${plural(infos, 'constat informatif', 'informational finding', 'constats informatifs')} dans les onglets des spectres.`,
-                ` ${plural(infos, 'constat informatif', 'informational finding', 'constats informatifs', 'informational findings')} in the spectrum tabs.`,
+                ` ${plural(infos, 'constat informatif', 'informational finding', 'constats informatifs')} dans les sections des spectres.`,
+                ` ${plural(infos, 'constat informatif', 'informational finding', 'constats informatifs', 'informational findings')} in the spectrum sections.`,
               )
             : ''}
         </Empty>
@@ -330,142 +414,61 @@ function Attention({ findings }: { findings: Finding[] }) {
   );
 }
 
-function Composition({ summary }: { summary: Summary }) {
-  const kinds = (Object.entries(summary.byKind) as [FileKind, KindStats | undefined][])
-    .filter((e): e is [FileKind, KindStats] => Boolean(e[1]?.files))
-    .map(([kind, k]) => ({ kind, ...k, lines: k.additions + k.deletions }))
-    .sort((a, b) => b.lines - a.lines || b.files - a.files || a.kind.localeCompare(b.kind));
-  const byLines = kinds.some((k) => k.lines > 0);
-  const total = kinds.reduce((n, k) => n + (byLines ? k.lines : k.files), 0) || 1;
-  return (
-    <Card title={tr('Composition du diff', 'Diff composition')} icon="files" actions={<span class="muted small">{tr('par lignes modifiées', 'by changed lines')}</span>}>
-      {kinds.length ? (
-        <>
-          <div class="ov-stack" role="img" aria-label={tr('Répartition des lignes modifiées par type de fichier', 'Changed lines by file type')}>
-            {kinds.map((k) => (
-              <i
-                key={k.kind}
-                class={`ov-k-${k.kind}`}
-                style={{ width: `${((byLines ? k.lines : k.files) / total) * 100}%` }}
-                title={`${KIND_LABEL[k.kind] ?? k.kind}${tr(' : ', ': ')}${plural(k.lines, 'ligne', 'line')}`}
-              />
-            ))}
-          </div>
-          <ul class="ov-kinds">
-            {kinds.map((k) => (
-              <li key={k.kind}>
-                <i class={`ov-sw ov-k-${k.kind}`} />
-                <span class="ov-kind-name">{KIND_LABEL[k.kind] ?? k.kind}</span>
-                <span class="muted small">{plural(k.files, 'fichier', 'file')}</span>
-                <Delta additions={k.additions} deletions={k.deletions} />
-                <span class="num muted small ov-kind-pct">{pct((byLines ? k.lines : k.files) / total)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <Empty icon="files" title={tr('Aucun fichier modifié', 'No file changed')} />
-      )}
-    </Card>
-  );
-}
-
-function Commits({ report }: { report: Report }) {
-  const repoUrl = safeUrl(report.repo.url)?.replace(/\/+$/, '');
-  const { map } = report;
-  return (
-    <Card title="Commits" icon="commit" flush actions={<span class="muted small">{plural(report.commits.length, 'commit', 'commit')}</span>}>
-      {report.commits.length ? (
-        <ul class="ov-commits">
-          {report.commits.map((c) => (
-            <li key={c.sha}>
-              {repoUrl ? (
-                <a class="ov-sha mono" href={`${repoUrl}/commit/${c.sha}`} target="_blank" rel="noreferrer" title={c.sha}>
-                  {c.shortSha}
-                </a>
-              ) : (
-                <code class="ov-sha" title={c.sha}>
-                  {c.shortSha}
-                </code>
-              )}
-              <span class="ov-commit-main">
-                <span class="ov-commit-subject" title={c.subject}>
-                  {c.subject || tr('(sans message)', '(no message)')}
-                </span>
-                <span class="muted small">
-                  {c.author ? `${c.author} · ` : ''}
-                  {fmtDate(c.date)}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty icon="commit" title={tr('Aucun commit entre base et head', 'No commit between base and head')} />
-      )}
-      <div class="ov-map">
-        {map.source === 'auto' ? (
-          <Callout>
-            <strong>{tr('Cartographie détectée automatiquement', 'Map detected automatically')}</strong> ({plural(map.modules, 'module', 'module')},{' '}
-            {plural(map.layers, 'couche', 'layer')}){tr(' : lancez ', ': run ')}
-            <code>diffboard init</code> {tr('pour la versionner et l’enrichir (noms, couches, règles, zones critiques).', 'to commit and enrich it (names, layers, rules, critical areas).')}
-          </Callout>
-        ) : (
-          <span class="muted small row" style={{ gap: 6 }}>
-            <Icon name="layers" size={13} />
-            {tr('Cartographie versionnée', 'Committed map')} (<code>.diffboard/map.yml</code>){tr(' : ', ': ')}
-            {plural(map.modules, 'module', 'module')}, {plural(map.layers, 'couche', 'layer')}.
-          </span>
-        )}
-      </div>
-    </Card>
-  );
-}
+// ───────────────────────────── Section ─────────────────────────────
 
 export function OverviewTab({ report }: TabProps) {
   const findings = useMemo(() => collectFindings(report), [report]);
-  const byFile = useMemo(() => findingsByFile(findings), [findings]);
-  const moduleName = useMemo(() => moduleNamer(report.architecture?.modules), [report]);
   const fileByPath = useMemo(() => new Map(report.files.map((f) => [f.path, f])), [report]);
   const lens = useLens();
   const attention = useMemo(() => findings.filter((f) => findingInLens(lens, f, fileByPath)), [findings, lens, fileByPath]);
+  const [moment, setMoment] = useState<Moment>('head');
+  const [showUi, setShowUi] = useState(true);
+  const [showDb, setShowDb] = useState(true);
+
+  const { ui, database: db, summary } = report;
+  const hasUi = ui.screenshots.some((s) => s.status !== 'unchanged') || ui.routes.length > 0;
+  const hasDb = db.tables.some((t) => t.status !== 'unchanged') || db.migrations.length > 0 || db.schemas.length > 0;
+  const refName = (c: Report['base']) => (c.ref && c.ref !== 'HEAD' ? c.ref : c.shortSha);
+
   return (
     <div class="page ov">
       <PageHead
         title={tr('Vue d’ensemble', 'Overview')}
         description={tr(
-          'Ce que change la PR, où se concentre le risque et ce qui peut être survolé : de quoi décider par où commencer en moins d’une minute.',
-          'What the PR changes, where the risk concentrates and what can be skimmed: enough to decide where to start in under a minute.',
+          'Ce que la PR déplace, des écrans jusqu’aux tables. Cliquez une page, un module ou une table pour aller au détail.',
+          'What the PR moves, from screens down to tables. Click a page, a module or a table to go to the details.',
         )}
         actions={
           <>
-            <a class="btn" href={href('files')}>
-              <Icon name="files" size={14} />
-              {tr('Fichiers', 'Files')}
-            </a>
-            <a class="btn ov-cta" href={href('guide')}>
-              <Icon name="guide" size={14} />
-              {tr('Commencer la revue', 'Start the review')}
-            </a>
+            {hasUi && (
+              <button type="button" class="btn" aria-pressed={showUi} onClick={() => setShowUi(!showUi)}>
+                <i class="ov-layer-dot ui" aria-hidden="true" />
+                {tr('Écrans', 'Screens')}
+              </button>
+            )}
+            {hasDb && (
+              <button type="button" class="btn" aria-pressed={showDb} onClick={() => setShowDb(!showDb)}>
+                <i class="ov-layer-dot db" aria-hidden="true" />
+                {tr('Données', 'Data')}
+              </button>
+            )}
+            <div class="seg" role="group" aria-label={tr('Moment affiché', 'Shown moment')}>
+              <button type="button" aria-pressed={moment === 'base'} onClick={() => setMoment('base')} title={refName(report.base)}>
+                {tr('Avant', 'Before')}
+              </button>
+              <button type="button" aria-pressed={moment === 'head'} onClick={() => setMoment('head')} title={refName(report.head)}>
+                {tr('Après', 'After')}
+              </button>
+            </div>
           </>
         }
       />
-      <PrHeader report={report} />
-      <div class="ov-top">
-        <RiskCard risk={report.summary.risk} />
-        <div class="ov-side">
-          <KeyFigures summary={report.summary} files={report.files} findings={findings} />
-          <StartHere guide={report.guide} fileByPath={fileByPath} />
-        </div>
-      </div>
-      <SpectraGlance report={report} />
-      <div class="ov-mid">
-        <ModuleTreemap files={report.files} byFile={byFile} moduleName={moduleName} />
+      {hasUi && showUi && <ScreensLayer ui={ui} headline={summary.spectra.ui?.headline || tr('Pages impactées', 'Impacted pages')} moment={moment} />}
+      <ModulesLayer report={report} moment={moment} />
+      {hasDb && showDb && <DataLayer db={db} headline={summary.spectra.database?.headline || tr('Schéma modifié', 'Schema changed')} moment={moment} />}
+      <div class="ov-bottom">
         <Attention findings={attention} />
-      </div>
-      <div class="grid grid-2">
-        <Composition summary={report.summary} />
-        <Commits report={report} />
+        <RiskCard risk={summary.risk} />
       </div>
     </div>
   );

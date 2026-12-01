@@ -23,11 +23,12 @@ export function Card(props: { title?: ComponentChildren; icon?: string; actions?
   );
 }
 
+/** En-tête de section : un titre de niveau 2 par section de la page unique. */
 export function PageHead(props: { title: string; description?: ComponentChildren; actions?: ComponentChildren }) {
   return (
     <div class="page-head">
       <div>
-        <h1>{props.title}</h1>
+        <h2>{props.title}</h2>
         {props.description && <p>{props.description}</p>}
       </div>
       {props.actions && <div class="row wrap">{props.actions}</div>}

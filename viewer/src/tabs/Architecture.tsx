@@ -28,7 +28,7 @@ function selectionFromRoute(params: URLSearchParams, arch: ArchitectureResult): 
 const MAX_ALERTS = 6;
 
 /** Raccourcis vers ce qui mérite l'attention : règles enfreintes, cycles, zones critiques. */
-function Alerts({ idx, onSelect }: { idx: ArchIndex; onSelect: (s: Selection) => void }) {
+export function Alerts({ idx, onSelect }: { idx: ArchIndex; onSelect: (s: Selection) => void }) {
   const { arch } = idx;
   const [all, setAll] = useState(false);
   const items: { key: string; tone: 'critical' | 'warning' | 'info'; label: string; sel: Selection }[] = [];
@@ -73,7 +73,7 @@ function Alerts({ idx, onSelect }: { idx: ArchIndex; onSelect: (s: Selection) =>
   );
 }
 
-function Legend({ view, cycles }: { view: View; cycles: boolean }) {
+export function Legend({ view, cycles }: { view: View; cycles: boolean }) {
   const item = (kind: 'node' | 'edge', cls: string, label: string) => (
     <span key={`${kind}-${cls}`}>
       <i class={`arch-sw ${kind} ${cls}`} />
@@ -140,7 +140,8 @@ export function ArchitectureTab({ report, route }: TabProps) {
   const touched = useMemo(() => displayable.filter((m) => m.status !== 'unchanged'), [displayable]);
   const hasFiles = arch.fileGraph.nodes.length > 0;
 
-  const [view, setView] = useState<View>(route.params.get('v') === 'files' && hasFiles ? 'files' : 'modules');
+  // La carte des modules ouvre la page (Vue d'ensemble) : cette section commence par le zoom sur les fichiers.
+  const [view, setView] = useState<View>(() => (hasFiles && !route.params.get('m') && route.params.get('v') !== 'modules' ? 'files' : 'modules'));
   const [impactPref, setImpactPref] = useState<boolean | undefined>(undefined);
   const impactOnly = touched.length > 0 && (impactPref ?? displayable.length > IMPACT_ONLY_THRESHOLD);
   const [sel, setSel] = useState<Selection>(() => selectionFromRoute(route.params, arch));
@@ -150,10 +151,12 @@ export function ArchitectureTab({ report, route }: TabProps) {
     if (s) setSel(s);
   }, [routeModule]);
 
-  // Lien partageable vers la vue et le module affichés, sans empiler d'entrées d'historique.
+  // Lien partageable vers la vue et le module affichés, sans empiler d'entrées d'historique ; seulement quand l'URL
+  // désigne déjà cette section (la page unique monte toutes les sections au chargement).
   useEffect(() => {
+    if (!location.hash.startsWith('#/architecture')) return;
     try {
-      history.replaceState(history.state, '', href('architecture', { v: view === 'files' ? 'files' : undefined, m: sel?.kind === 'module' ? sel.id : undefined }));
+      history.replaceState(history.state, '', href('architecture', { v: view === 'modules' ? 'modules' : undefined, m: sel?.kind === 'module' ? sel.id : undefined }));
     } catch {
       /* contexte sans historique modifiable (iframe isolée) */
     }

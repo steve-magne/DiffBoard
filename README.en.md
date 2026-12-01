@@ -69,7 +69,7 @@ Excerpt of the comment posted on the PR:
 
 | Tab | What is highlighted |
 |---|---|
-| **Overview** | 0-100 risk score and its factors, estimated review time, share of the diff to skim, module treemap, points of attention |
+| **Overview** | The PR map in three layers: before / after screens (changed areas outlined), module map and new dependencies, touched tables and columns; Before / After toggle, points of attention, risk score factors |
 | **Review guide** | Suggested reading order (contracts → core → UI → config → tests → to skim), reasons, remembered "reviewed" checkboxes |
 | **Architecture** | Changed and impacted modules through the multi-language import graph, new dependencies between modules, layer rule violations, introduced cycles, blast radius |
 | **UI** | Impacted routes and pages (Next.js, Remix, SvelteKit, Nuxt, Astro, Gatsby…), components and props, CSS variables, before / after screenshots with visual diff |

@@ -4,6 +4,23 @@ Ce projet suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et [SemV
 
 ## [Non publié]
 
+### Modifié
+
+- **Viewer en page unique** : toutes les sections se suivent sur une seule page ; le menu de gauche y mène en un clic
+  et signale la section en cours de lecture. Les adresses `#/<onglet>` (liens du commentaire de PR) restent valables.
+- **Vue d'ensemble repensée en carte** : écrans avant / après (miniatures centrées sur les zones modifiées), carte des
+  modules avec son panneau de détail, tables et colonnes touchées, et une bascule Avant / Après qui rejoue les trois
+  calques sur la base. La section Architecture s'ouvre désormais sur le graphe des fichiers.
+
+### Retiré
+
+- Vue d'ensemble : description de la PR, chiffres clés, spectres en un coup d'œil, treemap, composition du diff et
+  commits (déjà présents sur la PR ou dans le commentaire DiffBoard).
+
+### Corrigé
+
+- Section Interface sans captures : le bloc de commandes ne fait plus déborder la page à 390 px.
+
 ## [1.0.0] — 2026-11-30
 
 ### Corrigé
