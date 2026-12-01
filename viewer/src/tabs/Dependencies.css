@@ -9,11 +9,11 @@
 
 /* ── Bandeau de chiffres ── */
 .dep-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.dep-strip-item { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; min-width: 0; }
+.dep-strip-item { display: flex; flex-direction: column; gap: 3px; padding: 14px 18px; min-width: 0; }
 .dep-strip-item + .dep-strip-item { border-left: 1px solid var(--border); }
-.dep-strip-item .k { color: var(--muted); font-size: 12px; font-weight: 500; }
-.dep-strip-item .v { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
-.dep-strip-item .h { color: var(--muted); font-size: 12px; }
+.dep-strip-item .k { color: var(--muted); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; }
+.dep-strip-item .v { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.028em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.dep-strip-item .h { color: var(--muted); font-size: 0.75rem; }
 
 /* ── Sections ── */
 .dep-section { display: flex; flex-direction: column; gap: 12px; }

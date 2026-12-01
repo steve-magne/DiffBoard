@@ -12,11 +12,11 @@
 
 /* ── Bandeau de chiffres ── */
 .api-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.api-strip-item { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; min-width: 0; }
+.api-strip-item { display: flex; flex-direction: column; gap: 3px; padding: 14px 18px; min-width: 0; }
 .api-strip-item + .api-strip-item { border-left: 1px solid var(--border); }
-.api-strip-item .k { color: var(--muted); font-size: 12px; font-weight: 500; }
-.api-strip-item .v { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
-.api-strip-item .h { color: var(--muted); font-size: 12px; }
+.api-strip-item .k { color: var(--muted); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; }
+.api-strip-item .v { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.028em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.api-strip-item .h { color: var(--muted); font-size: 0.75rem; }
 
 /* ── Sections ── */
 .api-section { display: flex; flex-direction: column; gap: 12px; }
