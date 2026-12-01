@@ -68,7 +68,7 @@ Extrait du commentaire publié sur la PR :
 > | 🟠 | Tests | 2 fichiers de test, 8 sources sans test |
 
 <p align="center">
-  <img src="docs/assets/overview.png" alt="Vue d'ensemble : la carte de la PR, écrans avant / après centrés sur les zones modifiées, modules et dépendance interdite en rouge" width="49%">
+  <img src="docs/assets/overview.png" alt="Vue d'ensemble : la carte de la PR, écrans avant / après centrés sur les zones modifiées, barres bleues sur les modules modifiés, dépendance interdite en rouge" width="49%">
   <img src="docs/assets/architecture.png" alt="Architecture : fichiers modifiés et leurs voisins, règle enfreinte et zone critique" width="49%">
   <img src="docs/assets/ui.png" alt="Interface : pages impactées et captures avant / après avec zones changées" width="49%">
   <img src="docs/assets/database.png" alt="Base de données : diagramme entité-relation des tables touchées" width="49%">

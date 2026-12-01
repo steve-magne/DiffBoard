@@ -52,20 +52,20 @@
           "oklch(95% 0.017 252.1)"
         ]
       },
-      "revision-red": {
+      "revision-blue": {
         "role": "secondary",
-        "displayName": "Rouge de révision",
-        "canonical": "#d0312d",
+        "displayName": "Bleu de révision",
+        "canonical": "#1f5f99",
         "cssVariable": "--rev / --focus",
         "tonalRamp": [
-          "oklch(15% 0.089 27.3)",
-          "oklch(26% 0.119 27.3)",
-          "oklch(37% 0.148 27.3)",
-          "oklch(48% 0.177 27.3)",
-          "oklch(60% 0.183 27.3)",
-          "oklch(72% 0.151 27.3)",
-          "oklch(84% 0.119 27.3)",
-          "oklch(95% 0.089 27.3)"
+          "oklch(15% 0.089 250.5)",
+          "oklch(26% 0.119 250.5)",
+          "oklch(37% 0.148 250.5)",
+          "oklch(48% 0.177 250.5)",
+          "oklch(60% 0.183 250.5)",
+          "oklch(72% 0.151 250.5)",
+          "oklch(84% 0.119 250.5)",
+          "oklch(95% 0.089 250.5)"
         ]
       },
       "drafting-film": {
@@ -486,9 +486,9 @@
       },
       "cyanotype-red": {
         "role": "secondary",
-        "displayName": "Corail de révision cyanotype",
+        "displayName": "Corail cyanotype",
         "canonical": "#ff8a7d",
-        "cssVariable": "--rev / --focus / --c-critical (sombre) ; compteur critique des onglets (deux thèmes)",
+        "cssVariable": "--c-critical / --c-deleted (sombre) ; compteur critique des onglets (deux thèmes)",
         "tonalRamp": [
           "oklch(15% 0.066 27.6)",
           "oklch(26% 0.087 27.6)",
@@ -556,7 +556,7 @@
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Titre de planche, précédé de son numéro A-0x en rouge de révision."
+        "purpose": "Titre de planche, précédé de son numéro A-0x en bleu de révision."
       },
       "title": {
         "displayName": "Title",
@@ -623,7 +623,7 @@
       {
         "name": "map-focus",
         "value": "320ms ease-out-cubic, puis 1600ms",
-        "purpose": "Clic sur un Δ : recentrage de la carte sur le module, puis nuage épaissi (3,5 px) pendant 1,6 s."
+        "purpose": "Clic sur un Δ : recentrage de la carte sur le module, puis barre épaissie (contour de 3 px) pendant 1,6 s."
       },
       {
         "name": "state-color",
@@ -683,7 +683,7 @@
       "refersTo": "sheet-band",
       "description": "Bandeau bleu de Prusse collant : marque, onglets de planches numérotés A-0x, onglet actif raccordé au calque.",
       "html": "<header class=\"ds-band\"><a class=\"ds-brand\" href=\"#\"><svg viewBox=\"0 0 26 20\" width=\"26\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" aria-hidden=\"true\"><path d=\"M5 6.5a3 3 0 0 1 5-2.2 3 3 0 0 1 5 0 3 3 0 0 1 5 1 3 3 0 0 1 1.5 5 3 3 0 0 1-2 4.6 3 3 0 0 1-5 .8 3 3 0 0 1-5 0 3 3 0 0 1-5-1.4 3 3 0 0 1-.8-5A3 3 0 0 1 5 6.5Z\"/><path d=\"M8 10h10\" stroke-width=\"2\"/></svg>DiffBoard</a><nav class=\"ds-sheets\"><a class=\"ds-tab ds-tab-active\" href=\"#\" title=\"Vue d’ensemble\">Synthèse</a><a class=\"ds-tab\" href=\"#\" title=\"Guide de revue\">Guide <span class=\"ds-count\">23</span></a><a class=\"ds-tab\" href=\"#\">Architecture <span class=\"ds-count\">2</span></a><a class=\"ds-tab\" href=\"#\">Interface <span class=\"ds-count\">2</span></a><a class=\"ds-tab\" href=\"#\" title=\"Base de données\">Données <span class=\"ds-count\">3</span></a><a class=\"ds-tab\" href=\"#\" title=\"API &amp; contrats\">API <span class=\"ds-count ds-count-critical\">3</span></a></nav><select class=\"ds-lens\" aria-label=\"Lentille de revue\"><option>Toute la PR</option></select></header>",
-      "css": ".ds-band { display: flex; align-items: stretch; height: 48px; padding-left: 20px; background: var(--band, #12355b); color: var(--band-ink, #fff); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); } .ds-brand { display: flex; align-items: center; gap: 9px; padding-right: 12px; font-weight: 700; font-size: 0.875rem; letter-spacing: 0.02em; color: inherit; text-decoration: none; } .ds-sheets { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 1px; counter-reset: sheet -1; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); } .ds-tab { counter-increment: sheet; display: flex; align-items: center; gap: 5px; flex: none; height: 38px; padding: 0 7px; color: var(--band-muted, #a9bcd2); font-size: 0.71875rem; white-space: nowrap; text-decoration: none; border: 1px solid transparent; border-bottom: 0; transition: color 0.15s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s cubic-bezier(0.16, 1, 0.3, 1); } .ds-tab::before { content: 'A-' counter(sheet, decimal-leading-zero); font-size: 0.6875rem; color: color-mix(in oklab, var(--band-muted, #a9bcd2) 75%, var(--band, #12355b)); } .ds-tab:hover { color: var(--band-ink, #fff); } .ds-tab:focus-visible { outline: 2px solid var(--focus, #d0312d); outline-offset: 2px; } .ds-tab-active { background: var(--bg, #f4f3ee); color: var(--text, #1b2430); border-color: var(--band-line, #2c5683); } .ds-tab-active::before { color: var(--rev, #d0312d); } .ds-count { align-self: flex-start; margin-top: 9px; font-size: 0.625rem; opacity: 0.75; } .ds-count-critical { color: #ff8a7d; font-weight: 700; opacity: 1; } .ds-lens { align-self: center; margin: 0 16px 0 12px; max-width: 124px; min-height: 30px; padding: 0 8px; border: 1px solid var(--band-line, #2c5683); border-radius: 0; background: transparent; color: var(--band-ink, #fff); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.75rem; } .ds-lens:hover { background: var(--band-line, #2c5683); }"
+      "css": ".ds-band { display: flex; align-items: stretch; height: 48px; padding-left: 20px; background: var(--band, #12355b); color: var(--band-ink, #fff); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); } .ds-brand { display: flex; align-items: center; gap: 9px; padding-right: 12px; font-weight: 700; font-size: 0.875rem; letter-spacing: 0.02em; color: inherit; text-decoration: none; } .ds-sheets { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 1px; counter-reset: sheet -1; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); } .ds-tab { counter-increment: sheet; display: flex; align-items: center; gap: 5px; flex: none; height: 38px; padding: 0 7px; color: var(--band-muted, #a9bcd2); font-size: 0.71875rem; white-space: nowrap; text-decoration: none; border: 1px solid transparent; border-bottom: 0; transition: color 0.15s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s cubic-bezier(0.16, 1, 0.3, 1); } .ds-tab::before { content: 'A-' counter(sheet, decimal-leading-zero); font-size: 0.6875rem; color: color-mix(in oklab, var(--band-muted, #a9bcd2) 75%, var(--band, #12355b)); } .ds-tab:hover { color: var(--band-ink, #fff); } .ds-tab:focus-visible { outline: 2px solid var(--focus, #1f5f99); outline-offset: 2px; } .ds-tab-active { background: var(--bg, #f4f3ee); color: var(--text, #1b2430); border-color: var(--band-line, #2c5683); } .ds-tab-active::before { color: var(--rev, #1f5f99); } .ds-count { align-self: flex-start; margin-top: 9px; font-size: 0.625rem; opacity: 0.75; } .ds-count-critical { color: #ff8a7d; font-weight: 700; opacity: 1; } .ds-lens { align-self: center; margin: 0 16px 0 12px; max-width: 124px; min-height: 30px; padding: 0 8px; border: 1px solid var(--band-line, #2c5683); border-radius: 0; background: transparent; color: var(--band-ink, #fff); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.75rem; } .ds-lens:hover { background: var(--band-line, #2c5683); }"
     },
     {
       "name": "Bouton tracé",
@@ -691,7 +691,7 @@
       "refersTo": "button",
       "description": "Bouton par défaut : cadre encre, fond transparent, inversion encre sur calque au survol et à l’état pressé.",
       "html": "<div class=\"ds-row\"><button class=\"ds-btn\" type=\"button\">Écrans</button><button class=\"ds-btn\" type=\"button\" aria-pressed=\"true\">Données</button><button class=\"ds-btn\" type=\"button\" disabled>Désactivé</button></div>",
-      "css": ".ds-row { display: flex; gap: 8px; padding: 16px; background: var(--bg, #f4f3ee); } .ds-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px; border: 1px solid var(--border-strong, #1b2430); border-radius: 0; background: transparent; color: var(--text, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.75rem; cursor: pointer; transition: background-color 0.15s cubic-bezier(0.16, 1, 0.3, 1), color 0.15s cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn:hover:not(:disabled), .ds-btn[aria-pressed='true'] { background: var(--text, #1b2430); color: var(--bg, #f4f3ee); } .ds-btn:focus-visible { outline: 2px solid var(--focus, #d0312d); outline-offset: 2px; } .ds-btn:disabled { opacity: 0.45; cursor: default; }"
+      "css": ".ds-row { display: flex; gap: 8px; padding: 16px; background: var(--bg, #f4f3ee); } .ds-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px; border: 1px solid var(--border-strong, #1b2430); border-radius: 0; background: transparent; color: var(--text, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.75rem; cursor: pointer; transition: background-color 0.15s cubic-bezier(0.16, 1, 0.3, 1), color 0.15s cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn:hover:not(:disabled), .ds-btn[aria-pressed='true'] { background: var(--text, #1b2430); color: var(--bg, #f4f3ee); } .ds-btn:focus-visible { outline: 2px solid var(--focus, #1f5f99); outline-offset: 2px; } .ds-btn:disabled { opacity: 0.45; cursor: default; }"
     },
     {
       "name": "Bascule segmentée Avant / Après",
@@ -699,15 +699,15 @@
       "refersTo": "segmented-option",
       "description": "Deux options dans un seul cadre encre, séparées par un filet ; l’option pressée est inversée.",
       "html": "<div class=\"ds-seg\" role=\"group\" aria-label=\"Moment affiché\"><button type=\"button\" aria-pressed=\"false\">Avant</button><button type=\"button\" aria-pressed=\"true\">Après</button></div>",
-      "css": ".ds-seg { display: inline-flex; border: 1px solid var(--border-strong, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); } .ds-seg button { border: 0; border-radius: 0; background: none; padding: 4px 12px; font: inherit; font-size: 0.75rem; color: var(--muted, #5b6676); cursor: pointer; } .ds-seg button + button { border-left: 1px solid var(--border-strong, #1b2430); } .ds-seg button:hover:not([aria-pressed='true']) { color: var(--text, #1b2430); } .ds-seg button[aria-pressed='true'] { background: var(--text, #1b2430); color: var(--bg, #f4f3ee); } .ds-seg button:focus-visible { outline: 2px solid var(--focus, #d0312d); outline-offset: 2px; }"
+      "css": ".ds-seg { display: inline-flex; border: 1px solid var(--border-strong, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); } .ds-seg button { border: 0; border-radius: 0; background: none; padding: 4px 12px; font: inherit; font-size: 0.75rem; color: var(--muted, #5b6676); cursor: pointer; } .ds-seg button + button { border-left: 1px solid var(--border-strong, #1b2430); } .ds-seg button:hover:not([aria-pressed='true']) { color: var(--text, #1b2430); } .ds-seg button[aria-pressed='true'] { background: var(--text, #1b2430); color: var(--bg, #f4f3ee); } .ds-seg button:focus-visible { outline: 2px solid var(--focus, #1f5f99); outline-offset: 2px; }"
     },
     {
       "name": "Champ de saisie",
       "kind": "input",
       "refersTo": "input",
-      "description": "Champ cadré encre sur calque clair ; focus en contour rouge de révision intérieur.",
+      "description": "Champ cadré encre sur calque clair ; focus en contour bleu de révision intérieur.",
       "html": "<input class=\"ds-input\" type=\"search\" placeholder=\"Filtrer les fichiers…\" />",
-      "css": ".ds-input { min-height: 30px; min-width: 220px; padding: 0 10px; border: 1px solid var(--border-strong, #1b2430); border-radius: 0; background: var(--surface, #f9f8f4); color: var(--text, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.75rem; } .ds-input::placeholder { color: var(--muted, #5b6676); } .ds-input:focus { outline: 2px solid var(--focus, #d0312d); outline-offset: -1px; }"
+      "css": ".ds-input { min-height: 30px; min-width: 220px; padding: 0 10px; border: 1px solid var(--border-strong, #1b2430); border-radius: 0; background: var(--surface, #f9f8f4); color: var(--text, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.75rem; } .ds-input::placeholder { color: var(--muted, #5b6676); } .ds-input:focus { outline: 2px solid var(--focus, #1f5f99); outline-offset: -1px; }"
     },
     {
       "name": "Tampons de statut",
@@ -745,27 +745,27 @@
       "name": "Tableau des révisions",
       "kind": "custom",
       "refersTo": "delta-tag",
-      "description": "Tous les constats critiques et d’attention, un par ligne : repère Δ cliquable (recentre la carte et épaissit le nuage 1,6 s), titre, spectre et fichier:ligne, gravité en capitales.",
+      "description": "Tous les constats critiques et d’attention, un par ligne : repère Δ cliquable (recentre la carte et épaissit la barre 1,6 s), titre, spectre et fichier:ligne, gravité en capitales.",
       "html": "<section class=\"ds-revs\"><h3>Tableau des révisions</h3><ol><li><button type=\"button\" class=\"ds-delta-btn\" aria-label=\"Montrer Δ1 sur la carte\"><svg class=\"ds-delta\" viewBox=\"-11 -18 22 20\" width=\"22\" height=\"20\" aria-hidden=\"true\"><path d=\"M0 -17L10 1H-10Z\"/><text y=\"-2.5\">1</text></svg></button><div class=\"ds-rev-body\"><span>openapi.yaml : 2 changements cassants du contrat</span><span class=\"ds-loc\"><span class=\"ds-spec\">API &amp; contrats</span><code>openapi.yaml</code></span></div><span class=\"ds-lvl ds-crit\">Critique</span></li><li><button type=\"button\" class=\"ds-delta-btn\" aria-label=\"Montrer Δ2 sur la carte\"><svg class=\"ds-delta\" viewBox=\"-11 -18 22 20\" width=\"22\" height=\"20\" aria-hidden=\"true\"><path d=\"M0 -17L10 1H-10Z\"/><text y=\"-2.5\">2</text></svg></button><div class=\"ds-rev-body\"><span>Nouvelle dépendance interdite : Composants → Base de données</span><span class=\"ds-loc\"><span class=\"ds-spec\">Architecture</span><code>components/ProductCard.tsx:2</code></span></div><span class=\"ds-lvl\">Attention</span></li></ol></section>",
-      "css": ".ds-revs { width: 400px; max-width: 100%; padding: 12px 14px 14px; background: var(--surface, #f9f8f4); color: var(--text, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.8125rem; line-height: 1.55; } .ds-revs h3 { margin: 0; padding-bottom: 6px; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; border-bottom: 1px solid var(--border-strong, #1b2430); } .ds-revs ol { list-style: none; margin: 0; padding: 0; } .ds-revs li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--border, rgba(27, 36, 48, 0.2)); } .ds-delta-btn { display: block; padding: 0; margin-top: 1px; border: 0; background: none; line-height: 0; cursor: pointer; } .ds-delta-btn:focus-visible { outline: 2px solid var(--focus, #d0312d); outline-offset: 2px; } .ds-delta { display: block; } .ds-delta-btn:hover .ds-delta path { fill: var(--rev, #d0312d); } .ds-delta-btn:hover .ds-delta text { fill: var(--surface, #f9f8f4); } .ds-delta path { fill: var(--surface, #f9f8f4); stroke: var(--rev, #d0312d); stroke-width: 1.5; stroke-linejoin: round; } .ds-delta text { fill: var(--rev, #d0312d); font: 700 9.5px var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); text-anchor: middle; } .ds-rev-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .ds-loc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; } .ds-spec { font-size: 0.6875rem; color: var(--muted, #5b6676); text-decoration: underline; text-underline-offset: 3px; } .ds-loc code { font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace); font-size: 0.75rem; color: var(--text-2, #36414f); } .ds-lvl { font-size: 0.625rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--c-warning, #8a5a00); } .ds-crit { color: var(--c-critical, #c22a26); }"
+      "css": ".ds-revs { width: 400px; max-width: 100%; padding: 12px 14px 14px; background: var(--surface, #f9f8f4); color: var(--text, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.8125rem; line-height: 1.55; } .ds-revs h3 { margin: 0; padding-bottom: 6px; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; border-bottom: 1px solid var(--border-strong, #1b2430); } .ds-revs ol { list-style: none; margin: 0; padding: 0; } .ds-revs li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--border, rgba(27, 36, 48, 0.2)); } .ds-delta-btn { display: block; padding: 0; margin-top: 1px; border: 0; background: none; line-height: 0; cursor: pointer; } .ds-delta-btn:focus-visible { outline: 2px solid var(--focus, #1f5f99); outline-offset: 2px; } .ds-delta { display: block; } .ds-delta-btn:hover .ds-delta path { fill: var(--rev, #1f5f99); } .ds-delta-btn:hover .ds-delta text { fill: var(--surface, #f9f8f4); } .ds-delta path { fill: var(--surface, #f9f8f4); stroke: var(--rev, #1f5f99); stroke-width: 1.5; stroke-linejoin: round; } .ds-delta text { fill: var(--rev, #1f5f99); font: 700 9.5px var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); text-anchor: middle; } .ds-rev-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .ds-loc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; } .ds-spec { font-size: 0.6875rem; color: var(--muted, #5b6676); text-decoration: underline; text-underline-offset: 3px; } .ds-loc code { font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace); font-size: 0.75rem; color: var(--text-2, #36414f); } .ds-lvl { font-size: 0.625rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--c-warning, #8a5a00); } .ds-crit { color: var(--c-critical, #c22a26); }"
     },
     {
-      "name": "Nuage de révision",
+      "name": "Barre de révision",
       "kind": "custom",
       "refersTo": "delta-tag",
-      "description": "Signature du monde : nuage en festons (profondeur 0,7 / 0,82 / 0,76 de la corde) autour d’un module, repères Δ dimensionnés à leur numéro sur le bord supérieur, sur trame de points ; .on épaissit le trait à 3,5 px.",
-      "html": "<div class=\"ds-stage\"><div class=\"ds-module\">Paiements<small>+11 −2 · 1 fich.</small></div><svg class=\"ds-clouds\" viewBox=\"0 0 260 130\" aria-hidden=\"true\"><path class=\"ds-cloud\" d=\"M61.0 38.0A13.4 13.4 0 0 1 80.1 38.0A15.7 15.7 0 0 1 99.3 38.0A14.5 14.5 0 0 1 118.4 38.0A13.4 13.4 0 0 1 137.6 38.0A15.7 15.7 0 0 1 156.7 38.0A14.5 14.5 0 0 1 175.9 38.0A13.4 13.4 0 0 1 195.0 38.0A18.0 18.0 0 0 1 195.0 60.0A16.7 16.7 0 0 1 195.0 82.0A15.4 15.4 0 0 1 195.0 104.0A15.7 15.7 0 0 1 175.9 104.0A14.5 14.5 0 0 1 156.7 104.0A13.4 13.4 0 0 1 137.6 104.0A15.7 15.7 0 0 1 118.4 104.0A14.5 14.5 0 0 1 99.3 104.0A13.4 13.4 0 0 1 80.1 104.0A15.7 15.7 0 0 1 61.0 104.0A16.7 16.7 0 0 1 61.0 82.0A15.4 15.4 0 0 1 61.0 60.0A18.0 18.0 0 0 1 61.0 38.0Z\"/><g class=\"ds-tag\" transform=\"translate(180.5 34)\"><path d=\"M0 -17L10.5 1H-10.5Z\"/><text y=\"-2.5\">2</text></g><g class=\"ds-tag\" transform=\"translate(154.0 34)\"><path d=\"M0 -17L13 1H-13Z\"/><text y=\"-2.5\">14</text></g></svg></div>",
-      "css": ".ds-stage { position: relative; width: 260px; height: 130px; background-color: var(--bg, #f4f3ee); background-image: radial-gradient(var(--border, rgba(27, 36, 48, 0.2)) 1px, transparent 1px); background-size: 18px 18px; font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); } .ds-module { position: absolute; left: 70px; top: 47px; width: 116px; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--surface, #f9f8f4); border: 1.5px solid var(--text, #1b2430); color: var(--text, #1b2430); font-size: 12px; font-weight: 700; } .ds-module small { font-size: 10px; font-weight: 400; color: var(--muted, #5b6676); font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace); } .ds-clouds { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; } .ds-cloud { fill: none; stroke: var(--rev, #d0312d); stroke-width: 1.5; stroke-linejoin: round; } .ds-stage:hover .ds-cloud { stroke-width: 3.5; } .ds-tag path { fill: var(--surface, #f9f8f4); stroke: var(--rev, #d0312d); stroke-width: 1.5; stroke-linejoin: round; } .ds-tag text { fill: var(--rev, #d0312d); font: 700 9.5px var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); text-anchor: middle; }"
+      "description": "Signature du monde : barre de 7 px en marge gauche d’un module modifié, repères Δ dimensionnés à leur numéro sur le bord supérieur, sur trame de points ; .on l’épaissit d’un contour de 3 px.",
+      "html": "<div class=\"ds-stage\"><div class=\"ds-module\">Paiements<small>+11 −2 · 1 fich.</small></div><svg class=\"ds-revs-layer\" viewBox=\"0 0 260 130\" aria-hidden=\"true\"><rect class=\"ds-bar\" x=\"61\" y=\"41\" width=\"7\" height=\"60\"/><g class=\"ds-tag\" transform=\"translate(180.5 34)\"><path d=\"M0 -17L10.5 1H-10.5Z\"/><text y=\"-2.5\">2</text></g><g class=\"ds-tag\" transform=\"translate(154.0 34)\"><path d=\"M0 -17L13 1H-13Z\"/><text y=\"-2.5\">14</text></g></svg></div>",
+      "css": ".ds-stage { position: relative; width: 260px; height: 130px; background-color: var(--bg, #f4f3ee); background-image: radial-gradient(var(--border, rgba(27, 36, 48, 0.2)) 1px, transparent 1px); background-size: 18px 18px; font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); } .ds-module { position: absolute; left: 70px; top: 47px; width: 116px; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--surface, #f9f8f4); border: 1.5px solid var(--text, #1b2430); color: var(--text, #1b2430); font-size: 12px; font-weight: 700; } .ds-module small { font-size: 10px; font-weight: 400; color: var(--muted, #5b6676); font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace); } .ds-revs-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; } .ds-bar { fill: var(--rev, #1f5f99); } .ds-stage:hover .ds-bar { stroke: var(--rev, #1f5f99); stroke-width: 3; } .ds-tag path { fill: var(--surface, #f9f8f4); stroke: var(--rev, #1f5f99); stroke-width: 1.5; stroke-linejoin: round; } .ds-tag text { fill: var(--rev, #1f5f99); font: 700 9.5px var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); text-anchor: middle; }"
     }
   ],
   "narrative": {
     "northStar": "Le jeu de plans révisé",
-    "overview": "La pull request est l'indice B d'un jeu de plans. Chaque section du rapport est une planche numérotée (A-00 à A-10) dont l'onglet pend d'un bandeau bleu de Prusse ; le verdict vit dans un cartouche ; ce qui change est entouré, comme sur un plan d'architecte, de nuages de révision rouges marqués de triangles Δ numérotés qui renvoient au tableau des révisions. Le lecteur pressé lit le cartouche (score, tampon, ampleur), parcourt le tableau des révisions, puis clique un Δ : la carte se recentre sur le module et son nuage s'épaissit un instant ; le chemin `fichier:ligne` mène au diff.\n\nLe monde est tracé, pas empilé : un calque de dessin (#f4f3ee) sous un trait encre, des cadres en filets d'un ou deux pixels, aucun arrondi, aucune ombre, une seule famille de caractères (B612, conçue pour la lisibilité des cockpits, sous licence OFL) embarquée dans le fichier HTML pour que le rapport reste hors ligne. La densité est celle d'un plan : petits corps (13 px pour le texte courant), chiffres tabulaires, étiquettes de champ en petites capitales espacées, beaucoup d'information par écran sans bruit décoratif. La couleur est rare : encre, bleu de Prusse, rouge de révision, et trois couleurs de signal (vert, bleu, ocre). Le thème sombre n'est pas une inversion : c'est un cyanotype, trait blanc sur fond bleu de Prusse.\n\nLe monde refuse explicitement le squelette du tableau de bord SaaS : barre latérale, cartes arrondies empilées, pastilles colorées.",
+    "overview": "La pull request est l'indice B d'un jeu de plans. Chaque section du rapport est une planche numérotée (A-00 à A-10) dont l'onglet pend d'un bandeau bleu de Prusse ; le verdict vit dans un cartouche ; ce qui change est signalé, comme sur un document technique révisé, par une barre de révision bleue en marge et des triangles Δ numérotés qui renvoient au tableau des révisions. Le lecteur pressé lit le cartouche (score, tampon, ampleur), parcourt le tableau des révisions, puis clique un Δ : la carte se recentre sur le module et sa barre s'épaissit un instant ; le chemin `fichier:ligne` mène au diff.\n\nLe monde est tracé, pas empilé : un calque de dessin (#f4f3ee) sous un trait encre, des cadres en filets d'un ou deux pixels, aucun arrondi, aucune ombre, une seule famille de caractères (B612, conçue pour la lisibilité des cockpits, sous licence OFL) embarquée dans le fichier HTML pour que le rapport reste hors ligne. La densité est celle d'un plan : petits corps (13 px pour le texte courant), chiffres tabulaires, étiquettes de champ en petites capitales espacées, beaucoup d'information par écran sans bruit décoratif. La couleur est rare : encre, bleu de Prusse, bleu de révision, et les couleurs de signal (vert, bleu, ocre, rouge). Le thème sombre n'est pas une inversion : c'est un cyanotype, trait blanc sur fond bleu de Prusse.\n\nLe monde refuse explicitement le squelette du tableau de bord SaaS : barre latérale, cartes arrondies empilées, pastilles colorées.",
     "keyCharacteristics": [
-      "Onglets de planches A-00…A-10 numérotés par compteur CSS, libellés courts, compteurs en exposant ; l'onglet actif prend la couleur du calque et son numéro passe au rouge de révision.",
+      "Onglets de planches A-00…A-10 numérotés par compteur CSS, libellés courts, compteurs en exposant ; l'onglet actif prend la couleur du calque et son numéro passe au bleu de révision.",
       "Planche principale à double cadre (filet de 2 px plus contour décalé de 3 px), carte des modules à gauche, cartouche à droite.",
-      "Nuages de révision en festons et repères Δ triangulaires dessinés en SVG au-dessus du graphe, qui suivent son zoom et son déplacement.",
-      "Rouge de révision réservé au changement et au critique.",
+      "Barres de révision en marge des modules et repères Δ triangulaires dessinés en SVG au-dessus du graphe, qui suivent son zoom et son déplacement.",
+      "Bleu de révision pour le changement ; le rouge reste réservé aux suppressions et au critique : une modification n'est pas une erreur.",
       "Zéro arrondi, zéro ombre ; la profondeur vient des filets et de la teinte du calque.",
       "Statistiques en bande réglée unique : cellules séparées par un filet encre d'un pixel.",
       "B612 partout, chasse fixe du système pour le code et les chemins.",
@@ -773,13 +773,13 @@
     ],
     "rules": [
       {
-        "name": "The Revision Red Rule",
-        "body": "Le rouge de révision ne marque que ce qui change et ce qui est critique : nuages, Δ, numéros de planche, focus, cible de diff, compteurs critiques. Jamais un décor, jamais un fond de section.",
+        "name": "The Revision Blue Rule",
+        "body": "Le bleu de révision marque ce qui change : barres, Δ, zones de capture, numéros de planche, focus, cible de diff. Le rouge est réservé aux suppressions et au critique : une modification ne doit jamais se lire comme une erreur.",
         "section": "colors"
       },
       {
-        "name": "The Three Inks Rule",
-        "body": "Hors encre, bleu de Prusse et rouge de révision, le signal n'a que trois encres : vert (ajouté), bleu (modifié, renommé, info) et ocre (attention). Pas de violet, pas de sarcelle, pas de nouvelle teinte par catégorie.",
+        "name": "The Four Inks Rule",
+        "body": "Hors encre, bleu de Prusse et bleu de révision, le signal n'a que quatre encres : vert (ajouté), bleu (modifié, renommé, info), ocre (attention) et rouge (supprimé, critique). Pas de violet, pas de sarcelle, pas de nouvelle teinte par catégorie.",
         "section": "colors"
       },
       {
@@ -824,10 +824,10 @@
       }
     ],
     "dos": [
-      "**Do** numéroter chaque nouvelle section comme une planche : l'onglet et le titre reçoivent automatiquement `A-` + compteur à deux chiffres, le numéro du titre en rouge de révision.",
+      "**Do** numéroter chaque nouvelle section comme une planche : l'onglet et le titre reçoivent automatiquement `A-` + compteur à deux chiffres, le numéro du titre en bleu de révision.",
       "**Do** donner un libellé court à tout nouvel onglet dont le nom ne tient pas, et garder le nom complet dans l'infobulle.",
       "**Do** délimiter par le trait : 1 px encre pour une carte ou un cadre, 2 px encre entre planches et dans le cartouche, filet fin (hairline) entre les lignes, bande réglée (1 px sur fond encre) pour une rangée de statistiques.",
-      "**Do** réserver le rouge de révision (revision-red / cyanotype-red) au changement, au critique et au focus.",
+      "**Do** marquer le changement en bleu de révision (revision-blue / cyanotype-revision) et réserver le rouge aux suppressions et au critique.",
       "**Do** exprimer un statut par un tampon rectangulaire à cadre `currentColor` (badge) ou par un voile de 6 à 9 % sur la ligne, plutôt que par un aplat.",
       "**Do** lire toutes les couleurs dans les variables CSS du thème, y compris dans le graphe (Cytoscape relit `--surface`, `--c-added`, `--font`… à chaque changement de `data-theme`).",
       "**Do** vérifier chaque ajout dans les deux thèmes : calque et encre en clair, cyanotype en sombre.",
@@ -838,7 +838,7 @@
       "**Don't** ajouter de barre latérale, de cartes arrondies empilées ni de pastilles colorées : c'est le squelette SaaS que ce monde refuse.",
       "**Don't** utiliser d'ombre portée, de flou d'arrière-plan ni de soulèvement au survol (`translateY`) ; un survol change la teinte, le cadre ou l'inversion encre.",
       "**Don't** introduire de rayon d'arrondi, même pour une vignette, une zone surlignée ou une table de schéma.",
-      "**Don't** employer le rouge de révision comme couleur de décor ou de fond de section.",
+      "**Don't** signaler une modification en rouge, ni employer le bleu de révision comme fond de section.",
       "**Don't** ajouter une teinte de signal (violet, sarcelle, magenta…) au-delà du vert, du bleu et de l'ocre.",
       "**Don't** charger une police externe ni introduire une troisième famille ; B612 pour le texte, chasse fixe système pour le code.",
       "**Don't** utiliser de graisse intermédiaire (500, 550, 600) : B612 n'est embarquée qu'en 400 et 700.",
