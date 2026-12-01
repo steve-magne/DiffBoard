@@ -1,5 +1,5 @@
 /* ── Vue d'ensemble : la carte de la PR, en trois calques (écrans, modules, données) ── */
-.ov { --ov-ui: var(--rev); --ov-db: var(--c-warning); }
+.ov { --ov-db: var(--c-warning); }
 
 .ov-layer { overflow: hidden; }
 .ov-layer-head {
@@ -28,12 +28,12 @@
 .ov-shot-canvas img { display: block; width: 100%; height: auto; }
 .ov-shot-missing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; color: var(--muted); }
 .ov-shot-region {
-  position: absolute; border-radius: 3px; pointer-events: none;
-  border: 2px solid var(--ov-ui); background: color-mix(in srgb, var(--ov-ui) 16%, transparent);
+  position: absolute; pointer-events: none;
+  border-left: 4px solid var(--rev-img); background: color-mix(in srgb, var(--rev-img) 9%, transparent);
 }
 .ov-shot-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; font-size: 0.8rem; }
 .ov-shot-meta code { color: var(--text-2); }
-.ov-shot-pct { color: var(--ov-ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ov-shot-pct { color: var(--rev); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ov-shots-more { display: flex; align-items: center; justify-content: center; }
 
 .ov-routes { grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 10px; }
@@ -85,11 +85,11 @@
   .ov-side { order: -1; }
 }
 
-/* Nuages de révision dessinés au-dessus du graphe, repères Δ. */
-.arch-clouds { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
-.arch-clouds .cloud { fill: none; stroke: var(--rev); stroke-width: 1.5; stroke-linejoin: round; }
-.arch-clouds .delta-tag path, .ov-delta path { fill: var(--surface); stroke: var(--rev); stroke-width: 1.5; stroke-linejoin: round; }
-.arch-clouds .delta-tag text, .ov-delta text { fill: var(--rev); font: 700 9.5px var(--font); text-anchor: middle; }
+/* Barres de révision dessinées au-dessus du graphe, repères Δ. */
+.arch-revs { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.arch-revs .rev-bar { fill: var(--rev); }
+.arch-revs .delta-tag path, .ov-delta path { fill: var(--surface); stroke: var(--rev); stroke-width: 1.5; stroke-linejoin: round; }
+.arch-revs .delta-tag text, .ov-delta text { fill: var(--rev); font: 700 9.5px var(--font); text-anchor: middle; }
 
 /* Cartouche. */
 .ov-tb-grid { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-bottom: 2px solid var(--border-strong); }
@@ -116,7 +116,7 @@
 button.ov-delta-btn { cursor: pointer; }
 button.ov-delta-btn:hover .ov-delta path { fill: var(--rev); }
 button.ov-delta-btn:hover .ov-delta text { fill: var(--surface); }
-.arch-clouds .cloud.on { stroke-width: 3.5; }
+.arch-revs .rev-bar.on { stroke: var(--rev); stroke-width: 3; }
 .ov-rev-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ov-revs .finding { padding: 8px 0; gap: 10px; grid-template-columns: 24px minmax(0, 1fr) auto; }
 .ov-revs .finding:hover { background: none; }

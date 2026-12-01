@@ -1,5 +1,5 @@
 /* DiffBoard — « Jeu de plans révisé ».
-   La PR se lit comme la révision d'un jeu de plans : planches numérotées, cartouche, nuages de révision rouges.
+   La PR se lit comme la révision d'un jeu de plans : planches numérotées, cartouche, barres de révision bleues.
    Calque de dessin et trait encre en clair ; cyanotype (trait blanc sur bleu de Prusse) en sombre.
    Police B612 embarquée dans le fichier : le rapport reste 100 % hors ligne. */
 
@@ -29,10 +29,12 @@
   --accent: #12355b;
   --accent-2: #2c5683;
   --accent-soft: rgba(18, 53, 91, 0.09);
-  --focus: #d0312d;
+  --focus: #1f5f99;
 
-  /* Le rouge de révision est réservé à ce qui change et à ce qui est critique. */
-  --rev: #d0312d;
+  /* Le bleu de révision marque ce qui change ; le rouge reste réservé aux suppressions et au critique. */
+  --rev: #1f5f99;
+  /* Posé sur les captures d'écran, claires dans les deux thèmes. */
+  --rev-img: #1d74d8;
   --c-added: #2f6b3a;
   --c-modified: #1f5f99;
   --c-deleted: #c22a26;
@@ -94,9 +96,9 @@
   --accent: #ffffff;
   --accent-2: #cfe3f7;
   --accent-soft: rgba(255, 255, 255, 0.12);
-  --focus: #ff8a7d;
+  --focus: #7cc0ff;
 
-  --rev: #ff8a7d;
+  --rev: #7cc0ff;
   --c-added: #9be0a8;
   --c-modified: #a9d4ff;
   --c-deleted: #ff8a7d;
@@ -138,7 +140,7 @@ h1, .page-head h2 { font-size: 1.375rem; font-weight: 700; }
 h2 { font-size: 1.05rem; font-weight: 700; }
 h3 { font-size: 0.8125rem; font-weight: 700; }
 p { margin: 0; text-wrap: pretty; }
-::selection { background: var(--rev); color: #fff; }
+::selection { background: var(--accent-soft); }
 
 /* ───────────── Bandeau et onglets de planches ───────────── */
 .app { min-height: 100vh; }

@@ -10,7 +10,7 @@ let dagreRegistered = false;
 export interface GraphApi {
   zoomBy(factor: number): void;
   fit(): void;
-  /** Centre la vue sur un élément et fait ressortir son nuage un instant. */
+  /** Centre la vue sur un élément et fait ressortir sa barre de révision un instant. */
   focus(id: string): void;
 }
 
@@ -22,50 +22,23 @@ export interface GraphProps {
   onSelect: (id: string | undefined) => void;
   apiRef: { current: GraphApi | null };
   label: string;
-  /** Nuages de révision : id Cytoscape d'un module et numéros Δ des constats qui le visent. */
-  clouds?: Cloud[];
+  /** Marques de révision : id Cytoscape d'un module et numéros Δ des constats qui le visent. */
+  revisions?: Revision[];
 }
 
-export interface Cloud {
+export interface Revision {
   id: string;
   tags: number[];
 }
 
 const MAX_TAGS = 3;
-/** Profondeur des festons, variée de façon déterministe : le trait se lit comme dessiné à la main. */
-const LOBES = [0.7, 0.82, 0.76];
-
-/** Contour en festons autour d'un rectangle, parcouru dans le sens horaire : chaque arc bombe vers l'extérieur. */
-export function cloudPath(x0: number, y0: number, x1: number, y1: number, bump = 16): string {
-  const pts: [number, number][] = [];
-  const edge = (ax: number, ay: number, bx: number, by: number) => {
-    const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / bump));
-    for (let i = 1; i <= n; i++) pts.push([ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n]);
-  };
-  edge(x0, y0, x1, y0);
-  edge(x1, y0, x1, y1);
-  edge(x1, y1, x0, y1);
-  edge(x0, y1, x0, y0);
-  const f = (n: number) => n.toFixed(1);
-  let d = `M${f(x0)} ${f(y0)}`;
-  let prev: [number, number] = [x0, y0];
-  for (const [i, p] of pts.entries()) {
-    const rr = (Math.hypot(p[0] - prev[0], p[1] - prev[1]) * LOBES[i % LOBES.length]).toFixed(1);
-    d += `A${rr} ${rr} 0 0 1 ${f(p[0])} ${f(p[1])}`;
-    prev = p;
-  }
-  return d + 'Z';
-}
-
-/** Redessine les nuages sur le calque SVG, en coordonnées écran : ils suivent le zoom et le déplacement du graphe. */
-function drawClouds(cy: cytoscape.Core, svg: SVGSVGElement, clouds: Cloud[], emph?: string) {
-  // Festons et marge suivent le zoom, bornés pour rester lisibles : des modules voisins ne fusionnent pas.
-  const z = cy.zoom();
-  const pad = Math.min(12, Math.max(5, 9 * z));
-  const bump = Math.min(24, Math.max(14, 20 * z));
+/** Redessine les barres de révision sur le calque SVG, en coordonnées écran : elles suivent le zoom et le déplacement du graphe. */
+function drawRevisions(cy: cytoscape.Core, svg: SVGSVGElement, revisions: Revision[], emph?: string) {
+  // La marge suit le zoom, bornée pour rester lisible.
+  const pad = Math.min(12, Math.max(5, 9 * cy.zoom()));
   // Éléments SVG construits un à un (pas d'innerHTML) : aucun texte n'est jamais interprété comme du balisage.
   const parts: SVGElement[] = [];
-  for (const c of clouds) {
+  for (const c of revisions) {
     const n = cy.getElementById(c.id);
     if (n.empty()) continue;
     const b = n.renderedBoundingBox({ includeLabels: false });
@@ -73,7 +46,8 @@ function drawClouds(cy: cytoscape.Core, svg: SVGSVGElement, clouds: Cloud[], emp
     const y0 = b.y1 - pad;
     const x1 = b.x2 + pad;
     const y1 = b.y2 + pad;
-    parts.push(svgEl('path', { class: c.id === emph ? 'cloud on' : 'cloud', d: cloudPath(x0, y0, x1, y1, bump) }));
+    // Barre en marge gauche du module, comme sur un document technique révisé.
+    parts.push(svgEl('rect', { class: c.id === emph ? 'rev-bar on' : 'rev-bar', x: x0.toFixed(1), y: (y0 + 3).toFixed(1), width: '7', height: Math.max(0, y1 - y0 - 6).toFixed(1) }));
     // Repères de droite à gauche, espacés selon leur largeur ; au-delà de MAX_TAGS, un repère « +n ».
     const labels = c.tags.length > MAX_TAGS ? [...c.tags.slice(0, MAX_TAGS - 1).map(String), `+${c.tags.length - MAX_TAGS + 1}`] : c.tags.map(String);
     let x = x1 - 4;
@@ -268,7 +242,7 @@ export function Graph(props: GraphProps) {
     });
     cyRef.current = cy;
     const redraw = () => {
-      if (overlay.current) drawClouds(cy, overlay.current, live.current.clouds ?? [], emph.current);
+      if (overlay.current) drawRevisions(cy, overlay.current, live.current.revisions ?? [], emph.current);
     };
     cy.on('viewport resize render', redraw);
     const clampZoom = () => {
@@ -350,8 +324,8 @@ export function Graph(props: GraphProps) {
   }, [props.selected, props.elements]);
 
   useEffect(() => {
-    if (cyRef.current && overlay.current) drawClouds(cyRef.current, overlay.current, props.clouds ?? [], emph.current);
-  }, [props.clouds, props.elements]);
+    if (cyRef.current && overlay.current) drawRevisions(cyRef.current, overlay.current, props.revisions ?? [], emph.current);
+  }, [props.revisions, props.elements]);
 
   return (
     <>
@@ -368,7 +342,7 @@ export function Graph(props: GraphProps) {
           else if (e.key === '0') props.apiRef.current?.fit();
         }}
       />
-      {props.clouds && <svg ref={overlay} class="arch-clouds" aria-hidden="true" />}
+      {props.revisions && <svg ref={overlay} class="arch-revs" aria-hidden="true" />}
     </>
   );
 }
