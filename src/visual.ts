@@ -12,7 +12,7 @@ export interface VisualDiff {
   /** Ratio of differing pixels (0..1). */
   mismatch: number;
   regions: Region[];
-  /** Difference image (faded original, differing pixels in red). */
+  /** Difference image (faded original, differing pixels in blue). */
   diffPng: Buffer;
 }
 
@@ -27,7 +27,8 @@ export interface CompareOptions {
   margin?: number;
 }
 
-const DIFF_COLOR: [number, number, number] = [255, 0, 0];
+// Revision blue (--rev-img in the viewer): a difference is not an error.
+const DIFF_COLOR: [number, number, number] = [29, 116, 216];
 
 /** Copies the image into an opaque white canvas of size `width` × `height`. */
 function pad(img: PNG, width: number, height: number): Buffer {
@@ -55,7 +56,7 @@ export function compareImages(a: Buffer, b: Buffer, opts: CompareOptions): Visua
   const mask = new Uint8Array(width * height);
   if (diffPixels) {
     const d = out.data;
-    for (let i = 0, p = 0; i < mask.length; i++, p += 4) if (d[p] === 255 && d[p + 1] === 0 && d[p + 2] === 0) mask[i] = 1;
+    for (let i = 0, p = 0; i < mask.length; i++, p += 4) if (d[p] === DIFF_COLOR[0] && d[p + 1] === DIFF_COLOR[1] && d[p + 2] === DIFF_COLOR[2]) mask[i] = 1;
   }
   return {
     width,

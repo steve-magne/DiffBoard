@@ -402,7 +402,7 @@ export function Compare(props: {
         {both && mode === 'diff' && shot.diff && (
           <div class="legend">
             <span>
-              <i class="ui-key red" /> {tr('pixels différents', 'different pixels')}
+              <i class="ui-key changed" /> {tr('pixels différents', 'different pixels')}
             </span>
             <span>
               <i class="ui-key yellow" /> {tr('anticrénelage (ignoré)', 'anti-aliasing (ignored)')}

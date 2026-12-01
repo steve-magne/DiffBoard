@@ -5,7 +5,8 @@ colors:
   prussian-blue: "#12355b"
   prussian-line: "#2c5683"
   band-muted: "#a9bcd2"
-  revision-red: "#d0312d"
+  revision-blue: "#1f5f99"
+  revision-on-capture: "#1d74d8"
   drafting-film: "#f4f3ee"
   film-surface: "#f9f8f4"
   film-shade: "#ecebe4"
@@ -33,6 +34,7 @@ colors:
   cyanotype-text-soft: "#cfdcea"
   cyanotype-muted: "#9fb6ce"
   cyanotype-red: "#ff8a7d"
+  cyanotype-revision: "#7cc0ff"
   cyanotype-added: "#9be0a8"
   cyanotype-modified: "#a9d4ff"
   cyanotype-warning: "#ffd27a"
@@ -240,10 +242,10 @@ components:
     padding: "4px 10px"
   delta-tag:
     backgroundColor: "{colors.film-surface}"
-    textColor: "{colors.revision-red}"
+    textColor: "{colors.revision-blue}"
     size: "22px"
   delta-tag-hover:
-    backgroundColor: "{colors.revision-red}"
+    backgroundColor: "{colors.revision-blue}"
     textColor: "{colors.film-surface}"
 ---
 
@@ -253,17 +255,17 @@ components:
 
 **Creative North Star: "The revised drawing set"**
 
-The pull request is revision B of a drawing set. Each report section is a numbered sheet (A-00 to A-10) whose tab hangs from a Prussian blue band; the verdict lives in a title block; what changes is circled, as on an architect's drawing, with red revision clouds marked with numbered Δ triangles that point to the revision schedule. The hurried reader reads the title block (score, stamp, scale), scans the revision schedule, then clicks a Δ: the map recenters on the module and its cloud thickens for a moment; the `file:line` path leads to the diff.
+The pull request is revision B of a drawing set. Each report section is a numbered sheet (A-00 to A-10) whose tab hangs from a Prussian blue band; the verdict lives in a title block; what changes is marked, as on a revised technical document, with a blue revision bar in the margin and numbered Δ triangles that point to the revision schedule. The hurried reader reads the title block (score, stamp, scale), scans the revision schedule, then clicks a Δ: the map recenters on the module and its bar thickens for a moment; the `file:line` path leads to the diff.
 
-The world is drawn, not stacked: drafting film (#f4f3ee) under ink linework, frames ruled with one or two pixels, no rounding, no shadow, a single typeface (B612, designed for cockpit legibility, under the OFL license) embedded in the HTML file so the report stays offline. Density is that of a drawing: small type (13 px for body text), tabular figures, field labels in spaced small caps, a lot of information per screen without decorative noise. Color is scarce: ink, Prussian blue, revision red, and three signal colors (green, blue, ochre). The dark theme is not an inversion: it is a cyanotype, white line on a Prussian blue ground.
+The world is drawn, not stacked: drafting film (#f4f3ee) under ink linework, frames ruled with one or two pixels, no rounding, no shadow, a single typeface (B612, designed for cockpit legibility, under the OFL license) embedded in the HTML file so the report stays offline. Density is that of a drawing: small type (13 px for body text), tabular figures, field labels in spaced small caps, a lot of information per screen without decorative noise. Color is scarce: ink, Prussian blue, revision blue, and the signal colors (green, blue, ochre, red). The dark theme is not an inversion: it is a cyanotype, white line on a Prussian blue ground.
 
 The world explicitly refuses the SaaS dashboard skeleton: sidebar, stacked rounded cards, coloured pills.
 
 **Key Characteristics:**
-- Sheet tabs A-00…A-10 numbered by a CSS counter, short labels, superscript counts; the active tab takes the film color and its number turns revision red.
+- Sheet tabs A-00…A-10 numbered by a CSS counter, short labels, superscript counts; the active tab takes the film color and its number turns revision blue.
 - Main sheet with a double frame (2 px rule plus an outline offset by 3 px), module map on the left, title block on the right.
-- Scalloped revision clouds and triangular Δ markers drawn in SVG above the graph, following its zoom and pan.
-- Revision red reserved for change and critical.
+- Revision bars in the module margins and triangular Δ markers drawn in SVG above the graph, following its zoom and pan.
+- Revision blue for change; red stays reserved for deletions and critical: a modification is not an error.
 - Zero rounding, zero shadow; depth comes from rules and film tint.
 - Statistics as a single ruled strip: cells separated by a one-pixel ink rule.
 - B612 everywhere, system monospace for code and paths.
@@ -271,7 +273,7 @@ The world explicitly refuses the SaaS dashboard skeleton: sidebar, stacked round
 
 ## Colors
 
-A drawing office palette: slightly warm cream film, blue-black ink, Prussian blue for the band, a single revision red used only to signal, and three signal inks.
+A drawing office palette: slightly warm cream film, blue-black ink, Prussian blue for the band, a revision blue that marks change, and the signal inks.
 
 ### Primary
 - **Prussian blue** (prussian-blue): background of the sheet band, accent color of links and of the progress bar in light mode, and page background of the cyanotype in dark mode.
@@ -279,21 +281,23 @@ A drawing office palette: slightly warm cream film, blue-black ink, Prussian blu
 - **Muted band blue** (band-muted): labels and counts of inactive tabs on the band.
 
 ### Secondary
-- **Revision red** (revision-red): revision clouds, Δ markers, sheet numbers (section headers and active tab), focus ring, text selection, targeted diff line (dashed outline), frame of a hovered screen thumbnail.
-- **Revision coral** (cyanotype-red): revision red of the cyanotype; also used, in both themes, for the critical counts of the tabs, because it stays legible on the blue band.
+- **Revision blue** (revision-blue): revision bars, Δ markers, sheet numbers (section headers and active tab), focus ring, text selection, targeted diff line (dashed outline), frame of a hovered screen thumbnail.
+- **Revision azure** (cyanotype-revision): revision blue of the cyanotype.
+- **Blue on capture** (revision-on-capture): changed areas laid over screenshots (light in both themes) and differing pixels of the difference image.
+- **Coral** (cyanotype-red): deletions and critical severity in the cyanotype; also used, in both themes, for the critical counts of the tabs, because it stays legible on the blue band.
 
 ### Tertiary
 Change and severity inks, carried by the stroke (border, text) or by a light wash, never by a decorative fill:
 - **Added green** (change-added): additions, healthy state (`ok`).
 - **Modified blue** (change-modified): modifications, information (`info`) and renames (`--c-renamed` shares this ink).
-- **Deleted red** (change-deleted): deletions and critical severity (`critical`); a shade darker than revision red.
+- **Deleted red** (change-deleted): deletions and critical severity (`critical`).
 - **Impacted slate** (change-impacted): modules and files impacted without being modified; a neutral ink that the dashed border distinguishes from the unchanged.
 - **Unchanged grey** (change-unchanged): neutral edges and dots of the graph.
 - **Warning ochre** (severity-warning): "warning" severity, modified schema columns, Data layer of the overview.
 
 Washes: diff added 9% / 18%, deleted 8% / 17%, hunk header in Prussian blue at 7%; critical or warning table rows (API, dependencies, tests) with a 7% wash of their ink across the row; critical security tile at 6%.
 
-Only exception to the system inks: the legend of the screenshot comparator (#ff0000, #ffff00, #d9d9d9) reproduces the colors of the pixel-by-pixel difference image it comments on; these are not UI colors.
+Only exception to the system inks: the legend of the screenshot comparator (#1d74d8, #ffff00, #d9d9d9) reproduces the colors of the pixel-by-pixel difference image it comments on; these are not UI colors.
 
 ### Neutral
 - **Drafting film** (drafting-film): page background and background of the active tab, which thus joins the sheet.
@@ -307,12 +311,12 @@ Only exception to the system inks: the legend of the screenshot comparator (#ff0
 - **Paper white** (paper-white): text on the band and on critical fills.
 
 ### Cyanotype (dark theme)
-The dark theme reassigns the same roles: Prussian blue page background, cards in cyanotype-surface, deeper band (cyanotype-band), bluish white line (cyanotype-line) for strong rules, cyanotype-text text. Revision red becomes coral (cyanotype-red), the signal inks switch to their light versions (cyanotype-added, cyanotype-modified, cyanotype-warning); impacted takes cyanotype-text-soft and unchanged cyanotype-muted. The accent becomes pure white. On critical fills and solid badges, text takes the band color (cyanotype-band) instead of white.
+The dark theme reassigns the same roles: Prussian blue page background, cards in cyanotype-surface, deeper band (cyanotype-band), bluish white line (cyanotype-line) for strong rules, cyanotype-text text. Revision blue becomes azure (cyanotype-revision), the signal inks switch to their light versions (cyanotype-added, cyanotype-modified, cyanotype-warning); impacted takes cyanotype-text-soft and unchanged cyanotype-muted. The accent becomes pure white. On critical fills and solid badges, text takes the band color (cyanotype-band) instead of white.
 
 ### Named Rules
-**The Revision Red Rule.** Revision red only marks what changes and what is critical: clouds, Δ, sheet numbers, focus, diff target, critical counts. Never decoration, never a section background.
+**The Revision Blue Rule.** Revision blue marks what changes: bars, Δ, capture areas, sheet numbers, focus, diff target. Red is reserved for deletions and critical: a modification must never read as an error.
 
-**The Three Inks Rule.** Besides ink, Prussian blue and revision red, the signal has only three inks: green (added), blue (modified, renamed, info) and ochre (warning). No purple, no teal, no new hue per category.
+**The Four Inks Rule.** Besides ink, Prussian blue and revision blue, the signal has only four inks: green (added), blue (modified, renamed, info), ochre (warning) and red (deleted, critical). No purple, no teal, no new hue per category.
 
 **The Stroke Not Fill Rule.** Change and severity inks express themselves through the stroke (border, text) or a 6 to 9% wash; solid fill is reserved for the critical count and badge.
 
@@ -328,7 +332,7 @@ The dark theme reassigns the same roles: Prussian blue page background, cards in
 
 ### Hierarchy
 - **Display** (700, 3.75rem, line height 0.9): the risk score in the title block, the only giant figure of the page.
-- **Headline** (700, 1.375rem, line height 1.25): sheet title (`h1`, section title), preceded by its A-0x number in revision red, 0.8125rem, weight 400.
+- **Headline** (700, 1.375rem, line height 1.25): sheet title (`h1`, section title), preceded by its A-0x number in revision blue, 0.8125rem, weight 400.
 - **Title** (700, 1.05rem): inner `h2` titles. **Title small** (700, 0.8125rem): `h3`.
 - **Body** (400, 0.8125rem, line height 1.55, tabular figures): all body text; sheet descriptions limited to 72ch.
 - **Body small** (400, 0.75rem): controls, tables, finding details.
@@ -376,9 +380,9 @@ The system is flat. No drop shadow nor lift: the four tokens `--shadow-xs` to `-
 
 ## Shapes
 
-Sharp corners everywhere: zero radius (`--radius`, `--radius-md`, `--radius-sm` at 0), enforced at the end of the stylesheet by a global reset `border-radius: 0 !important` on all elements and pseudo-elements; schema tables (ERD, SVG) are rectangles too. The shapes of this world are those of technical drawing: ink-ruled rectangles, rectangular stamps (badges, verdict), 8 px squares for dots and 7 px squares for delta bars, Δ triangles for revision markers, revision cloud scallops.
+Sharp corners everywhere: zero radius (`--radius`, `--radius-md`, `--radius-sm` at 0), enforced at the end of the stylesheet by a global reset `border-radius: 0 !important` on all elements and pseudo-elements; schema tables (ERD, SVG) are rectangles too. The shapes of this world are those of technical drawing: ink-ruled rectangles, rectangular stamps (badges, verdict), 8 px squares for dots and 7 px squares for delta bars, Δ triangles for revision markers, the revision bar in the margin.
 
-The revision cloud surrounds the module box with a margin of 9 px × zoom (bounded between 5 and 12 px). Its scallops have a pitch of 20 px × zoom (bounded between 14 and 24 px, so neighboring modules do not merge) and a depth that deterministically alternates between 0.7, 0.82 and 0.76 times the chord, which gives a hand-drawn line without randomness.
+The revision bar (7 px wide, solid revision blue) sits in the left margin of the module box, with a margin of 9 px × zoom (bounded between 5 and 12 px). On a screenshot, the changed area carries the same bar (4 px) and a 9% wash.
 
 In the Cytoscape graph, modules and files are rectangles: 1.5 px ink border at rest, 2 px of the change ink for an addition, dashed for a deletion or an impact. Routed edges use segments with an 18 px radius: it is the path of a conduit, not UI rounding.
 
@@ -391,7 +395,7 @@ Drawn controls: an ink frame, a transparent background, an ink-on-film inversion
 - **Shape:** sharp corners (0), minimum height 30 px, 1 px ink rule.
 - **Default:** transparent background, ink text, B612 0.75rem, padding 0 × 11 px; 30 px square icon variant.
 - **Hover / Pressed:** full inversion, ink background and film-colored text (`aria-pressed`, `.active`), 150 ms color transition `cubic-bezier(0.16, 1, 0.3, 1)`.
-- **Focus:** 2 px revision red outline offset by 2 px.
+- **Focus:** 2 px revision blue outline offset by 2 px.
 - **On the band:** transparent background, white text, prussian-line frame; on hover, prussian-line background.
 - **Disabled:** opacity 0.45.
 
@@ -416,14 +420,14 @@ Ruled notes, without wash: film-surface background, frame and text in the severi
 
 ### Inputs / Fields
 - **Style:** 1 px ink frame, film-surface background, 30 px height, 220 px minimum width, padding 0 × 10 px; graphite placeholder.
-- **Focus:** 2 px revision red outline, offset by −1 px (inside the frame).
+- **Focus:** 2 px revision blue outline, offset by −1 px (inside the frame).
 - **Lens select:** same shape, on the band (transparent background, white text, prussian-line frame), maximum width 124 px.
 
 ### Navigation
 - **Sheet band:** 48 px Prussian blue strip, sticky; brand (revision cloud around a line, 26 × 20 px) then tabs, lens and theme on the right.
 - **Tab:** 38 px high, sitting at the bottom of the band, padding 0 × 7 px, inner gap 5 px, band-muted text 0.71875rem, number `A-` + two-digit counter at 0.6875rem, short label when the name is long, full name in tooltip; icons hidden.
 - **Hover:** white text.
-- **Active:** the tab takes the film background and ink text, is framed with prussian-line without a bottom rule to join the sheet; its number turns revision red. The active tab follows the section visible while scrolling and comes back into view.
+- **Active:** the tab takes the film background and ink text, is framed with prussian-line without a bottom rule to join the sheet; its number turns revision blue. The active tab follows the section visible while scrolling and comes back into view.
 - **Inactive without change:** opacity 0.55.
 - **Overflow:** below 1280 px, the row scrolls and ends with a fade on the right.
 - **Mobile:** tabs on a scrolling row under the brand and controls.
@@ -432,21 +436,21 @@ Ruled notes, without wash: film-surface background, frame and text in the severi
 The verdict of the PR, laid out like a drawing's title block. A two-column grid of fields separated by ink rules (project, revision `#n · sha`, commits, branches `base ← head`, files `n · +a −d`, estimated review), 0.625rem graphite caps labels, values in 700. Below the grid, separated by 2 px of ink: the score in display on the left, the verdict stamp on the right (2 px frame and text in the level color: ok, info, warning, critical) and a muted justification line. Below 1100 px, the title block comes before the map.
 
 ### Revision schedule
-Ordered list of all critical and warning findings, by severity, with no limit nor "see more" button: each finding has its row. A numbered Δ marker (22 × 20 px triangle, 1.5 px red stroke, red 700 9.5 px number on film-surface), the finding title in 400, the spectrum label (graphite 0.6875rem link) next to the monospace `file:line` path, the severity in 0.625rem caps on the right. When the finding's module is on the map, the Δ is a button: on hover it inverts (solid red triangle, film-colored number); on click, the map recenters on the module (320 ms, `ease-out-cubic`) and its cloud switches to a 3.5 px stroke for 1.6 s. The score factors follow: label, muted detail and `+points` in 700.
+Ordered list of all critical and warning findings, by severity, with no limit nor "see more" button: each finding has its row. A numbered Δ marker (22 × 20 px triangle, 1.5 px blue stroke, blue 700 9.5 px number on film-surface), the finding title in 400, the spectrum label (graphite 0.6875rem link) next to the monospace `file:line` path, the severity in 0.625rem caps on the right. When the finding's module is on the map, the Δ is a button: on hover it inverts (solid blue triangle, film-colored number); on click, the map recenters on the module (320 ms, `ease-out-cubic`) and its bar thickens (3 px outline) for 1.6 s. The score factors follow: label, muted detail and `+points` in 700.
 
-### Revision clouds (signature)
-SVG layer positioned above the Cytoscape canvas, without interaction, redrawn on every `viewport`, `resize` or `render` event to follow zoom and pan. Each module targeted by a finding is surrounded by a scalloped cloud (1.5 px revision red stroke, no fill, round joins; geometry in Shapes). Its Δ markers align from right to left along the top edge, the width of each triangle following that of its number (half-base of 8 px + 2.5 px per character, 3 px gap); beyond three findings, the first two numbers remain and a "+n" marker replaces the others. The same triangle geometry is used for the brand and the schedule.
+### Revision bars (signature)
+SVG layer positioned above the Cytoscape canvas, without interaction, redrawn on every `viewport`, `resize` or `render` event to follow zoom and pan. Each module changed by the PR carries a revision bar in its left margin (geometry in Shapes). Its Δ markers align from right to left along the top edge, the width of each triangle following that of its number (half-base of 8 px + 2.5 px per character, 3 px gap); beyond three findings, the first two numbers remain and a "+n" marker replaces the others. The same triangle geometry is used for the brand and the schedule.
 
 ### Findings and diff
-Findings in an 18 px + text grid, hairline between rows, 9% accent wash on hover. The diff is monospace 0.75rem, line height 1.65, graphite line numbers separated by a hairline; added and removed lines in green and red washes, stronger gutter; the line targeted by a link carries a 1.5 px dashed revision red outline.
+Findings in an 18 px + text grid, hairline between rows, 9% accent wash on hover. The diff is monospace 0.75rem, line height 1.65, graphite line numbers separated by a hairline; added and removed lines in green and red washes, stronger gutter; the line targeted by a link carries a 1.5 px dashed revision blue outline.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** number each new section as a sheet: the tab and the title automatically get `A-` + two-digit counter, the title number in revision red.
+- **Do** number each new section as a sheet: the tab and the title automatically get `A-` + two-digit counter, the title number in revision blue.
 - **Do** give a short label to any new tab whose name does not fit, and keep the full name in the tooltip.
 - **Do** delimit with the stroke: 1 px ink for a card or frame, 2 px ink between sheets and in the title block, hairline between rows, ruled strip (1 px on ink background) for a row of statistics.
-- **Do** reserve revision red (revision-red / cyanotype-red) for change, critical and focus.
+- **Do** mark change in revision blue (revision-blue / cyanotype-revision) and reserve red for deletions and critical.
 - **Do** express a status through a rectangular stamp with a `currentColor` frame (badge) or a 6 to 9% wash on the row, rather than a fill.
 - **Do** read all colors from the theme CSS variables, including in the graph (Cytoscape re-reads `--surface`, `--c-added`, `--font`… on every `data-theme` change).
 - **Do** check every addition in both themes: film and ink in light, cyanotype in dark.
@@ -457,7 +461,7 @@ Findings in an 18 px + text grid, hairline between rows, 9% accent wash on hover
 - **Don't** add a sidebar, stacked rounded cards or coloured pills: that is the SaaS skeleton this world refuses.
 - **Don't** use drop shadows, backdrop blur or hover lift (`translateY`); a hover changes the tint, the frame or inverts the ink.
 - **Don't** introduce a corner radius, even for a thumbnail, a highlighted area or a schema table.
-- **Don't** use revision red as a decorative color or section background.
+- **Don't** signal a modification in red, nor use revision blue as a section background.
 - **Don't** add a signal hue (purple, teal, magenta…) beyond green, blue and ochre.
 - **Don't** load an external font or introduce a third family; B612 for text, system monospace for code.
 - **Don't** use an intermediate weight (500, 550, 600): B612 is only embedded in 400 and 700.

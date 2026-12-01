@@ -67,7 +67,7 @@ Excerpt of the comment posted on the PR:
 > | 🟠 | Tests | 2 test files, 8 sources without tests |
 
 <p align="center">
-  <img src="docs/assets/overview.png" alt="Overview: the PR map, before / after screens focused on changed areas, modules and forbidden dependency in red" width="49%">
+  <img src="docs/assets/overview.png" alt="Overview: the PR map, before / after screens focused on changed areas, blue bars on changed modules, forbidden dependency in red" width="49%">
   <img src="docs/assets/architecture.png" alt="Architecture: changed files and their neighbors, broken rule and critical area" width="49%">
   <img src="docs/assets/ui.png" alt="UI: impacted pages and before / after screenshots with changed areas" width="49%">
   <img src="docs/assets/database.png" alt="Database: entity-relationship diagram of the touched tables" width="49%">
