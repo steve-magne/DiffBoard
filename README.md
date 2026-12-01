@@ -68,8 +68,8 @@ Extrait du commentaire publié sur la PR :
 > | 🟠 | Tests | 2 fichiers de test, 8 sources sans test |
 
 <p align="center">
-  <img src="docs/assets/overview.png" alt="Vue d'ensemble : score de risque explicable, chiffres clés, part du diff à survoler" width="49%">
-  <img src="docs/assets/architecture.png" alt="Architecture : modules par couche, dépendance interdite en rouge, zone critique" width="49%">
+  <img src="docs/assets/overview.png" alt="Vue d'ensemble : la carte de la PR, écrans avant / après centrés sur les zones modifiées, modules et dépendance interdite en rouge" width="49%">
+  <img src="docs/assets/architecture.png" alt="Architecture : fichiers modifiés et leurs voisins, règle enfreinte et zone critique" width="49%">
   <img src="docs/assets/ui.png" alt="Interface : pages impactées et captures avant / après avec zones changées" width="49%">
   <img src="docs/assets/database.png" alt="Base de données : diagramme entité-relation des tables touchées" width="49%">
   <img src="docs/assets/guide.png" alt="Guide de revue : ordre de lecture, raisons et cases « relu »" width="49%">
