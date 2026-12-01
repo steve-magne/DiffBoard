@@ -406,6 +406,39 @@ describe('tri indépendant de la locale (core#9)', () => {
   });
 });
 
+describe('guide : exports retirés', () => {
+  const importer = (names: string, body: string) => `import { ${names} } from './graph';\n${body}\n`;
+  const reasons = async (base: Record<string, string>, head: Record<string, string | null>) => {
+    const { report } = await makeReport(base, head);
+    return report.guide.find((g) => g.path === 'src/graph.ts')!;
+  };
+  const base = {
+    'src/graph.ts': 'export function Graph() {}\nexport function Cloud() {}\nexport function cloudPath() {}\n',
+    'src/overview.ts': importer('Graph, Cloud, cloudPath', 'Graph(); Cloud(); cloudPath();'),
+  };
+
+  it('ne dit pas « encore importé » quand les importeurs ne mentionnent plus les exports retirés', async () => {
+    const item = await reasons(base, { 'src/graph.ts': 'export function Graph() {}\n', 'src/overview.ts': importer('Graph', 'Graph();') });
+    expect(item.reasons.join('\n')).not.toMatch(/encore importé/);
+    expect(item.group).toBe('core');
+  });
+
+  it('ne compte que les exports retirés encore utilisés', async () => {
+    const item = await reasons(base, { 'src/graph.ts': 'export function Graph() {}\n', 'src/overview.ts': importer('Graph, Cloud', 'Graph(); Cloud();') });
+    expect(item.reasons).toContain('1 export retiré encore importé');
+    expect(item.group).toBe('contracts');
+  });
+
+  it('signale un fichier supprimé encore importé, pas un fichier supprimé devenu inutile', async () => {
+    const kept = await reasons(base, { 'src/graph.ts': null });
+    expect(kept.reasons).toContain('Supprimé mais encore importé');
+    expect(kept.group).toBe('contracts');
+    const gone = await reasons(base, { 'src/graph.ts': null, 'src/overview.ts': 'export {};\n' });
+    expect(gone.reasons.join('\n')).not.toMatch(/encore importé/);
+    expect(gone.group).toBe('core');
+  });
+});
+
 describe('renderHtml (core#10)', () => {
   const template = '<html><head><title>DiffBoard</title></head><body><script id="diffboard-data" type="application/json">__DIFFBOARD_DATA__</script></body></html>';
   it('injecte les données dans leur balise même si le titre contient le marqueur', () => {
