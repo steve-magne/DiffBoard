@@ -14,4 +14,5 @@ export const expected = {
   must: ['critical:database.drop-table:session', 'warning:database.drop-table:log', 'warning:database.drop-table:event'],
   mustNot: ['critical:database.drop-table:log', 'critical:database.drop-table:event'],
   maxFindings: 5,
+  level: 'low', // calibration : 1 critique + 2 avertissements (17 pts), juste sous le seuil medium
 };

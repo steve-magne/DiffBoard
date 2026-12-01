@@ -16,4 +16,5 @@ export const expected = {
   must: ['critical:api.export-removed:src/pay.ts', 'warning:api.signature:src/pay.ts'],
   mustNot: [],
   maxFindings: 5,
+  level: 'low', // calibration : 1 critique + 1 avertissement (15 pts) restent sous le seuil medium
 };
