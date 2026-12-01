@@ -1,0 +1,849 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T00:00:00Z",
+  "title": "Design System: DiffBoard",
+  "extensions": {
+    "colorMeta": {
+      "prussian-blue": {
+        "role": "primary",
+        "displayName": "Bleu de Prusse",
+        "canonical": "#12355b",
+        "cssVariable": "--band / --accent (clair), --bg (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.036 253.0)",
+          "oklch(26% 0.048 253.0)",
+          "oklch(37% 0.059 253.0)",
+          "oklch(48% 0.071 253.0)",
+          "oklch(60% 0.073 253.0)",
+          "oklch(72% 0.060 253.0)",
+          "oklch(84% 0.048 253.0)",
+          "oklch(95% 0.036 253.0)"
+        ]
+      },
+      "prussian-line": {
+        "role": "primary",
+        "displayName": "Filet de Prusse",
+        "canonical": "#2c5683",
+        "cssVariable": "--band-line / --accent-2",
+        "tonalRamp": [
+          "oklch(15% 0.040 251.8)",
+          "oklch(26% 0.053 251.8)",
+          "oklch(37% 0.066 251.8)",
+          "oklch(48% 0.080 251.8)",
+          "oklch(60% 0.082 251.8)",
+          "oklch(72% 0.068 251.8)",
+          "oklch(84% 0.053 251.8)",
+          "oklch(95% 0.040 251.8)"
+        ]
+      },
+      "band-muted": {
+        "role": "primary",
+        "displayName": "Bleu de bandeau atténué",
+        "canonical": "#a9bcd2",
+        "cssVariable": "--band-muted",
+        "tonalRamp": [
+          "oklch(15% 0.017 252.1)",
+          "oklch(26% 0.023 252.1)",
+          "oklch(37% 0.028 252.1)",
+          "oklch(48% 0.034 252.1)",
+          "oklch(60% 0.035 252.1)",
+          "oklch(72% 0.029 252.1)",
+          "oklch(84% 0.023 252.1)",
+          "oklch(95% 0.017 252.1)"
+        ]
+      },
+      "revision-red": {
+        "role": "secondary",
+        "displayName": "Rouge de révision",
+        "canonical": "#d0312d",
+        "cssVariable": "--rev / --focus",
+        "tonalRamp": [
+          "oklch(15% 0.089 27.3)",
+          "oklch(26% 0.119 27.3)",
+          "oklch(37% 0.148 27.3)",
+          "oklch(48% 0.177 27.3)",
+          "oklch(60% 0.183 27.3)",
+          "oklch(72% 0.151 27.3)",
+          "oklch(84% 0.119 27.3)",
+          "oklch(95% 0.089 27.3)"
+        ]
+      },
+      "drafting-film": {
+        "role": "neutral",
+        "displayName": "Calque de dessin",
+        "canonical": "#f4f3ee",
+        "cssVariable": "--bg",
+        "tonalRamp": [
+          "oklch(15% 0.003 97.4)",
+          "oklch(26% 0.004 97.4)",
+          "oklch(37% 0.005 97.4)",
+          "oklch(48% 0.006 97.4)",
+          "oklch(60% 0.006 97.4)",
+          "oklch(72% 0.005 97.4)",
+          "oklch(84% 0.004 97.4)",
+          "oklch(95% 0.003 97.4)"
+        ]
+      },
+      "film-surface": {
+        "role": "neutral",
+        "displayName": "Calque clair",
+        "canonical": "#f9f8f4",
+        "cssVariable": "--surface",
+        "tonalRamp": [
+          "oklch(15% 0.002 95.1)",
+          "oklch(26% 0.003 95.1)",
+          "oklch(37% 0.004 95.1)",
+          "oklch(48% 0.005 95.1)",
+          "oklch(60% 0.005 95.1)",
+          "oklch(72% 0.004 95.1)",
+          "oklch(84% 0.003 95.1)",
+          "oklch(95% 0.002 95.1)"
+        ]
+      },
+      "film-shade": {
+        "role": "neutral",
+        "displayName": "Calque ombré",
+        "canonical": "#ecebe4",
+        "cssVariable": "--surface-2",
+        "tonalRamp": [
+          "oklch(15% 0.004 100.0)",
+          "oklch(26% 0.006 100.0)",
+          "oklch(37% 0.007 100.0)",
+          "oklch(48% 0.008 100.0)",
+          "oklch(60% 0.009 100.0)",
+          "oklch(72% 0.007 100.0)",
+          "oklch(84% 0.006 100.0)",
+          "oklch(95% 0.004 100.0)"
+        ]
+      },
+      "film-deep": {
+        "role": "neutral",
+        "displayName": "Calque profond",
+        "canonical": "#dfded5",
+        "cssVariable": "--surface-3",
+        "tonalRamp": [
+          "oklch(15% 0.006 101.5)",
+          "oklch(26% 0.007 101.5)",
+          "oklch(37% 0.009 101.5)",
+          "oklch(48% 0.011 101.5)",
+          "oklch(60% 0.011 101.5)",
+          "oklch(72% 0.009 101.5)",
+          "oklch(84% 0.007 101.5)",
+          "oklch(95% 0.006 101.5)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Encre",
+        "canonical": "#1b2430",
+        "cssVariable": "--text / --border-strong",
+        "tonalRamp": [
+          "oklch(15% 0.012 255.8)",
+          "oklch(26% 0.016 255.8)",
+          "oklch(37% 0.020 255.8)",
+          "oklch(48% 0.024 255.8)",
+          "oklch(60% 0.024 255.8)",
+          "oklch(72% 0.020 255.8)",
+          "oklch(84% 0.016 255.8)",
+          "oklch(95% 0.012 255.8)"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Encre douce",
+        "canonical": "#36414f",
+        "cssVariable": "--text-2",
+        "tonalRamp": [
+          "oklch(15% 0.013 254.6)",
+          "oklch(26% 0.017 254.6)",
+          "oklch(37% 0.021 254.6)",
+          "oklch(48% 0.026 254.6)",
+          "oklch(60% 0.026 254.6)",
+          "oklch(72% 0.022 254.6)",
+          "oklch(84% 0.017 254.6)",
+          "oklch(95% 0.013 254.6)"
+        ]
+      },
+      "graphite": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "#5b6676",
+        "cssVariable": "--muted",
+        "tonalRamp": [
+          "oklch(15% 0.013 257.7)",
+          "oklch(26% 0.017 257.7)",
+          "oklch(37% 0.022 257.7)",
+          "oklch(48% 0.026 257.7)",
+          "oklch(60% 0.027 257.7)",
+          "oklch(72% 0.022 257.7)",
+          "oklch(84% 0.017 257.7)",
+          "oklch(95% 0.013 257.7)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Filet fin",
+        "canonical": "rgba(27, 36, 48, 0.2)",
+        "cssVariable": "--border",
+        "tonalRamp": [
+          "oklch(15% 0.012 255.8)",
+          "oklch(26% 0.016 255.8)",
+          "oklch(37% 0.020 255.8)",
+          "oklch(48% 0.024 255.8)",
+          "oklch(60% 0.024 255.8)",
+          "oklch(72% 0.020 255.8)",
+          "oklch(84% 0.016 255.8)",
+          "oklch(95% 0.012 255.8)"
+        ]
+      },
+      "change-added": {
+        "role": "tertiary",
+        "displayName": "Vert ajouté",
+        "canonical": "#2f6b3a",
+        "cssVariable": "--c-added / --c-ok",
+        "tonalRamp": [
+          "oklch(15% 0.045 147.7)",
+          "oklch(26% 0.060 147.7)",
+          "oklch(37% 0.075 147.7)",
+          "oklch(48% 0.090 147.7)",
+          "oklch(60% 0.093 147.7)",
+          "oklch(72% 0.077 147.7)",
+          "oklch(84% 0.060 147.7)",
+          "oklch(95% 0.045 147.7)"
+        ]
+      },
+      "change-modified": {
+        "role": "tertiary",
+        "displayName": "Bleu modifié",
+        "canonical": "#1f5f99",
+        "cssVariable": "--c-modified / --c-info / --c-renamed",
+        "tonalRamp": [
+          "oklch(15% 0.052 249.8)",
+          "oklch(26% 0.069 249.8)",
+          "oklch(37% 0.086 249.8)",
+          "oklch(48% 0.103 249.8)",
+          "oklch(60% 0.106 249.8)",
+          "oklch(72% 0.087 249.8)",
+          "oklch(84% 0.069 249.8)",
+          "oklch(95% 0.052 249.8)"
+        ]
+      },
+      "change-deleted": {
+        "role": "tertiary",
+        "displayName": "Rouge supprimé / critique",
+        "canonical": "#c22a26",
+        "cssVariable": "--c-deleted / --c-critical",
+        "tonalRamp": [
+          "oklch(15% 0.086 27.5)",
+          "oklch(26% 0.114 27.5)",
+          "oklch(37% 0.142 27.5)",
+          "oklch(48% 0.171 27.5)",
+          "oklch(60% 0.176 27.5)",
+          "oklch(72% 0.145 27.5)",
+          "oklch(84% 0.114 27.5)",
+          "oklch(95% 0.086 27.5)"
+        ]
+      },
+      "change-impacted": {
+        "role": "tertiary",
+        "displayName": "Ardoise impactée",
+        "canonical": "#4a5563",
+        "cssVariable": "--c-impacted",
+        "tonalRamp": [
+          "oklch(15% 0.012 254.5)",
+          "oklch(26% 0.016 254.5)",
+          "oklch(37% 0.020 254.5)",
+          "oklch(48% 0.024 254.5)",
+          "oklch(60% 0.025 254.5)",
+          "oklch(72% 0.021 254.5)",
+          "oklch(84% 0.016 254.5)",
+          "oklch(95% 0.012 254.5)"
+        ]
+      },
+      "change-unchanged": {
+        "role": "tertiary",
+        "displayName": "Gris inchangé",
+        "canonical": "#6b7482",
+        "cssVariable": "--c-unchanged",
+        "tonalRamp": [
+          "oklch(15% 0.011 259.2)",
+          "oklch(26% 0.015 259.2)",
+          "oklch(37% 0.018 259.2)",
+          "oklch(48% 0.022 259.2)",
+          "oklch(60% 0.023 259.2)",
+          "oklch(72% 0.019 259.2)",
+          "oklch(84% 0.015 259.2)",
+          "oklch(95% 0.011 259.2)"
+        ]
+      },
+      "severity-warning": {
+        "role": "tertiary",
+        "displayName": "Ocre avertissement",
+        "canonical": "#8a5a00",
+        "cssVariable": "--c-warning",
+        "tonalRamp": [
+          "oklch(15% 0.049 73.3)",
+          "oklch(26% 0.065 73.3)",
+          "oklch(37% 0.081 73.3)",
+          "oklch(48% 0.098 73.3)",
+          "oklch(60% 0.101 73.3)",
+          "oklch(72% 0.083 73.3)",
+          "oklch(84% 0.065 73.3)",
+          "oklch(95% 0.049 73.3)"
+        ]
+      },
+      "paper-white": {
+        "role": "neutral",
+        "displayName": "Blanc papier",
+        "canonical": "#ffffff",
+        "cssVariable": "--band-ink",
+        "tonalRamp": [
+          "oklch(15% 0.000 89.9)",
+          "oklch(26% 0.000 89.9)",
+          "oklch(37% 0.000 89.9)",
+          "oklch(48% 0.000 89.9)",
+          "oklch(60% 0.000 89.9)",
+          "oklch(72% 0.000 89.9)",
+          "oklch(84% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
+        ]
+      },
+      "cyanotype-band": {
+        "role": "primary",
+        "displayName": "Bandeau cyanotype",
+        "canonical": "#0b2540",
+        "cssVariable": "--band (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.027 251.9)",
+          "oklch(26% 0.036 251.9)",
+          "oklch(37% 0.045 251.9)",
+          "oklch(48% 0.054 251.9)",
+          "oklch(60% 0.056 251.9)",
+          "oklch(72% 0.046 251.9)",
+          "oklch(84% 0.036 251.9)",
+          "oklch(95% 0.027 251.9)"
+        ]
+      },
+      "cyanotype-band-line": {
+        "role": "primary",
+        "displayName": "Filet de bandeau cyanotype",
+        "canonical": "#24507f",
+        "cssVariable": "--band-line (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.042 252.2)",
+          "oklch(26% 0.056 252.2)",
+          "oklch(37% 0.070 252.2)",
+          "oklch(48% 0.084 252.2)",
+          "oklch(60% 0.086 252.2)",
+          "oklch(72% 0.071 252.2)",
+          "oklch(84% 0.056 252.2)",
+          "oklch(95% 0.042 252.2)"
+        ]
+      },
+      "cyanotype-band-muted": {
+        "role": "primary",
+        "displayName": "Bandeau cyanotype atténué",
+        "canonical": "#8fa9c6",
+        "cssVariable": "--band-muted (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.023 251.3)",
+          "oklch(26% 0.031 251.3)",
+          "oklch(37% 0.039 251.3)",
+          "oklch(48% 0.046 251.3)",
+          "oklch(60% 0.048 251.3)",
+          "oklch(72% 0.039 251.3)",
+          "oklch(84% 0.031 251.3)",
+          "oklch(95% 0.023 251.3)"
+        ]
+      },
+      "cyanotype-surface": {
+        "role": "neutral",
+        "displayName": "Surface cyanotype",
+        "canonical": "#153c66",
+        "cssVariable": "--surface (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.039 252.9)",
+          "oklch(26% 0.052 252.9)",
+          "oklch(37% 0.064 252.9)",
+          "oklch(48% 0.077 252.9)",
+          "oklch(60% 0.080 252.9)",
+          "oklch(72% 0.066 252.9)",
+          "oklch(84% 0.052 252.9)",
+          "oklch(95% 0.039 252.9)"
+        ]
+      },
+      "cyanotype-surface-2": {
+        "role": "neutral",
+        "displayName": "Surface cyanotype 2",
+        "canonical": "#1a4573",
+        "cssVariable": "--surface-2 (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.042 252.6)",
+          "oklch(26% 0.055 252.6)",
+          "oklch(37% 0.069 252.6)",
+          "oklch(48% 0.083 252.6)",
+          "oklch(60% 0.085 252.6)",
+          "oklch(72% 0.070 252.6)",
+          "oklch(84% 0.055 252.6)",
+          "oklch(95% 0.042 252.6)"
+        ]
+      },
+      "cyanotype-surface-3": {
+        "role": "neutral",
+        "displayName": "Surface cyanotype 3",
+        "canonical": "#224f80",
+        "cssVariable": "--surface-3 (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.043 252.7)",
+          "oklch(26% 0.058 252.7)",
+          "oklch(37% 0.072 252.7)",
+          "oklch(48% 0.087 252.7)",
+          "oklch(60% 0.089 252.7)",
+          "oklch(72% 0.074 252.7)",
+          "oklch(84% 0.058 252.7)",
+          "oklch(95% 0.043 252.7)"
+        ]
+      },
+      "cyanotype-line": {
+        "role": "neutral",
+        "displayName": "Trait blanc cyanotype",
+        "canonical": "#e8f0f8",
+        "cssVariable": "--border-strong (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.006 248.0)",
+          "oklch(26% 0.008 248.0)",
+          "oklch(37% 0.010 248.0)",
+          "oklch(48% 0.012 248.0)",
+          "oklch(60% 0.013 248.0)",
+          "oklch(72% 0.011 248.0)",
+          "oklch(84% 0.008 248.0)",
+          "oklch(95% 0.006 248.0)"
+        ]
+      },
+      "cyanotype-hairline": {
+        "role": "neutral",
+        "displayName": "Filet fin cyanotype",
+        "canonical": "rgba(232, 240, 248, 0.24)",
+        "cssVariable": "--border (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.006 248.0)",
+          "oklch(26% 0.008 248.0)",
+          "oklch(37% 0.010 248.0)",
+          "oklch(48% 0.012 248.0)",
+          "oklch(60% 0.013 248.0)",
+          "oklch(72% 0.011 248.0)",
+          "oklch(84% 0.008 248.0)",
+          "oklch(95% 0.006 248.0)"
+        ]
+      },
+      "cyanotype-text": {
+        "role": "neutral",
+        "displayName": "Texte cyanotype",
+        "canonical": "#f0f5fa",
+        "cssVariable": "--text (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.004 247.9)",
+          "oklch(26% 0.005 247.9)",
+          "oklch(37% 0.006 247.9)",
+          "oklch(48% 0.008 247.9)",
+          "oklch(60% 0.008 247.9)",
+          "oklch(72% 0.007 247.9)",
+          "oklch(84% 0.005 247.9)",
+          "oklch(95% 0.004 247.9)"
+        ]
+      },
+      "cyanotype-text-soft": {
+        "role": "neutral",
+        "displayName": "Texte cyanotype doux",
+        "canonical": "#cfdcea",
+        "cssVariable": "--text-2 / --c-impacted (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.011 250.1)",
+          "oklch(26% 0.014 250.1)",
+          "oklch(37% 0.018 250.1)",
+          "oklch(48% 0.022 250.1)",
+          "oklch(60% 0.022 250.1)",
+          "oklch(72% 0.018 250.1)",
+          "oklch(84% 0.014 250.1)",
+          "oklch(95% 0.011 250.1)"
+        ]
+      },
+      "cyanotype-muted": {
+        "role": "neutral",
+        "displayName": "Texte cyanotype atténué",
+        "canonical": "#9fb6ce",
+        "cssVariable": "--muted / --c-unchanged (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.019 249.5)",
+          "oklch(26% 0.026 249.5)",
+          "oklch(37% 0.032 249.5)",
+          "oklch(48% 0.039 249.5)",
+          "oklch(60% 0.040 249.5)",
+          "oklch(72% 0.033 249.5)",
+          "oklch(84% 0.026 249.5)",
+          "oklch(95% 0.019 249.5)"
+        ]
+      },
+      "cyanotype-red": {
+        "role": "secondary",
+        "displayName": "Corail de révision cyanotype",
+        "canonical": "#ff8a7d",
+        "cssVariable": "--rev / --focus / --c-critical (sombre) ; compteur critique des onglets (deux thèmes)",
+        "tonalRamp": [
+          "oklch(15% 0.066 27.6)",
+          "oklch(26% 0.087 27.6)",
+          "oklch(37% 0.109 27.6)",
+          "oklch(48% 0.130 27.6)",
+          "oklch(60% 0.134 27.6)",
+          "oklch(72% 0.111 27.6)",
+          "oklch(84% 0.087 27.6)",
+          "oklch(95% 0.066 27.6)"
+        ]
+      },
+      "cyanotype-added": {
+        "role": "tertiary",
+        "displayName": "Vert ajouté cyanotype",
+        "canonical": "#9be0a8",
+        "cssVariable": "--c-added (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.047 149.6)",
+          "oklch(26% 0.063 149.6)",
+          "oklch(37% 0.079 149.6)",
+          "oklch(48% 0.094 149.6)",
+          "oklch(60% 0.097 149.6)",
+          "oklch(72% 0.080 149.6)",
+          "oklch(84% 0.063 149.6)",
+          "oklch(95% 0.047 149.6)"
+        ]
+      },
+      "cyanotype-modified": {
+        "role": "tertiary",
+        "displayName": "Bleu modifié cyanotype",
+        "canonical": "#a9d4ff",
+        "cssVariable": "--c-modified / --c-info / --c-renamed (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.034 248.7)",
+          "oklch(26% 0.046 248.7)",
+          "oklch(37% 0.057 248.7)",
+          "oklch(48% 0.068 248.7)",
+          "oklch(60% 0.070 248.7)",
+          "oklch(72% 0.058 248.7)",
+          "oklch(84% 0.046 248.7)",
+          "oklch(95% 0.034 248.7)"
+        ]
+      },
+      "cyanotype-warning": {
+        "role": "tertiary",
+        "displayName": "Ocre avertissement cyanotype",
+        "canonical": "#ffd27a",
+        "cssVariable": "--c-warning (sombre)",
+        "tonalRamp": [
+          "oklch(15% 0.054 82.9)",
+          "oklch(26% 0.071 82.9)",
+          "oklch(37% 0.089 82.9)",
+          "oklch(48% 0.107 82.9)",
+          "oklch(60% 0.110 82.9)",
+          "oklch(72% 0.091 82.9)",
+          "oklch(84% 0.071 82.9)",
+          "oklch(95% 0.054 82.9)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Score de risque dans le cartouche, seul chiffre géant de la page."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Titre de planche, précédé de son numéro A-0x en rouge de révision."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Titres h2 internes."
+      },
+      "title-small": {
+        "displayName": "Title small",
+        "purpose": "Titres h3."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texte courant, chiffres tabulaires ; descriptions limitées à 72ch."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Contrôles, onglets, tableaux, détails de constats."
+      },
+      "label-caps": {
+        "displayName": "Label caps",
+        "purpose": "En-têtes de cartes, en capitales (text-transform: uppercase)."
+      },
+      "label-field": {
+        "displayName": "Label field",
+        "purpose": "Noms de champs du cartouche, en capitales."
+      },
+      "stamp": {
+        "displayName": "Stamp",
+        "purpose": "Tampon du verdict, en capitales."
+      },
+      "badge": {
+        "displayName": "Badge",
+        "purpose": "Tampons rectangulaires de statut, en capitales."
+      },
+      "sheet-tab": {
+        "displayName": "Sheet tab",
+        "purpose": "Libellé court d’onglet de planche sur le bandeau."
+      },
+      "sheet-number": {
+        "displayName": "Sheet number",
+        "purpose": "Numéro A-0x dans les onglets de planches."
+      },
+      "sheet-count": {
+        "displayName": "Sheet count",
+        "purpose": "Compteur en exposant sur un onglet ; 700 et corail quand il est critique."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Code, diff, chemins, SHA, compteurs (chasse fixe du système)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "none",
+        "value": "none",
+        "purpose": "Valeur des quatre jetons --shadow-xs à --shadow-lg : le plan est tracé, pas empilé. Aucune élévation, aucun soulèvement au survol."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Courbe unique de toutes les transitions (--ease-out)."
+      },
+      {
+        "name": "map-focus",
+        "value": "320ms ease-out-cubic, puis 1600ms",
+        "purpose": "Clic sur un Δ : recentrage de la carte sur le module, puis nuage épaissi (3,5 px) pendant 1,6 s."
+      },
+      {
+        "name": "state-color",
+        "value": "150ms",
+        "purpose": "Changement de couleur et de fond des onglets, boutons et inversions encre."
+      },
+      {
+        "name": "page-enter",
+        "value": "300ms opacity",
+        "purpose": "Fondu d’entrée des planches, uniquement sous prefers-reduced-motion: no-preference."
+      },
+      {
+        "name": "progress",
+        "value": "350ms width",
+        "purpose": "Remplissage des barres de progression."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tab-overflow",
+        "value": "1279px",
+        "purpose": "En dessous : la rangée d’onglets défile et se termine par un fondu de 48 px à droite."
+      },
+      {
+        "name": "sheet-split",
+        "value": "1100px",
+        "purpose": "En dessous : bandes de 3 et 4 statistiques à 2 colonnes, planche de la vue d’ensemble sur une colonne, cartouche au-dessus de la carte."
+      },
+      {
+        "name": "band-wrap",
+        "value": "760px",
+        "purpose": "En dessous : bandeau sur deux rangées, onglets défilants, toutes les grilles sur une colonne, marges 18 × 14 px."
+      },
+      {
+        "name": "floor",
+        "value": "390px",
+        "purpose": "Largeur minimale qui doit rester utilisable sans défilement horizontal."
+      }
+    ],
+    "themes": {
+      "light": "Calque de dessin et trait encre (:root).",
+      "dark": "Cyanotype, trait blanc sur bleu de Prusse (:root[data-theme=\"dark\"]), choisi par prefers-color-scheme puis mémorisé dans localStorage « diffboard:theme »."
+    },
+    "rowTint": {
+      "value": "color-mix(in oklab, var(--c-critical | --c-warning) 7%, transparent)",
+      "purpose": "Voile de ligne pleine largeur pour les lignes critiques ou d’attention des tableaux (API, dépendances, tests)."
+    },
+    "drawingGrid": {
+      "value": "radial-gradient(var(--border) 1px, transparent 1px) / 18px 18px",
+      "purpose": "Trame de points sous la carte des modules et le graphe uniquement."
+    }
+  },
+  "components": [
+    {
+      "name": "Bandeau des planches",
+      "kind": "nav",
+      "refersTo": "sheet-band",
+      "description": "Bandeau bleu de Prusse collant : marque, onglets de planches numérotés A-0x, onglet actif raccordé au calque.",
+      "html": "<header class=\"ds-band\"><a class=\"ds-brand\" href=\"#\"><svg viewBox=\"0 0 26 20\" width=\"26\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" aria-hidden=\"true\"><path d=\"M5 6.5a3 3 0 0 1 5-2.2 3 3 0 0 1 5 0 3 3 0 0 1 5 1 3 3 0 0 1 1.5 5 3 3 0 0 1-2 4.6 3 3 0 0 1-5 .8 3 3 0 0 1-5 0 3 3 0 0 1-5-1.4 3 3 0 0 1-.8-5A3 3 0 0 1 5 6.5Z\"/><path d=\"M8 10h10\" stroke-width=\"2\"/></svg>DiffBoard</a><nav class=\"ds-sheets\"><a class=\"ds-tab ds-tab-active\" href=\"#\" title=\"Vue d’ensemble\">Synthèse</a><a class=\"ds-tab\" href=\"#\" title=\"Guide de revue\">Guide <span class=\"ds-count\">23</span></a><a class=\"ds-tab\" href=\"#\">Architecture <span class=\"ds-count\">2</span></a><a class=\"ds-tab\" href=\"#\">Interface <span class=\"ds-count\">2</span></a><a class=\"ds-tab\" href=\"#\" title=\"Base de données\">Données <span class=\"ds-count\">3</span></a><a class=\"ds-tab\" href=\"#\" title=\"API &amp; contrats\">API <span class=\"ds-count ds-count-critical\">3</span></a></nav><select class=\"ds-lens\" aria-label=\"Lentille de revue\"><option>Toute la PR</option></select></header>",
+      "css": ".ds-band { display: flex; align-items: stretch; height: 48px; padding-left: 20px; background: var(--band, #12355b); color: var(--band-ink, #fff); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); } .ds-brand { display: flex; align-items: center; gap: 9px; padding-right: 12px; font-weight: 700; font-size: 0.875rem; letter-spacing: 0.02em; color: inherit; text-decoration: none; } .ds-sheets { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 1px; counter-reset: sheet -1; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); } .ds-tab { counter-increment: sheet; display: flex; align-items: center; gap: 5px; flex: none; height: 38px; padding: 0 7px; color: var(--band-muted, #a9bcd2); font-size: 0.71875rem; white-space: nowrap; text-decoration: none; border: 1px solid transparent; border-bottom: 0; transition: color 0.15s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s cubic-bezier(0.16, 1, 0.3, 1); } .ds-tab::before { content: 'A-' counter(sheet, decimal-leading-zero); font-size: 0.6875rem; color: color-mix(in oklab, var(--band-muted, #a9bcd2) 75%, var(--band, #12355b)); } .ds-tab:hover { color: var(--band-ink, #fff); } .ds-tab:focus-visible { outline: 2px solid var(--focus, #d0312d); outline-offset: 2px; } .ds-tab-active { background: var(--bg, #f4f3ee); color: var(--text, #1b2430); border-color: var(--band-line, #2c5683); } .ds-tab-active::before { color: var(--rev, #d0312d); } .ds-count { align-self: flex-start; margin-top: 9px; font-size: 0.625rem; opacity: 0.75; } .ds-count-critical { color: #ff8a7d; font-weight: 700; opacity: 1; } .ds-lens { align-self: center; margin: 0 16px 0 12px; max-width: 124px; min-height: 30px; padding: 0 8px; border: 1px solid var(--band-line, #2c5683); border-radius: 0; background: transparent; color: var(--band-ink, #fff); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.75rem; } .ds-lens:hover { background: var(--band-line, #2c5683); }"
+    },
+    {
+      "name": "Bouton tracé",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Bouton par défaut : cadre encre, fond transparent, inversion encre sur calque au survol et à l’état pressé.",
+      "html": "<div class=\"ds-row\"><button class=\"ds-btn\" type=\"button\">Écrans</button><button class=\"ds-btn\" type=\"button\" aria-pressed=\"true\">Données</button><button class=\"ds-btn\" type=\"button\" disabled>Désactivé</button></div>",
+      "css": ".ds-row { display: flex; gap: 8px; padding: 16px; background: var(--bg, #f4f3ee); } .ds-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px; border: 1px solid var(--border-strong, #1b2430); border-radius: 0; background: transparent; color: var(--text, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.75rem; cursor: pointer; transition: background-color 0.15s cubic-bezier(0.16, 1, 0.3, 1), color 0.15s cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn:hover:not(:disabled), .ds-btn[aria-pressed='true'] { background: var(--text, #1b2430); color: var(--bg, #f4f3ee); } .ds-btn:focus-visible { outline: 2px solid var(--focus, #d0312d); outline-offset: 2px; } .ds-btn:disabled { opacity: 0.45; cursor: default; }"
+    },
+    {
+      "name": "Bascule segmentée Avant / Après",
+      "kind": "button",
+      "refersTo": "segmented-option",
+      "description": "Deux options dans un seul cadre encre, séparées par un filet ; l’option pressée est inversée.",
+      "html": "<div class=\"ds-seg\" role=\"group\" aria-label=\"Moment affiché\"><button type=\"button\" aria-pressed=\"false\">Avant</button><button type=\"button\" aria-pressed=\"true\">Après</button></div>",
+      "css": ".ds-seg { display: inline-flex; border: 1px solid var(--border-strong, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); } .ds-seg button { border: 0; border-radius: 0; background: none; padding: 4px 12px; font: inherit; font-size: 0.75rem; color: var(--muted, #5b6676); cursor: pointer; } .ds-seg button + button { border-left: 1px solid var(--border-strong, #1b2430); } .ds-seg button:hover:not([aria-pressed='true']) { color: var(--text, #1b2430); } .ds-seg button[aria-pressed='true'] { background: var(--text, #1b2430); color: var(--bg, #f4f3ee); } .ds-seg button:focus-visible { outline: 2px solid var(--focus, #d0312d); outline-offset: 2px; }"
+    },
+    {
+      "name": "Champ de saisie",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Champ cadré encre sur calque clair ; focus en contour rouge de révision intérieur.",
+      "html": "<input class=\"ds-input\" type=\"search\" placeholder=\"Filtrer les fichiers…\" />",
+      "css": ".ds-input { min-height: 30px; min-width: 220px; padding: 0 10px; border: 1px solid var(--border-strong, #1b2430); border-radius: 0; background: var(--surface, #f9f8f4); color: var(--text, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.75rem; } .ds-input::placeholder { color: var(--muted, #5b6676); } .ds-input:focus { outline: 2px solid var(--focus, #d0312d); outline-offset: -1px; }"
+    },
+    {
+      "name": "Tampons de statut",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Badges rectangulaires à cadre currentColor : la couleur de changement ou de gravité colore texte et cadre ; aplat réservé au critique.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ds-added\">Ajouté</span><span class=\"ds-badge ds-modified\">Modifié</span><span class=\"ds-badge ds-impacted\">Impacté</span><span class=\"ds-badge ds-warning\">Attention</span><span class=\"ds-badge ds-critical\">Critique</span><span class=\"ds-badge ds-solid\">Critique</span></div>",
+      "css": ".ds-badges { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px; background: var(--bg, #f4f3ee); } .ds-badge { display: inline-flex; align-items: center; min-height: 20px; padding: 1px 7px; font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.65625rem; font-weight: 700; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-2, #36414f); border: 1px solid currentColor; border-radius: 0; } .ds-added { color: var(--c-added, #2f6b3a); } .ds-modified { color: var(--c-modified, #1f5f99); } .ds-impacted { color: var(--c-impacted, #6a4f96); } .ds-warning { color: var(--c-warning, #8a5a00); } .ds-critical { color: var(--c-critical, #c22a26); } .ds-solid { background: var(--c-critical, #c22a26); border-color: transparent; color: #fff; }"
+    },
+    {
+      "name": "Bande de statistiques",
+      "kind": "card",
+      "refersTo": "stat-strip",
+      "description": "Rangée de statistiques réglée : 1 px d’écart sur fond encre, cellules sans bordure ; la tuile critique reçoit un voile de 6 %.",
+      "html": "<div class=\"ds-strip\"><div class=\"ds-stat ds-stat-crit\"><span class=\"k\">Critiques</span><span class=\"v\">1</span></div><div class=\"ds-stat\"><span class=\"k\">À vérifier</span><span class=\"v\">4</span></div><div class=\"ds-stat\"><span class=\"k\">Informations</span><span class=\"v\">0</span></div><div class=\"ds-stat\"><span class=\"k\">Fichiers sensibles</span><span class=\"v\">2</span></div></div>",
+      "css": ".ds-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--border-strong, #1b2430); border: 1px solid var(--border-strong, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); } .ds-stat { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; background: var(--surface, #f9f8f4); color: var(--text, #1b2430); } .ds-stat:hover { background: var(--surface-2, #ecebe4); } .ds-stat .k { color: var(--muted, #5b6676); font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.06em; } .ds-stat .v { font-size: 1.5rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; } .ds-stat-crit { background: color-mix(in oklab, var(--c-critical, #c22a26) 6%, var(--surface, #f9f8f4)); color: var(--c-critical, #c22a26); }"
+    },
+    {
+      "name": "Carte",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Conteneur à cadre encre d’un pixel, en-tête en capitales espacées séparé par un filet encre, aucune ombre.",
+      "html": "<section class=\"ds-card\"><header class=\"ds-card-head\"><h3>Secrets <span class=\"ds-n\">1</span></h3><span class=\"ds-muted\">Clés, jetons et mots de passe ajoutés en clair.</span></header><div class=\"ds-card-body\">Clé secrète Stripe de production codée en dur — <code>services/payments.ts:3</code></div></section>",
+      "css": ".ds-card { background: var(--surface, #f9f8f4); color: var(--text, #1b2430); border: 1px solid var(--border-strong, #1b2430); border-radius: 0; font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.8125rem; line-height: 1.55; } .ds-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border-strong, #1b2430); } .ds-card-head h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; } .ds-n { display: inline-grid; place-items: center; min-width: 20px; height: 18px; padding: 0 5px; font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace); font-size: 0.6875rem; background: var(--c-critical, #c22a26); color: #fff; letter-spacing: 0; } .ds-muted { color: var(--muted, #5b6676); font-size: 0.75rem; } .ds-card-body { padding: 16px; } .ds-card-body code { font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace); font-size: 0.75rem; color: var(--text-2, #36414f); }"
+    },
+    {
+      "name": "Cartouche et verdict",
+      "kind": "custom",
+      "refersTo": "title-block-field",
+      "description": "Le verdict composé comme le cartouche d’un plan : grille de champs à filets encre, score en display, tampon du niveau de risque.",
+      "html": "<section class=\"ds-tb\"><dl class=\"ds-tb-grid\"><div class=\"w\"><dt>Projet</dt><dd>acme/acme-shop</dd></div><div class=\"l\"><dt>Révision</dt><dd class=\"m\">#42 · 0632980</dd></div><div><dt>Commits</dt><dd>3</dd></div><div class=\"l\"><dt>Fichiers</dt><dd>27 · <span class=\"a\">+345</span> <span class=\"d\">−240</span></dd></div><div><dt>Revue estimée</dt><dd>~19 min</dd></div></dl><div class=\"ds-verdict\"><span class=\"ds-score\">84</span><div><span class=\"ds-stamp\">Critique</span><p>Risque sur 100, somme des facteurs, calculée sans LLM.</p></div></div></section>",
+      "css": ".ds-tb { --c: var(--c-critical, #c22a26); width: 400px; max-width: 100%; background: var(--surface, #f9f8f4); color: var(--text, #1b2430); border: 2px solid var(--border-strong, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.8125rem; line-height: 1.55; font-variant-numeric: tabular-nums; } .ds-tb-grid { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-bottom: 2px solid var(--border-strong, #1b2430); } .ds-tb-grid > div { padding: 7px 14px 8px; border-bottom: 1px solid var(--border-strong, #1b2430); } .ds-tb-grid > .l { border-right: 1px solid var(--border-strong, #1b2430); } .ds-tb-grid > .w { grid-column: 1 / -1; } .ds-tb-grid > div:nth-last-child(-n + 2) { border-bottom: 0; } .ds-tb-grid dt { font-size: 0.625rem; color: var(--muted, #5b6676); text-transform: uppercase; letter-spacing: 0.08em; } .ds-tb-grid dd { margin: 1px 0 0; font-weight: 700; } .ds-tb-grid .m { font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace); font-size: 0.75rem; } .ds-tb .a { color: var(--c-added, #2f6b3a); } .ds-tb .d { color: var(--c-deleted, #c22a26); } .ds-verdict { display: flex; align-items: center; gap: 16px; padding: 14px; } .ds-score { font-size: 3.75rem; font-weight: 700; line-height: 0.9; } .ds-stamp { display: inline-block; padding: 4px 10px; border: 2px solid var(--c); color: var(--c); font-weight: 700; font-size: 0.9375rem; text-transform: uppercase; letter-spacing: 0.08em; } .ds-verdict p { margin: 7px 0 0; color: var(--muted, #5b6676); font-size: 0.75rem; }"
+    },
+    {
+      "name": "Tableau des révisions",
+      "kind": "custom",
+      "refersTo": "delta-tag",
+      "description": "Tous les constats critiques et d’attention, un par ligne : repère Δ cliquable (recentre la carte et épaissit le nuage 1,6 s), titre, spectre et fichier:ligne, gravité en capitales.",
+      "html": "<section class=\"ds-revs\"><h3>Tableau des révisions</h3><ol><li><button type=\"button\" class=\"ds-delta-btn\" aria-label=\"Montrer Δ1 sur la carte\"><svg class=\"ds-delta\" viewBox=\"-11 -18 22 20\" width=\"22\" height=\"20\" aria-hidden=\"true\"><path d=\"M0 -17L10 1H-10Z\"/><text y=\"-2.5\">1</text></svg></button><div class=\"ds-rev-body\"><span>openapi.yaml : 2 changements cassants du contrat</span><span class=\"ds-loc\"><span class=\"ds-spec\">API &amp; contrats</span><code>openapi.yaml</code></span></div><span class=\"ds-lvl ds-crit\">Critique</span></li><li><button type=\"button\" class=\"ds-delta-btn\" aria-label=\"Montrer Δ2 sur la carte\"><svg class=\"ds-delta\" viewBox=\"-11 -18 22 20\" width=\"22\" height=\"20\" aria-hidden=\"true\"><path d=\"M0 -17L10 1H-10Z\"/><text y=\"-2.5\">2</text></svg></button><div class=\"ds-rev-body\"><span>Nouvelle dépendance interdite : Composants → Base de données</span><span class=\"ds-loc\"><span class=\"ds-spec\">Architecture</span><code>components/ProductCard.tsx:2</code></span></div><span class=\"ds-lvl\">Attention</span></li></ol></section>",
+      "css": ".ds-revs { width: 400px; max-width: 100%; padding: 12px 14px 14px; background: var(--surface, #f9f8f4); color: var(--text, #1b2430); font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); font-size: 0.8125rem; line-height: 1.55; } .ds-revs h3 { margin: 0; padding-bottom: 6px; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; border-bottom: 1px solid var(--border-strong, #1b2430); } .ds-revs ol { list-style: none; margin: 0; padding: 0; } .ds-revs li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--border, rgba(27, 36, 48, 0.2)); } .ds-delta-btn { display: block; padding: 0; margin-top: 1px; border: 0; background: none; line-height: 0; cursor: pointer; } .ds-delta-btn:focus-visible { outline: 2px solid var(--focus, #d0312d); outline-offset: 2px; } .ds-delta { display: block; } .ds-delta-btn:hover .ds-delta path { fill: var(--rev, #d0312d); } .ds-delta-btn:hover .ds-delta text { fill: var(--surface, #f9f8f4); } .ds-delta path { fill: var(--surface, #f9f8f4); stroke: var(--rev, #d0312d); stroke-width: 1.5; stroke-linejoin: round; } .ds-delta text { fill: var(--rev, #d0312d); font: 700 9.5px var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); text-anchor: middle; } .ds-rev-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .ds-loc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; } .ds-spec { font-size: 0.6875rem; color: var(--muted, #5b6676); text-decoration: underline; text-underline-offset: 3px; } .ds-loc code { font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace); font-size: 0.75rem; color: var(--text-2, #36414f); } .ds-lvl { font-size: 0.625rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--c-warning, #8a5a00); } .ds-crit { color: var(--c-critical, #c22a26); }"
+    },
+    {
+      "name": "Nuage de révision",
+      "kind": "custom",
+      "refersTo": "delta-tag",
+      "description": "Signature du monde : nuage en festons (profondeur 0,7 / 0,82 / 0,76 de la corde) autour d’un module, repères Δ dimensionnés à leur numéro sur le bord supérieur, sur trame de points ; .on épaissit le trait à 3,5 px.",
+      "html": "<div class=\"ds-stage\"><div class=\"ds-module\">Paiements<small>+11 −2 · 1 fich.</small></div><svg class=\"ds-clouds\" viewBox=\"0 0 260 130\" aria-hidden=\"true\"><path class=\"ds-cloud\" d=\"M61.0 38.0A13.4 13.4 0 0 1 80.1 38.0A15.7 15.7 0 0 1 99.3 38.0A14.5 14.5 0 0 1 118.4 38.0A13.4 13.4 0 0 1 137.6 38.0A15.7 15.7 0 0 1 156.7 38.0A14.5 14.5 0 0 1 175.9 38.0A13.4 13.4 0 0 1 195.0 38.0A18.0 18.0 0 0 1 195.0 60.0A16.7 16.7 0 0 1 195.0 82.0A15.4 15.4 0 0 1 195.0 104.0A15.7 15.7 0 0 1 175.9 104.0A14.5 14.5 0 0 1 156.7 104.0A13.4 13.4 0 0 1 137.6 104.0A15.7 15.7 0 0 1 118.4 104.0A14.5 14.5 0 0 1 99.3 104.0A13.4 13.4 0 0 1 80.1 104.0A15.7 15.7 0 0 1 61.0 104.0A16.7 16.7 0 0 1 61.0 82.0A15.4 15.4 0 0 1 61.0 60.0A18.0 18.0 0 0 1 61.0 38.0Z\"/><g class=\"ds-tag\" transform=\"translate(180.5 34)\"><path d=\"M0 -17L10.5 1H-10.5Z\"/><text y=\"-2.5\">2</text></g><g class=\"ds-tag\" transform=\"translate(154.0 34)\"><path d=\"M0 -17L13 1H-13Z\"/><text y=\"-2.5\">14</text></g></svg></div>",
+      "css": ".ds-stage { position: relative; width: 260px; height: 130px; background-color: var(--bg, #f4f3ee); background-image: radial-gradient(var(--border, rgba(27, 36, 48, 0.2)) 1px, transparent 1px); background-size: 18px 18px; font-family: var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); } .ds-module { position: absolute; left: 70px; top: 47px; width: 116px; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--surface, #f9f8f4); border: 1.5px solid var(--text, #1b2430); color: var(--text, #1b2430); font-size: 12px; font-weight: 700; } .ds-module small { font-size: 10px; font-weight: 400; color: var(--muted, #5b6676); font-family: var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace); } .ds-clouds { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; } .ds-cloud { fill: none; stroke: var(--rev, #d0312d); stroke-width: 1.5; stroke-linejoin: round; } .ds-stage:hover .ds-cloud { stroke-width: 3.5; } .ds-tag path { fill: var(--surface, #f9f8f4); stroke: var(--rev, #d0312d); stroke-width: 1.5; stroke-linejoin: round; } .ds-tag text { fill: var(--rev, #d0312d); font: 700 9.5px var(--font, 'B612', ui-sans-serif, system-ui, sans-serif); text-anchor: middle; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Le jeu de plans révisé",
+    "overview": "La pull request est l'indice B d'un jeu de plans. Chaque section du rapport est une planche numérotée (A-00 à A-10) dont l'onglet pend d'un bandeau bleu de Prusse ; le verdict vit dans un cartouche ; ce qui change est entouré, comme sur un plan d'architecte, de nuages de révision rouges marqués de triangles Δ numérotés qui renvoient au tableau des révisions. Le lecteur pressé lit le cartouche (score, tampon, ampleur), parcourt le tableau des révisions, puis clique un Δ : la carte se recentre sur le module et son nuage s'épaissit un instant ; le chemin `fichier:ligne` mène au diff.\n\nLe monde est tracé, pas empilé : un calque de dessin (#f4f3ee) sous un trait encre, des cadres en filets d'un ou deux pixels, aucun arrondi, aucune ombre, une seule famille de caractères (B612, conçue pour la lisibilité des cockpits, sous licence OFL) embarquée dans le fichier HTML pour que le rapport reste hors ligne. La densité est celle d'un plan : petits corps (13 px pour le texte courant), chiffres tabulaires, étiquettes de champ en petites capitales espacées, beaucoup d'information par écran sans bruit décoratif. La couleur est rare : encre, bleu de Prusse, rouge de révision, et trois couleurs de signal (vert, bleu, ocre). Le thème sombre n'est pas une inversion : c'est un cyanotype, trait blanc sur fond bleu de Prusse.\n\nLe monde refuse explicitement le squelette du tableau de bord SaaS : barre latérale, cartes arrondies empilées, pastilles colorées.",
+    "keyCharacteristics": [
+      "Onglets de planches A-00…A-10 numérotés par compteur CSS, libellés courts, compteurs en exposant ; l'onglet actif prend la couleur du calque et son numéro passe au rouge de révision.",
+      "Planche principale à double cadre (filet de 2 px plus contour décalé de 3 px), carte des modules à gauche, cartouche à droite.",
+      "Nuages de révision en festons et repères Δ triangulaires dessinés en SVG au-dessus du graphe, qui suivent son zoom et son déplacement.",
+      "Rouge de révision réservé au changement et au critique.",
+      "Zéro arrondi, zéro ombre ; la profondeur vient des filets et de la teinte du calque.",
+      "Statistiques en bande réglée unique : cellules séparées par un filet encre d'un pixel.",
+      "B612 partout, chasse fixe du système pour le code et les chemins.",
+      "Cyanotype en sombre : trait blanc sur bleu de Prusse."
+    ],
+    "rules": [
+      {
+        "name": "The Revision Red Rule",
+        "body": "Le rouge de révision ne marque que ce qui change et ce qui est critique : nuages, Δ, numéros de planche, focus, cible de diff, compteurs critiques. Jamais un décor, jamais un fond de section.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Inks Rule",
+        "body": "Hors encre, bleu de Prusse et rouge de révision, le signal n'a que trois encres : vert (ajouté), bleu (modifié, renommé, info) et ocre (attention). Pas de violet, pas de sarcelle, pas de nouvelle teinte par catégorie.",
+        "section": "colors"
+      },
+      {
+        "name": "The Stroke Not Fill Rule",
+        "body": "Les encres de changement et de gravité s'expriment par le trait (bordure, texte) ou par un voile de 6 à 9 % ; l'aplat plein est réservé au compteur et au badge critiques.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cyanotype Rule",
+        "body": "Le thème sombre est un tirage cyanotype, pas une inversion : fond bleu de Prusse, trait blanc, mêmes rôles, mêmes filets.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Tout le texte est en B612, de la marque au tampon ; seuls le code et les chemins passent à la chasse fixe du système. Aucune police externe ni chargée par le réseau.",
+        "section": "typography"
+      },
+      {
+        "name": "The Two Weights Rule",
+        "body": "B612 n'est embarquée qu'en 400 et 700 : la hiérarchie se fait avec ces deux graisses, la taille et les capitales espacées.",
+        "section": "typography"
+      },
+      {
+        "name": "The Drafting Caps Rule",
+        "body": "Les capitales espacées (0.05 à 0.08em) sont réservées aux étiquettes de champ, en-têtes de carte et de tableau, badges et tampons, comme le lettrage d'un cartouche ; les titres restent en casse normale avec un interlettrage nul.",
+        "section": "typography"
+      },
+      {
+        "name": "The Drawn Not Stacked Rule",
+        "body": "Le plan est tracé, pas empilé : un élément se distingue par son cadre, son filet ou sa teinte de calque, jamais par une ombre, un flou ou un soulèvement. Au survol, on change la teinte, la couleur du cadre ou on inverse l'encre.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Double Frame Rule",
+        "body": "Seule la planche principale porte le double cadre ; les cartes ont un cadre simple d'un pixel encre, et les cellules d'une bande réglée n'en ont pas.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Zero Radius Rule",
+        "body": "Aucun arrondi nulle part. Les rayons qui subsistent dans les CSS des onglets sont neutralisés par la remise à zéro globale ; ne pas en ajouter de nouveaux.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** numéroter chaque nouvelle section comme une planche : l'onglet et le titre reçoivent automatiquement `A-` + compteur à deux chiffres, le numéro du titre en rouge de révision.",
+      "**Do** donner un libellé court à tout nouvel onglet dont le nom ne tient pas, et garder le nom complet dans l'infobulle.",
+      "**Do** délimiter par le trait : 1 px encre pour une carte ou un cadre, 2 px encre entre planches et dans le cartouche, filet fin (hairline) entre les lignes, bande réglée (1 px sur fond encre) pour une rangée de statistiques.",
+      "**Do** réserver le rouge de révision (revision-red / cyanotype-red) au changement, au critique et au focus.",
+      "**Do** exprimer un statut par un tampon rectangulaire à cadre `currentColor` (badge) ou par un voile de 6 à 9 % sur la ligne, plutôt que par un aplat.",
+      "**Do** lire toutes les couleurs dans les variables CSS du thème, y compris dans le graphe (Cytoscape relit `--surface`, `--c-added`, `--font`… à chaque changement de `data-theme`).",
+      "**Do** vérifier chaque ajout dans les deux thèmes : calque et encre en clair, cyanotype en sombre.",
+      "**Do** garder le rapport hors ligne : B612 embarquée avec sa licence OFL, aucune ressource externe.",
+      "**Do** garder le verdict en premier sous 1100 px (cartouche au-dessus de la carte)."
+    ],
+    "donts": [
+      "**Don't** ajouter de barre latérale, de cartes arrondies empilées ni de pastilles colorées : c'est le squelette SaaS que ce monde refuse.",
+      "**Don't** utiliser d'ombre portée, de flou d'arrière-plan ni de soulèvement au survol (`translateY`) ; un survol change la teinte, le cadre ou l'inversion encre.",
+      "**Don't** introduire de rayon d'arrondi, même pour une vignette, une zone surlignée ou une table de schéma.",
+      "**Don't** employer le rouge de révision comme couleur de décor ou de fond de section.",
+      "**Don't** ajouter une teinte de signal (violet, sarcelle, magenta…) au-delà du vert, du bleu et de l'ocre.",
+      "**Don't** charger une police externe ni introduire une troisième famille ; B612 pour le texte, chasse fixe système pour le code.",
+      "**Don't** utiliser de graisse intermédiaire (500, 550, 600) : B612 n'est embarquée qu'en 400 et 700.",
+      "**Don't** poser de petite étiquette en capitales colorées au-dessus d'un titre de calque ou de carte : le titre se suffit.",
+      "**Don't** poser la trame de points ailleurs que sous un dessin (carte des modules, graphe)."
+    ]
+  }
+}

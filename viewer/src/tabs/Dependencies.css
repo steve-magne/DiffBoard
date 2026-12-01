@@ -46,10 +46,10 @@ a.dep-pkg:hover { color: var(--accent); }
 
 /* Lignes qui portent un constat : liseré à gauche, fond légèrement teinté. */
 .table tr.dep-row-critical td { background: color-mix(in srgb, var(--c-critical) 5%, transparent); }
-.table tr.dep-row-critical td:first-child { box-shadow: inset 3px 0 0 var(--c-critical); }
+.table tr.dep-row-critical td { background: color-mix(in oklab, var(--c-critical) 7%, transparent); }
 .table tr.dep-row-critical:hover td { background: color-mix(in srgb, var(--c-critical) 8%, transparent); }
 .table tr.dep-row-warning td { background: color-mix(in srgb, var(--c-warning) 5%, transparent); }
-.table tr.dep-row-warning td:first-child { box-shadow: inset 3px 0 0 var(--c-warning); }
+.table tr.dep-row-warning td { background: color-mix(in oklab, var(--c-warning) 7%, transparent); }
 .table tr.dep-row-warning:hover td { background: color-mix(in srgb, var(--c-warning) 9%, transparent); }
 
 /* ── Lockfiles ── */

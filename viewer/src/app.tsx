@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Report } from '../../src/types/index.js';
 import { Icon } from './components/icons';
-import { Count, Delta, PrFiles } from './components/ui';
-import { fmt, RISK_LABEL } from './format';
+import { Count, PrFiles } from './components/ui';
 import { languagesOf, LensContext, PERSONAS, type Lens } from './lens';
 import { href, scrollToSection, sectionId, usePersistentState, useRoute, type Route } from './router';
-import { ALL_TABS, FILES_TAB, MAIN_TABS, SPECTRUM_TABS, type TabDef } from './tabs';
+import { ALL_TABS, type TabDef } from './tabs';
 import { tr } from '../../src/i18n.js';
 
 function ThemeToggle() {
@@ -26,27 +25,43 @@ function ThemeToggle() {
   );
 }
 
-function NavItem({ tab, active, report, collapsed }: { tab: TabDef; active: boolean; report: Report; collapsed: boolean }) {
+/** Libellés courts du bandeau : les onze planches tiennent dès 1280 px ; le nom complet reste en infobulle. */
+const SHORT_LABEL: Record<string, string> = { overview: tr('Synthèse', 'Summary'), guide: tr('Guide', 'Guide'), database: tr('Données', 'Data'), api: 'API', infra: 'Infra' };
+
+function NavItem({ tab, active, report }: { tab: TabDef; active: boolean; report: Report }) {
   const status = tab.spectrum ? report.summary.spectra[tab.spectrum] : undefined;
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (active) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [active]);
   let badge = null;
   if (tab.id === 'files') badge = <Count n={report.summary.files} />;
   else if (tab.id === 'guide') badge = <Count n={report.guide.filter((g) => g.group !== 'skim').length} />;
   else if (status && status.count) badge = <Count n={status.count} severity={status.severity} />;
   return (
     <a
+      ref={ref}
       class={`nav-item ${active ? 'active' : ''} ${status && !status.touched ? 'dim' : ''}`}
       href={href(tab.id)}
       aria-current={active ? 'page' : undefined}
       // Lien déjà courant (#/files après défilement) : pas de hashchange, on défile nous-mêmes.
       onClick={() => scrollToSection(tab.id)}
-      title={collapsed ? [tab.label, status?.headline].filter(Boolean).join(' — ') : status?.headline}
+      title={[tab.label, status?.headline].filter(Boolean).join(' — ')}
     >
       <Icon name={tab.icon} />
-      <span class="label">{tab.label}</span>
+      <span class="label">{SHORT_LABEL[tab.id] ?? tab.label}</span>
       {badge}
     </a>
   );
 }
+
+/** Marque : un trait entouré d'un nuage de révision. */
+const BrandMark = () => (
+  <svg class="brand-mark" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+    <path d="M5 6.5a3 3 0 0 1 5-2.2 3 3 0 0 1 5 0 3 3 0 0 1 5 1 3 3 0 0 1 1.5 5 3 3 0 0 1-2 4.6 3 3 0 0 1-5 .8 3 3 0 0 1-5 0 3 3 0 0 1-5-1.4 3 3 0 0 1-.8-5A3 3 0 0 1 5 6.5Z" />
+    <path d="M8 10h10" stroke-width="2" />
+  </svg>
+);
 
 /** Lentille de revue : persona ou langage ; restreint les points d'attention et le guide. */
 function LensSelect({ value, languages, onChange }: { value: Lens; languages: string[]; onChange: (v: Lens) => void }) {
@@ -106,21 +121,6 @@ const refLabel = (c: Report['head']) => (c.ref && c.ref !== 'HEAD' && !/^[0-9a-f
 
 export function App({ report }: { report: Report }) {
   const route = useRoute();
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem('diffboard:sidebar') === 'collapsed';
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem('diffboard:sidebar', collapsed ? 'collapsed' : 'open');
-    } catch {
-      /* ignore */
-    }
-  }, [collapsed]);
-  const toggleLabel = collapsed ? tr('Déplier la barre latérale', 'Expand sidebar') : tr('Réduire la barre latérale', 'Collapse sidebar');
   const tab = ALL_TABS.find((t) => t.id === route.tab) ?? ALL_TABS[0];
   const inView = useSectionInView(tab.id);
   // Chaque section garde la dernière URL qui la visait (fichier ouvert, module choisi) quand on navigue ailleurs ;
@@ -131,7 +131,7 @@ export function App({ report }: { report: Report }) {
     if (t.id === tab.id) sectionRoutes.current[t.id] = route;
     else if (!last || (t.id === 'ui' && last.params.toString())) sectionRoutes.current[t.id] = emptyRoute(t.id);
   }
-  const { pr, base, head, summary } = report;
+  const { pr, base, head } = report;
   const title = pr?.title ?? head.subject ?? `${refLabel(base)} → ${refLabel(head)}`;
   const prFiles = useMemo(() => new Set(report.files.map((f) => f.path)), [report]);
   const languages = useMemo(() => languagesOf(report.files), [report]);
@@ -150,54 +150,20 @@ export function App({ report }: { report: Report }) {
   }, [tab.id]);
 
   return (
-    <div class={`app ${collapsed ? 'collapsed' : ''}`}>
+    <div class="app">
       <header class="topbar">
-        <a class="brand" href={href('overview')} style={{ color: 'var(--text)', textDecoration: 'none' }}>
-          <span class="brand-mark">
-            <Icon name="layers" size={14} />
-          </span>
+        <a class="brand" href={href('overview')}>
+          <BrandMark />
           DiffBoard
         </a>
-        <div class="topbar-title">
-          <span class="title">
-            {pr?.number && (
-              <a href={pr.url} target="_blank" rel="noreferrer" class="muted">
-                #{pr.number}{' '}
-              </a>
-            )}
-            {title}
-          </span>
-          <span class="sub">
-            <span>{report.repo.name}</span>
-            <span class="row" style={{ gap: 4 }}>
-              <Icon name="branch" size={13} />
-              <code>{refLabel(base)}</code> ← <code>{refLabel(head)}</code>
-            </span>
-            <span class="row" style={{ gap: 4 }}>
-              <Icon name="commit" size={13} />
-              {fmt(report.commits.length)} commit{report.commits.length !== 1 ? 's' : ''} · <code>{head.shortSha}</code>
-            </span>
-          </span>
-        </div>
+        <nav class="sidebar sheets" aria-label={tr('Planches du rapport', 'Report sheets')}>
+          {ALL_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === inView} report={report} />)}
+        </nav>
         <div class="topbar-actions">
           <LensSelect value={lens} languages={languages} onChange={setLens} />
-          <Delta additions={summary.additions} deletions={summary.deletions} />
-          <a class={`badge ${{ low: 'ok', medium: 'info', high: 'warning', critical: 'critical' }[summary.risk.level]}`} href={href('overview')} title={tr('Score de risque', 'Risk score')}>
-            {tr('Risque', 'Risk')} {RISK_LABEL[summary.risk.level]} · {summary.risk.score}
-          </a>
           <ThemeToggle />
         </div>
       </header>
-      <nav class="sidebar" aria-label={tr('Sections du rapport', 'Report sections')}>
-        <button class="btn icon sidebar-toggle" onClick={() => setCollapsed(!collapsed)} title={toggleLabel} aria-label={toggleLabel} aria-expanded={!collapsed}>
-          <Icon name="panel" />
-        </button>
-        {MAIN_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === inView} report={report} collapsed={collapsed} />)}
-        <div class="nav-section">{tr('Spectres', 'Spectra')}</div>
-        {SPECTRUM_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === inView} report={report} collapsed={collapsed} />)}
-        <div class="nav-section">Code</div>
-        <NavItem tab={FILES_TAB} active={inView === 'files'} report={report} collapsed={collapsed} />
-      </nav>
       <main class="main">
         <PrFiles.Provider value={prFiles}>
           <LensContext.Provider value={lens}>

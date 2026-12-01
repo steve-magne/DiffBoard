@@ -64,7 +64,7 @@
 
 /* ── Code sans test ── */
 .tst-untested td { vertical-align: middle; }
-.tst-untested tr.critical td:first-child { box-shadow: inset 3px 0 0 var(--c-critical); }
+.tst-untested tr.critical td { background: color-mix(in oklab, var(--c-critical) 7%, transparent); }
 .tst-file { gap: 8px; }
 .table th.tst-num, .table td.tst-num { text-align: right; white-space: nowrap; width: 1%; }
 .tst-lines { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }

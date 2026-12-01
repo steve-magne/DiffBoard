@@ -3,10 +3,8 @@
 
 .gd-progress {
   padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;
-  position: sticky; top: 68px; z-index: 5;
-  background: color-mix(in oklab, var(--surface) 88%, transparent);
-  backdrop-filter: saturate(1.6) blur(14px);
-  -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  position: sticky; top: calc(var(--band-h) + 8px); z-index: 5;
+  background: var(--surface);
 }
 .gd-progress-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .gd-progress-top strong { font-size: 15px; }
