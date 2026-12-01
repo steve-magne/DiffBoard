@@ -179,6 +179,21 @@ function unmappedModule(id: string): MapModule {
   };
 }
 
+const SLASH_COMMENTS = new Set(['typescript', 'javascript', 'go', 'java', 'kotlin', 'scala', 'rust', 'csharp', 'swift', 'c', 'cpp', 'dart', 'php']);
+const HASH_COMMENTS = new Set(['python', 'ruby', 'shell']);
+
+/**
+ * Does the change only add or remove comment lines? Then nothing can break for the dependents.
+ * ponytail: line-based; a block-comment line without a leading `*` counts as code (the warning stays), upgrade to a tokenizer if that matters.
+ */
+function commentOnly(f: FileChange): boolean {
+  const slash = SLASH_COMMENTS.has(f.language ?? '');
+  if (f.status !== 'modified' || !(slash || HASH_COMMENTS.has(f.language ?? ''))) return false;
+  const changed = f.hunks.flatMap((h) => h.lines).filter((l) => l.type !== 'ctx');
+  const comment = slash ? /^(\/\/|\/\*|\*(\s|\/|$))/ : /^#/;
+  return changed.length > 0 && changed.every((l) => !l.text.trim() || comment.test(l.text.trim()));
+}
+
 export async function analyzeArchitecture(ctx: AnalysisContext): Promise<ArchitectureResult> {
   const { map, moduleOf } = ctx;
   const headSet = new Set(ctx.headPaths);
@@ -197,7 +212,7 @@ export async function analyzeArchitecture(ctx: AnalysisContext): Promise<Archite
   }
 
   // ── Transitive impact of changed sources (head graph; base for deleted files) ──
-  const seeds = ctx.files.filter((f) => f.kind === 'source' && !f.skippable && !isTool(f.path));
+  const seeds = ctx.files.filter((f) => f.kind === 'source' && !f.skippable && !commentOnly(f) && !isTool(f.path));
   const reach = new Map<string, { deps: string[]; direct: number }>();
   const impactedBy = new Map<string, Set<string>>();
   for (const s of seeds) {
