@@ -166,8 +166,8 @@ export function Erd({ tables, onSelect }: { tables: DbTable[]; onSelect?: (t: Db
                 onMouseLeave={() => setHover(undefined)}
                 onClick={() => onSelect?.(b.t)}
               >
-                <rect width={W} height={b.h} rx="9" fill="var(--surface)" stroke={STATUS_COLOR[b.t.status]} stroke-width={dim ? 1 : 2} />
-                <path d={`M0,9 a9,9 0 0 1 9,-9 h${W - 18} a9,9 0 0 1 9,9 v${HEAD - 9} h-${W} z`} fill={dim ? 'var(--surface-2)' : `color-mix(in srgb, ${STATUS_COLOR[b.t.status]} 14%, var(--surface))`} />
+                <rect width={W} height={b.h} fill="var(--surface)" stroke={STATUS_COLOR[b.t.status]} stroke-width={dim ? 1 : 2} />
+                <path d={`M0,0 h${W} v${HEAD} h-${W} z`} fill={dim ? 'var(--surface-2)' : `color-mix(in srgb, ${STATUS_COLOR[b.t.status]} 14%, var(--surface))`} />
                 <text x="12" y="22" class="erd-title" text-decoration={b.t.status === 'dropped' ? 'line-through' : undefined}>
                   {clip(b.t.name, 24)}
                 </text>

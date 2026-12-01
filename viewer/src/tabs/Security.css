@@ -2,24 +2,18 @@
    Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base renforce le sélecteur. */
 
 /* ── Synthèse par sévérité ── */
-.sec-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.sec-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .card.sec-tile {
   display: flex; align-items: center; gap: 14px; padding: 14px 18px; text-align: left; font: inherit; color: var(--text);
-  border-left: 3px solid var(--border-strong);
+  border: 0;
   transition: background-color 0.16s var(--ease-out), border-color 0.16s var(--ease-out), transform 0.16s var(--ease-out), box-shadow 0.16s var(--ease-out);
 }
 .sec-tile:not(.on) { color: var(--muted); }
 .sec-tile:not(.on) svg { opacity: 0.55; }
-.sec-tile.on.critical { border-left-color: var(--c-critical); background: color-mix(in oklab, var(--c-critical) 6%, var(--surface)); }
-.sec-tile.on.warning { border-left-color: var(--c-warning); }
-.sec-tile.on.info { border-left-color: var(--c-info); }
-.sec-tile.on.sensitive { border-left-color: var(--accent); }
+.sec-tile.on.critical { background: color-mix(in oklab, var(--c-critical) 6%, var(--surface)); }
 .sec-tile.sensitive svg { color: var(--accent); }
 button.card.sec-tile { cursor: pointer; }
-button.card.sec-tile:hover { background: var(--surface-2); box-shadow: var(--shadow-md); }
-@media (prefers-reduced-motion: no-preference) {
-  button.card.sec-tile:hover { transform: translateY(-1px); }
-}
+button.card.sec-tile:hover { background: var(--surface-2); }
 .sec-tile-v { font-size: 1.35rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.028em; font-variant-numeric: tabular-nums; }
 .sec-tile-k { font-size: 0.75rem; color: var(--muted); font-weight: 550; }
 

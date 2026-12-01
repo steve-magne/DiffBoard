@@ -291,9 +291,8 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
       expect(Buffer.byteLength(template)).toBeLessThan(900 * 1024);
     });
 
-    // Écart connu : `it.fails` passe tant que le budget est dépassé et échoue dès qu'il est tenu, ce qui oblige à le
-    // repasser en `it` (cliquet). Les écarts connus sont le premier backlog de la boucle d'amélioration.
-    it.fails('écart connu — le premier constat critique est visible sans défiler (1280×800)', async () => {
+    // Ancien écart connu, tenu depuis le cartouche de la vue d'ensemble : le tableau des révisions est dans le premier écran.
+    it('le premier constat critique est visible sans défiler (1280×800)', async () => {
       const { page } = await open(demo, '#/overview');
       const box = (await page.locator('.ov-attention .finding').first().boundingBox())!;
       await page.close();

@@ -35,10 +35,10 @@
 
 /* Lignes cassantes : liseré rouge à gauche, fond légèrement teinté. */
 .table tr.api-row-breaking td { background: color-mix(in srgb, var(--c-critical) 5%, transparent); }
-.table tr.api-row-breaking td:first-child { box-shadow: inset 3px 0 0 var(--c-critical); }
+.table tr.api-row-breaking td { background: color-mix(in oklab, var(--c-critical) 7%, transparent); }
 .table tr.api-row-breaking:hover td { background: color-mix(in srgb, var(--c-critical) 8%, transparent); }
 .table tr.api-row-warning td { background: color-mix(in srgb, var(--c-warning) 5%, transparent); }
-.table tr.api-row-warning td:first-child { box-shadow: inset 3px 0 0 var(--c-warning); }
+.table tr.api-row-warning td { background: color-mix(in oklab, var(--c-warning) 7%, transparent); }
 .table tr.api-row-warning:hover td { background: color-mix(in srgb, var(--c-warning) 9%, transparent); }
 
 /* ── Endpoints ── */
