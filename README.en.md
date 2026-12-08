@@ -40,6 +40,8 @@ can I skim?
 
 DiffBoard turns the PR into a navigable overview, with a **reading order**:
 
+1. what the PR **says it does** (its description, often written by the agent) **checked against the diff**: quoted files
+   and symbols found or missing, changed code never mentioned;
 1. an **explainable risk score** (every point is justified) and an estimated review time;
 2. **points of attention** ranked by severity, with file and line;
 3. one tab per **spectrum** (architecture, UI, data, API…) that highlights impact instead of lines;

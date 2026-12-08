@@ -3,13 +3,13 @@
 //   npm run demo            → .diffboard-out/demo-report/index.html + viewer/public/dev-report.json
 //   npm run demo -- --no-shots   (sans captures)
 //   npm run demo -- --out docs/demo
+//   npm run demo -- --scenario aws   (monorepo Terraform AWS : .diffboard-out/demo-report-aws/)
 import { execFile, execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { base, demoSite, head } from './demo-fixture.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -17,9 +17,16 @@ const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : unde
 // --work : dossier de travail isolé (permet plusieurs exécutions en parallèle).
 const WORK = path.resolve(ROOT, opt('--work') ?? '.diffboard-out');
 const isDefaultWork = !opt('--work');
-const REPO = path.join(WORK, 'demo-repo');
-const OUT = path.resolve(ROOT, opt('--out') ?? path.join(WORK, 'demo-report'));
-const withShots = !args.includes('--no-shots');
+// Jeux de données : « shop » (application web, tous les spectres) ou « aws » (monorepo Terraform AWS).
+const SCENARIO = opt('--scenario') ?? 'shop';
+const fx = await import(SCENARIO === 'aws' ? './demo-fixture-aws.mjs' : './demo-fixture.mjs');
+const { base, head, demoSite } = fx;
+const suffix = SCENARIO === 'shop' ? '' : `-${SCENARIO}`;
+const TITLE = fx.title ?? 'Remises et paiement en plusieurs fois';
+const PR = String(fx.prNumber ?? 42);
+const REPO = path.join(WORK, `demo-repo${suffix}`);
+const OUT = path.resolve(ROOT, opt('--out') ?? path.join(WORK, `demo-report${suffix}`));
+const withShots = !args.includes('--no-shots') && !!demoSite;
 
 const env = {
   ...process.env,
@@ -49,13 +56,13 @@ function write(dir, files) {
 rmSync(REPO, { recursive: true, force: true });
 mkdirSync(REPO, { recursive: true });
 git('init', '-q', '-b', 'main');
-git('remote', 'add', 'origin', 'https://github.com/acme/acme-shop.git');
+git('remote', 'add', 'origin', fx.remote ?? 'https://github.com/acme/acme-shop.git');
 write(REPO, base);
 git('add', '-A');
 env.GIT_COMMITTER_DATE = '2026-11-20T09:00:00Z';
 commit('Boutique v1.4', '2026-11-20T09:00:00Z');
-git('checkout', '-q', '-b', 'feature/remises-paiement-fractionne');
-const steps = [
+git('checkout', '-q', '-b', fx.branch ?? 'feature/remises-paiement-fractionne');
+const steps = fx.steps ?? [
   ['feat(db): remises et paiement fractionné', (p) => /prisma|db\/|generated/.test(p)],
   ['feat: services et API des remises', (p) => /services|app\/api|openapi|\.env|locales/.test(p)],
   ['feat(ui): affichage des remises, choix des échéances, mise à jour deps', () => true],
@@ -74,7 +81,10 @@ steps.forEach(([msg, pick], i) => {
 
 // ── 2. Captures (base/head) d'un mini-site statique ──
 const tsx = path.join(ROOT, 'node_modules/.bin/tsx');
-const cliEnv = { ...process.env, GITHUB_EVENT_PATH: '' };
+// Description de PR rédigée « par l'agent » : événement GitHub simulé, comme en CI.
+const eventPath = path.join(WORK, `demo-event${suffix}.json`);
+writeFileSync(eventPath, JSON.stringify({ pull_request: { number: Number(PR), title: TITLE, body: fx.body, user: { login: 'agent-ia' } } }));
+const cliEnv = { ...process.env, GITHUB_EVENT_PATH: fx.body ? eventPath : '' };
 const cli = (...a) => execFileSync(tsx, [path.join(ROOT, 'src/cli.ts'), ...a], { cwd: REPO, stdio: 'inherit', env: cliEnv });
 // Asynchrone : le serveur HTTP de la démo vit dans ce processus et doit pouvoir répondre pendant la capture.
 const cliAsync = async (...a) => {
@@ -100,7 +110,7 @@ let shotArgs = [];
 if (withShots) {
   try {
     const routesJson = path.join(WORK, 'routes.json');
-    cli('report', '--out', path.join(WORK, 'pre'), '--json', routesJson, '--quiet', '--title', 'Remises et paiement en plusieurs fois');
+    cli('report', '--out', path.join(WORK, 'pre'), '--json', routesJson, '--quiet', '--title', TITLE);
     for (const version of ['base', 'head']) {
       rmSync(shots[version], { recursive: true, force: true });
       const server = await serve(demoSite(version));
@@ -119,12 +129,13 @@ if (withShots) {
 
 // ── 3. Rapport ──
 rmSync(OUT, { recursive: true, force: true });
-const json = path.join(WORK, 'demo-report.json');
-const md = path.join(WORK, 'demo-comment.md');
-cli('report', '--out', OUT, '--json', json, '--markdown', md, '--pr', '42', '--title', 'Remises et paiement en plusieurs fois', '--url', 'https://acme.github.io/acme-shop/diffboard/pr-42/', ...shotArgs);
+const json = path.join(WORK, `demo-report${suffix}.json`);
+const md = path.join(WORK, `demo-comment${suffix}.md`);
+const pagesUrl = `https://acme.github.io/${(fx.remote ?? 'acme-shop').replace(/^.*\/|\.git$/g, '')}/diffboard/pr-${PR}/`;
+cli('report', '--out', OUT, '--json', json, '--markdown', md, '--pr', PR, '--title', TITLE, '--url', pagesUrl, ...shotArgs);
 
 // Données du mode dev du viewer (npm run dev) + captures servies par Vite.
-if (isDefaultWork) {
+if (isDefaultWork && SCENARIO === 'shop') {
   mkdirSync(path.join(ROOT, 'viewer/public'), { recursive: true });
   copyFileSync(json, path.join(ROOT, 'viewer/public/dev-report.json'));
   if (existsSync(path.join(OUT, 'shots'))) cpSync(path.join(OUT, 'shots'), path.join(ROOT, 'viewer/public/shots'), { recursive: true });
