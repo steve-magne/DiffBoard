@@ -9,11 +9,12 @@ import type { AnalysisContext } from '../context.js';
 import { addedLines } from '../diff.js';
 import { parseJsonc } from '../graph/imports.js';
 import type { EnvVarChange, FileChange, Finding, InfraCategory, InfraItem, InfraResult } from '../types/index.js';
+import { analyzeCloud, isStateful, parseTerraform } from './cloud.js';
 import { isEnvFile, isEnvTemplate, redact } from './security.js';
 import { cmp, finding, uniqueFindings } from './util.js';
 import { tr } from '../i18n.js';
 
-export { isEnvFile, isEnvTemplate };
+export { isEnvFile, isEnvTemplate, parseTerraform };
 
 const MAX_FACTS = 20;
 const MAX_VALUE = 60;
@@ -680,13 +681,6 @@ function k8sFacts(file: string, beforeText: string | undefined, afterText: strin
 
 // ───────────────────────────── Terraform ─────────────────────────────
 
-interface TfBlock {
-  key: string;
-  type: string;
-  label: string;
-  body: string;
-}
-
 /** Nom français, accord féminin (« e »), nom anglais. */
 const TF_LABEL: Record<string, [string, string, string]> = {
   resource: ['Ressource', 'e', 'Resource'],
@@ -696,32 +690,6 @@ const TF_LABEL: Record<string, [string, string, string]> = {
   output: ['Sortie', 'e', 'Output'],
   provider: ['Provider', '', 'Provider'],
 };
-
-/** ponytail: blocs de premier niveau repérés par regex + comptage d'accolades (pas de parseur HCL). */
-export function parseTerraform(text: string | undefined): { blocks: TfBlock[]; moved: Set<string> } {
-  const blocks: TfBlock[] = [];
-  const moved = new Set<string>();
-  const src = text ?? '';
-  const re = /^(resource|data|module|variable|output|provider|moved)\s*(?:"([^"]+)"\s*)?(?:"([^"]+)"\s*)?\{/gm;
-  for (const m of src.matchAll(re)) {
-    let depth = 0;
-    let end = m.index! + m[0].length - 1;
-    for (; end < src.length; end++) {
-      if (src[end] === '{') depth++;
-      else if (src[end] === '}' && --depth === 0) break;
-    }
-    const body = src.slice(m.index! + m[0].length, end).replace(/\s+/g, ' ').trim();
-    if (m[1] === 'moved') {
-      // moved { from = aws_instance.old  to = aws_instance.new } : l'ancienne adresse n'est pas détruite.
-      const from = /from\s*=\s*([\w.[\]"-]+)/.exec(body)?.[1];
-      if (from) moved.add(from);
-      continue;
-    }
-    const label = m[3] ? `${m[2]}.${m[3]}` : (m[2] ?? '?');
-    blocks.push({ key: `${m[1]}:${label}`, type: m[1], label, body });
-  }
-  return { blocks, moved };
-}
 
 function terraformFacts(ctx: AnalysisContext, f: FileChange, before: string | undefined, after: string | undefined, findings: Finding[]): string[] {
   if (basename(f.path) === '.terraform.lock.hcl') {
@@ -740,12 +708,12 @@ function terraformFacts(ctx: AnalysisContext, f: FileChange, before: string | un
   // Un bloc retiré ici mais présent dans un autre fichier modifié du même dossier a été déplacé.
   const dir = dirname(f.path);
   const elsewhere = new Map<string, string>();
-  const allMoved = new Set(a.moved);
+  const allMoved = new Set(a.moved.keys());
   for (const other of ctx.files) {
     if (other.path === f.path || other.status === 'deleted' || !other.path.endsWith('.tf') || dirname(other.path) !== dir) continue;
     const parsed = parseTerraform(ctx.readHead(other.path));
     for (const blk of parsed.blocks) elsewhere.set(blk.key, other.path);
-    for (const mv of parsed.moved) allMoved.add(mv);
+    for (const mv of parsed.moved.keys()) allMoved.add(mv);
   }
   const facts: string[] = [];
   for (const blk of a.blocks) {
@@ -773,10 +741,13 @@ function terraformFacts(ctx: AnalysisContext, f: FileChange, before: string | un
     }
     facts.push(tr(`${noun} retiré${e} : ${blk.label}`, `${nounEn} removed: ${blk.label}`));
     if (blk.type === 'resource' || blk.type === 'module') {
+      // Ressource à données (base, bucket, table, mémoire d'agent…) : sa destruction perd les données, d'où « critique ».
+      const stateful = blk.type === 'resource' && isStateful(blk.label.split('.')[0]);
       findings.push(
-        finding('infra', 'warning', `tf-destroy:${f.path}:${blk.key}`, tr(`${blk.type === 'module' ? 'Module' : 'Ressource'} Terraform supprimé${e} : ${blk.label}`, `Terraform ${blk.type === 'module' ? 'module' : 'resource'} deleted: ${blk.label}`), {
-          detail:
-            blk.type === 'module'
+        finding('infra', stateful ? 'critical' : 'warning', `tf-destroy:${f.path}:${blk.key}`, tr(`${blk.type === 'module' ? 'Module' : 'Ressource'} Terraform supprimé${e} : ${blk.label}`, `Terraform ${blk.type === 'module' ? 'module' : 'resource'} deleted: ${blk.label}`), {
+          detail: stateful
+            ? tr('Ressource qui porte des données : elles seront perdues au prochain terraform apply. Si c’est un renommage, ajouter un bloc moved ; sinon prévoir sauvegarde ou export.', 'Data-bearing resource: its data will be lost on the next terraform apply. If it is a rename, add a moved block; otherwise plan a backup or export.')
+            : blk.type === 'module'
               ? tr('Toutes les ressources du module seront détruites au prochain terraform apply. Si c’est un renommage, ajouter un bloc moved.', 'All the module’s resources will be destroyed on the next terraform apply. If it is a rename, add a moved block.')
               : tr('Elle sera détruite au prochain terraform apply, avec ses données éventuelles. Si c’est un renommage, ajouter un bloc moved.', 'It will be destroyed on the next terraform apply, along with any data. If it is a rename, add a moved block.'),
           file: f.path,
@@ -1062,7 +1033,14 @@ export async function analyzeInfra(ctx: AnalysisContext): Promise<InfraResult> {
     }
   }
 
+  let cloud;
+  try {
+    cloud = analyzeCloud(ctx, findings);
+  } catch {
+    // La vue cloud est un bonus : une entrée Terraform inattendue ne doit pas faire perdre le reste du spectre.
+  }
+
   items.sort((a, b) => cmp(a.file, b.file));
   envVars.sort((a, b) => cmp(a.name, b.name) || cmp(a.source, b.source) || cmp(a.file, b.file));
-  return { items, envVars, findings: uniqueFindings(findings) };
+  return { items, envVars, ...(cloud && { cloud }), findings: uniqueFindings(findings) };
 }

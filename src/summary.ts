@@ -85,6 +85,8 @@ function headline(s: Spectrum, r: Results): { touched: boolean; headline: string
     case 'infra': {
       const parts: string[] = [];
       if (r.infra.items.length) parts.push(plural(r.infra.items.length, 'fichier', 'file'));
+      const cloud = r.infra.cloud?.resources.filter((x) => x.change !== 'impacted').length ?? 0;
+      if (cloud) parts.push(plural(cloud, 'ressource cloud', 'cloud resource', 'ressources cloud'));
       const vars = new Set(r.infra.envVars.map((v) => v.name)).size;
       if (vars) parts.push(plural(vars, "variable d'environnement", 'environment variable', "variables d'environnement"));
       return { touched: parts.length > 0, headline: parts.join(', ') || tr('Aucun changement d\'infra', 'No infra change') };
@@ -139,6 +141,11 @@ export function computeRisk(ctx: AnalysisContext, results: Results): Risk {
     if (n > maxDeps) [maxDeps, maxFile] = [n, f.path];
   }
   add('blast', tr("Rayon d'impact", 'Blast radius'), Math.min(10, 3 * Math.log2(1 + maxDeps / 5)), maxDeps ? tr(`${maxFile} est utilisé (transitivement) par ${plural(maxDeps, 'fichier', 'file')}`, `${maxFile} is used (transitively) by ${plural(maxDeps, 'fichier', 'file')}`) : '');
+
+  // Pendant infra du rayon d'impact : chaque stack Terraform racine touchée (directement ou via un module) sera appliquée.
+  const cloud = results.infra.cloud;
+  const applied = cloud ? cloud.stacks.filter((s) => s.root && cloud.resources.some((r) => r.stack === s.dir)).map((s) => s.dir) : [];
+  add('cloud', tr('Stacks cloud à appliquer', 'Cloud stacks to apply'), Math.min(10, applied.length * 4), applied.join(', '));
 
   const srcAdded = src.reduce((n, f) => n + f.additions, 0);
   const untestedAdded = results.tests.untested.reduce((n, u) => n + u.additions, 0);

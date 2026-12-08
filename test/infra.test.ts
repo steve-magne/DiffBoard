@@ -26,7 +26,7 @@ describe('parseurs', () => {
   it('Terraform : blocs de premier niveau et blocs moved', () => {
     const tf = parseTerraform(lines('resource "aws_s3_bucket" "logs" {', '  tags = { a = "b" }', '}', 'module "vpc" {', '  source = "x"', '}', 'moved {', '  from = aws_instance.old', '  to   = aws_instance.web', '}'));
     expect(tf.blocks.map((b) => b.key)).toEqual(['resource:aws_s3_bucket.logs', 'module:vpc']);
-    expect([...tf.moved]).toEqual(['aws_instance.old']);
+    expect([...tf.moved]).toEqual([['aws_instance.old', 'aws_instance.web']]);
   });
 
   it('fichiers .env et références dans le code', () => {
@@ -169,7 +169,7 @@ describe('analyzeInfra', () => {
     expect(r.findings).toEqual([]);
 
     const destroyed = await run({ 'main.tf': lines('resource "aws_db_instance" "main" {', '  engine = "pg"', '}') }, { 'main.tf': lines('# vide') });
-    expect(ids(destroyed)).toEqual(['warning infra.tf-destroy:main.tf:resource:aws_db_instance.main']);
+    expect(ids(destroyed)).toEqual(['critical infra.tf-destroy:main.tf:resource:aws_db_instance.main']);
   });
 
   it('package.json (scripts, engines) et tsconfig (options)', async () => {

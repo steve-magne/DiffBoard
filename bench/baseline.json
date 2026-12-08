@@ -56,6 +56,14 @@
       "overBudget": 0,
       "levelGap": 0
     },
+    "terraform-agentcore-monorepo": {
+      "must": 3,
+      "missed": [],
+      "falsePositives": [],
+      "findings": 3,
+      "overBudget": 0,
+      "levelGap": 0
+    },
     "terraform-moved": {
       "must": 0,
       "missed": [],

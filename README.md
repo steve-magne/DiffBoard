@@ -88,6 +88,7 @@ Extrait du commentaire publié sur la PR :
 | **API & contrats** | Diff OpenAPI, GraphQL et Protobuf avec changements cassants ; endpoints Express, NestJS, Next.js, FastAPI, Flask, Django, Spring, Rails, Go ; exports publics retirés encore importés |
 | **Dépendances** | npm, pip / Poetry, Go, Cargo, Maven, Gradle, Composer, Bundler, NuGet, actions GitHub ; montées majeures, retraits encore importés, lockfiles résumés |
 | **Infra & config** | Dockerfile, Compose, CI, Kubernetes, Terraform ; variables d'environnement ajoutées, retirées ou non documentées |
+| **Architecture cloud** | Planche affichée dès qu'un fichier Terraform change : ressources créées, modifiées, renommées ou détruites par service AWS (Bedrock AgentCore, Lambda, S3, IAM…) et autres providers, attributs avant → après, données en jeu (destruction, remplacement forcé), ressources qui en dépendent et stacks racines d'un monorepo atteintes par un module modifié |
 | **Sécurité** | Secrets codés en dur (valeurs masquées), code dangereux, CI risquée (`pull_request_target`, injections, permissions), contrôles d'accès retirés |
 | **Tests** | Cas ajoutés et retirés, code modifié sans test associé, tests désactivés (`skip`, `only`, `todo`) |
 | **Fichiers** | Diff complet de chaque fichier avec ses constats : recherche, regroupement par dossier ou par module, filtres « masquer ce qui est à survoler » et « avec constats » |

@@ -56,6 +56,30 @@ export function renderMarkdown(report: Report, reportUrl?: string): string {
     lines.push('');
   }
 
+  const cloud = report.infra.cloud;
+  if (cloud?.resources.length) {
+    const services = new Map<string, Record<string, number>>();
+    for (const x of cloud.resources) {
+      if (x.provider === 'module') continue; // appels de modules : résumés par la ligne « Stacks »
+      const row = services.get(x.service) ?? {};
+      row[x.change] = (row[x.change] ?? 0) + 1;
+      services.set(x.service, row);
+    }
+    const roots = cloud.stacks.filter((st) => st.root);
+    lines.push(
+      `<details><summary><b>${tr('Architecture cloud (Terraform)', 'Cloud architecture (Terraform)')}</b> — ${tr(`${services.size} service(s) · ${roots.length} stack(s) à appliquer`, `${services.size} service(s) · ${roots.length} stack(s) to apply`)}</summary>`,
+      '',
+      tr('| Service | Ajoutées | Modifiées | Détruites | Impactées |', '| Service | Added | Changed | Destroyed | Impacted |'),
+      '|---|:-:|:-:|:-:|:-:|',
+    );
+    const n = (v?: number) => (v ? nf(v) : '·');
+    for (const [name, c] of [...services].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+      lines.push(`| ${cell(name)} | ${n(c.added)} | ${n((c.modified ?? 0) + (c.renamed ?? 0))} | ${n(c.removed)} | ${n(c.impacted)} |`);
+    }
+    if (roots.length) lines.push('', `${tr('Stacks :', 'Stacks:')} ${roots.map((st) => code(st.dir) + (st.via.length ? ` (via ${st.via.join(', ')})` : '')).join(' · ')}`);
+    lines.push('', '</details>', '');
+  }
+
   const important = allFindings(report).filter((f) => f.severity !== 'info');
   if (important.length) {
     const sorted = [...important].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'critical' ? -1 : 1));
