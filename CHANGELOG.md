@@ -6,6 +6,15 @@ Ce projet suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et [SemV
 
 ### Ajouté
 
+- **Intention de la PR** en tête de la vue d'ensemble : la description de la PR et sa vérification déterministe contre
+  le diff. Fichiers et symboles cités entre `…` retrouvés ou introuvables, code modifié que la description ne
+  mentionne pas, commits de la PR.
+- **Démo « monorepo Terraform AWS »** (`npm run demo -- --scenario aws`, publiée sur `/demo/aws/`) : Bedrock AgentCore,
+  Lambda, DynamoDB, API Gateway, avec une description d'agent qui promet un test absent.
+- **Maquettes du viewer en CI** : sur les PR de DiffBoard, chaque planche touchée est capturée seule (`?section=<id>`)
+  avant et après, sur la démo web ou la démo AWS selon la planche (`scripts/viewer-routes.mjs`), avec les mêmes jeux
+  de données des deux côtés. Remplace la capture pleine page de la démo boutique, « identique » dès que la planche
+  modifiée n'y apparaissait pas.
 - **Planche « Architecture cloud »** (Terraform, AWS en priorité) : affichée dès qu'un `.tf` ou `.tfvars` change.
   Ressources créées, modifiées, renommées (`moved`) ou détruites, rangées par service AWS (Bedrock AgentCore, Lambda,
   S3, IAM, VPC…, provider `awscc` compris) et autres providers ; attributs de premier niveau avant → après (valeurs
@@ -32,6 +41,8 @@ Ce projet suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et [SemV
 
 ### Corrigé
 
+- **Clic sur un module de la carte** : la section Architecture montre le module sélectionné dans la vue Modules, avec
+  son panneau de détail, au lieu du graphe des fichiers. Ce graphe n'est plus la vue par défaut au-delà de 30 nœuds.
 - Section Interface sans captures : le bloc de commandes ne fait plus déborder la page à 390 px.
 
 ## [1.0.0] — 2026-11-30

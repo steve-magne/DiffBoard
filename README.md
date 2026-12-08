@@ -41,6 +41,8 @@ casse-t-il les clients ? Quels fichiers puis-je survoler ?
 
 DiffBoard transforme la PR en une vue d'ensemble navigable, avec un **ordre de lecture** :
 
+1. ce que la PR **dit faire** (sa description, souvent rédigée par l'agent) **confronté au diff** : fichiers et symboles
+   cités retrouvés ou introuvables, code modifié jamais mentionné ;
 1. un **score de risque explicable** (chaque point est justifié) et un temps de revue estimé ;
 2. les **points d'attention** classés par sévérité, avec le fichier et la ligne ;
 3. un onglet par **spectre** (architecture, interface, données, API…) qui met en évidence l'impact au lieu des lignes ;
@@ -51,7 +53,9 @@ DiffBoard transforme la PR en une vue d'ensemble navigable, avec un **ordre de l
 
 La [démo en ligne](https://steve-magne.github.io/DiffBoard/demo/) analyse une PR réaliste, « Remises et paiement en
 plusieurs fois », sur une boutique Next.js + Prisma + Stripe : migration SQL, contrat OpenAPI cassé, clé secrète codée
-en dur, dépendance interdite entre couches, captures d'écran avant / après.
+en dur, dépendance interdite entre couches, captures d'écran avant / après. Une [seconde démo](https://steve-magne.github.io/DiffBoard/demo/aws/)
+porte sur un monorepo Terraform AWS (Bedrock AgentCore, Lambda, DynamoDB) : planche « Architecture cloud », stacks à
+appliquer, et description de la PR confrontée au diff.
 
 Extrait du commentaire publié sur la PR :
 
