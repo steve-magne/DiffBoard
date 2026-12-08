@@ -1,0 +1,28 @@
+/* Onglet « Architecture cloud » — classes préfixées `cld-` ; réutilise les faits et le bandeau `inf-` de l'onglet Infra. */
+
+.cld .inf-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cld-filter { max-width: 220px; }
+
+.cld-res-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+.cld-addr { font-family: var(--mono); font-size: 12.5px; color: var(--text); overflow-wrap: anywhere; }
+.cld-stack { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.cld-res.removed .cld-addr { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--c-deleted) 60%, transparent); }
+.cld-res.impacted .cld-addr { color: var(--text-2); }
+.cld-via { margin: 5px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.cld-via code, .cld-stacks code { font-family: var(--mono); font-size: 11.5px; }
+.cld-stacks td code + code { margin-left: 6px; }
+.cld-attrs { margin-top: 7px; }
+
+.cld-tally { display: inline-flex; gap: 8px; font: 600 12px/1.4 var(--mono); }
+.inf-group-title .cld-tally { margin-left: 4px; font-weight: 500; }
+.cld-plus { color: var(--c-added); }
+.cld-mod { color: var(--c-modified); }
+.cld-minus { color: var(--c-deleted); }
+.cld-imp { color: var(--c-impacted); }
+
+@media (max-width: 960px) {
+  .cld .inf-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .cld .inf-strip { grid-template-columns: 1fr; }
+}

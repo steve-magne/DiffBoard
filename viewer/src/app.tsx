@@ -26,7 +26,7 @@ function ThemeToggle() {
 }
 
 /** Libellés courts du bandeau : les onze planches tiennent dès 1280 px ; le nom complet reste en infobulle. */
-const SHORT_LABEL: Record<string, string> = { overview: tr('Synthèse', 'Summary'), guide: tr('Guide', 'Guide'), database: tr('Données', 'Data'), api: 'API', infra: 'Infra' };
+const SHORT_LABEL: Record<string, string> = { overview: tr('Synthèse', 'Summary'), guide: tr('Guide', 'Guide'), database: tr('Données', 'Data'), api: 'API', infra: 'Infra', cloud: 'Cloud' };
 
 function NavItem({ tab, active, report }: { tab: TabDef; active: boolean; report: Report }) {
   const status = tab.spectrum ? report.summary.spectra[tab.spectrum] : undefined;
@@ -37,6 +37,7 @@ function NavItem({ tab, active, report }: { tab: TabDef; active: boolean; report
   let badge = null;
   if (tab.id === 'files') badge = <Count n={report.summary.files} />;
   else if (tab.id === 'guide') badge = <Count n={report.guide.filter((g) => g.group !== 'skim').length} />;
+  else if (tab.count) badge = tab.count(report) ? <Count n={tab.count(report)} /> : null;
   else if (status && status.count) badge = <Count n={status.count} severity={status.severity} />;
   return (
     <a
@@ -121,12 +122,13 @@ const refLabel = (c: Report['head']) => (c.ref && c.ref !== 'HEAD' && !/^[0-9a-f
 
 export function App({ report }: { report: Report }) {
   const route = useRoute();
-  const tab = ALL_TABS.find((t) => t.id === route.tab) ?? ALL_TABS[0];
+  const tabs = useMemo(() => ALL_TABS.filter((t) => !t.when || t.when(report)), [report]);
+  const tab = tabs.find((t) => t.id === route.tab) ?? tabs[0];
   const inView = useSectionInView(tab.id);
   // Chaque section garde la dernière URL qui la visait (fichier ouvert, module choisi) quand on navigue ailleurs ;
   // sauf l'Interface : son comparateur plein écran suit l'URL courante et se ferme dès qu'on la quitte.
   const sectionRoutes = useRef<Record<string, Route>>({});
-  for (const t of ALL_TABS) {
+  for (const t of tabs) {
     const last = sectionRoutes.current[t.id];
     if (t.id === tab.id) sectionRoutes.current[t.id] = route;
     else if (!last || (t.id === 'ui' && last.params.toString())) sectionRoutes.current[t.id] = emptyRoute(t.id);
@@ -157,7 +159,7 @@ export function App({ report }: { report: Report }) {
           DiffBoard
         </a>
         <nav class="sidebar sheets" aria-label={tr('Planches du rapport', 'Report sheets')}>
-          {ALL_TABS.map((t) => <NavItem key={t.id} tab={t} active={t.id === inView} report={report} />)}
+          {tabs.map((t) => <NavItem key={t.id} tab={t} active={t.id === inView} report={report} />)}
         </nav>
         <div class="topbar-actions">
           <LensSelect value={lens} languages={languages} onChange={setLens} />
@@ -167,7 +169,7 @@ export function App({ report }: { report: Report }) {
       <main class="main">
         <PrFiles.Provider value={prFiles}>
           <LensContext.Provider value={lens}>
-            {ALL_TABS.map((t) => (
+            {tabs.map((t) => (
               <section key={t.id} id={sectionId(t.id)} class="section" aria-label={t.label}>
                 <t.component report={report} route={sectionRoutes.current[t.id]} />
               </section>

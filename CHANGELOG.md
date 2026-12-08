@@ -4,8 +4,21 @@ Ce projet suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et [SemV
 
 ## [Non publié]
 
+### Ajouté
+
+- **Planche « Architecture cloud »** (Terraform, AWS en priorité) : affichée dès qu'un `.tf` ou `.tfvars` change.
+  Ressources créées, modifiées, renommées (`moved`) ou détruites, rangées par service AWS (Bedrock AgentCore, Lambda,
+  S3, IAM, VPC…, provider `awscc` compris) et autres providers ; attributs de premier niveau avant → après (valeurs
+  sensibles masquées) ; ressources de la même stack qui référencent un changement ; dans un monorepo, propagation
+  aux stacks qui appellent un module local modifié, avec filtre par stack. Résumé par service dans le commentaire de PR.
+- Constats `infra.tf-replace` (attribut à remplacement forcé sur une ressource à données) et
+  `infra.tf-module-impact` (module partagé modifié : stacks racines à appliquer) ; facteur de risque « Stacks cloud
+  à appliquer ».
+
 ### Modifié
 
+- `infra.tf-destroy` passe en **critique** pour une ressource qui porte des données (bucket S3, base RDS, table
+  DynamoDB, mémoire Bedrock AgentCore, clé KMS…) : sa destruction les perd.
 - **Viewer en page unique** : toutes les sections se suivent sur une seule page ; le menu de gauche y mène en un clic
   et signale la section en cours de lecture. Les adresses `#/<onglet>` (liens du commentaire de PR) restent valables.
 - **Vue d'ensemble repensée en carte** : écrans avant / après (miniatures centrées sur les zones modifiées), carte des

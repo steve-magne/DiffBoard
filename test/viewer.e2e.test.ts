@@ -165,6 +165,34 @@ describe.skipIf(!launched)('viewer dans Chromium', () => {
     await page.close();
   });
 
+  it('planche Architecture cloud : affichée seulement avec des changements Terraform, sans libellé français en anglais', async () => {
+    const none = await open(baseReport(), '#/overview');
+    expect(await none.page.locator('a.nav-item[href="#/cloud"]').count()).toBe(0);
+    await none.page.close();
+
+    const report = { ...baseReport(), lang: 'en' as const };
+    const res = { type: 'aws_bedrockagentcore_memory', provider: 'aws', service: 'Bedrock AgentCore', stack: 'modules/agent', file: 'modules/agent/main.tf', attributes: [], via: [] };
+    report.infra.cloud = {
+      resources: [
+        { ...res, address: 'aws_bedrockagentcore_memory.this', change: 'removed', stateful: true },
+        { ...res, address: 'aws_s3_bucket.a', type: 'aws_s3_bucket', service: 'S3', line: 3, change: 'modified', stateful: true, replace: ['bucket'], attributes: [{ name: 'bucket', change: 'modified', before: '"a"', after: '"b"' }] },
+        { ...res, address: 'module.agent', type: 'module', provider: 'module', service: 'Module', stack: 'envs/prod', file: 'envs/prod/main.tf', change: 'impacted', via: ['modules/agent'] },
+      ],
+      stacks: [
+        { dir: 'envs/prod', root: true, direct: false, via: ['modules/agent'] },
+        { dir: 'modules/agent', root: false, direct: true, via: [] },
+      ],
+    };
+    const { page } = await open(report, '#/cloud');
+    await expect(page.locator('a.nav-item[href="#/cloud"] .count').innerText()).resolves.toBe('2');
+    const text = await page.locator('.cld').innerText();
+    expect(text.toUpperCase()).toContain('BEDROCK AGENTCORE'); // titres de carte en capitales (CSS)
+    expect(text.split('\n').filter((l) => /\b(ressources?|détruite|modifiée|données|racine|impactée|toutes)\b/i.test(l))).toEqual([]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)).toBe(false);
+    await page.close();
+  });
+
   it('viewer#2 : un lien vers une ligne venu d’un autre onglet fait défiler le diff jusqu’à elle', async () => {
     const { page } = await open(lineReport(), '#/security');
     await page.locator('a[href="#/files?f=src%2Fapp.ts&l=50"]').first().click();
