@@ -19,6 +19,9 @@ type View = 'modules' | 'files';
 /** Au-delà, la vue Modules n'affiche par défaut que l'impact (modules touchés + voisins directs). */
 const IMPACT_ONLY_THRESHOLD = 12;
 
+/** Au-delà, la vue Fichiers n'est plus la vue par défaut : trop de nœuds pour lire les libellés. */
+const FILE_GRAPH_MAX = 30;
+
 function selectionFromRoute(params: URLSearchParams, arch: ArchitectureResult): Selection {
   const m = params.get('m');
   return m && arch.modules.some((x) => x.id === m) ? { kind: 'module', id: m } : undefined;
@@ -140,15 +143,21 @@ export function ArchitectureTab({ report, route }: TabProps) {
   const touched = useMemo(() => displayable.filter((m) => m.status !== 'unchanged'), [displayable]);
   const hasFiles = arch.fileGraph.nodes.length > 0;
 
-  // La carte des modules ouvre la page (Vue d'ensemble) : cette section commence par le zoom sur les fichiers.
-  const [view, setView] = useState<View>(() => (hasFiles && !route.params.get('m') && route.params.get('v') !== 'modules' ? 'files' : 'modules'));
+  // La carte des modules ouvre la page (Vue d'ensemble) : cette section commence par le zoom sur les fichiers, sauf
+  // quand ce graphe devient illisible (pelote de dizaines de nœuds) ou qu'un module est demandé (`?m=`).
+  const [view, setView] = useState<View>(() => {
+    const v = route.params.get('v');
+    if (v === 'files' || v === 'modules') return hasFiles ? v : 'modules';
+    return hasFiles && !route.params.get('m') && arch.fileGraph.nodes.length <= FILE_GRAPH_MAX ? 'files' : 'modules';
+  });
   const [impactPref, setImpactPref] = useState<boolean | undefined>(undefined);
   const impactOnly = touched.length > 0 && (impactPref ?? displayable.length > IMPACT_ONLY_THRESHOLD);
   const [sel, setSel] = useState<Selection>(() => selectionFromRoute(route.params, arch));
   const routeModule = route.params.get('m');
   useEffect(() => {
+    // Clic sur une boîte de la Vue d'ensemble : on montre le module dans la vue Modules, pas la pelote de fichiers.
     const s = selectionFromRoute(route.params, arch);
-    if (s) setSel(s);
+    if (s) select(s);
   }, [routeModule]);
 
   // Lien partageable vers la vue et le module affichés, sans empiler d'entrées d'historique ; seulement quand l'URL
@@ -156,7 +165,7 @@ export function ArchitectureTab({ report, route }: TabProps) {
   useEffect(() => {
     if (!location.hash.startsWith('#/architecture')) return;
     try {
-      history.replaceState(history.state, '', href('architecture', { v: view === 'modules' ? 'modules' : undefined, m: sel?.kind === 'module' ? sel.id : undefined }));
+      history.replaceState(history.state, '', href('architecture', { v: view, m: sel?.kind === 'module' ? sel.id : undefined }));
     } catch {
       /* contexte sans historique modifiable (iframe isolée) */
     }

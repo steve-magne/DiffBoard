@@ -4,6 +4,21 @@
 
 const lines = (...l) => l.join('\n') + '\n';
 
+// Description de la PR telle que l'agent l'a rédigée. Elle cite un `validateDiscount` absent du diff et ne mentionne
+// ni les paiements ni le rendu des routes : le rapport doit le montrer.
+export const body = lines(
+  '## Quoi',
+  '',
+  '- Codes de remise : table `discounts` (migration `002_discounts.sql`), `findDiscount` et `applyDiscount` dans `services/discounts.ts`.',
+  '- Validation du code avant paiement par `validateDiscount`.',
+  '- Paiement en plusieurs fois : `charge` accepte `installments`, composant `InstallmentPicker` sur la page de paiement.',
+  '- `PriceTag` affiche le prix remisé.',
+  '',
+  '## Tests',
+  '',
+  '- `tests/orders.test.ts` couvre `createOrder` avec remise.',
+);
+
 const MAP = lines(
   'version: 1',
   'project:',

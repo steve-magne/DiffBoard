@@ -25,9 +25,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Captures avant / après de l'interface de DiffBoard (le viewer, route « /viewer ») : le rapport de démonstration
-      # est généré par chaque version puis servi en statique. Facultatif : un échec n'empêche pas le rapport.
-      - name: Captures du viewer (base et PR)
+      # Maquettes avant / après du viewer : chaque planche touchée par la PR (`?section=`) est rendue seule, sur le
+      # jeu de données qui la remplit (boutique web, ou monorepo Terraform AWS pour l'infra et le cloud). Les jeux de
+      # données de la PR servent des deux côtés : seul le code (analyseurs, viewer) diffère. Facultatif : un échec
+      # n'empêche pas le rapport.
+      - name: Maquettes du viewer (base et PR)
         id: shots
         continue-on-error: true
         env:
@@ -41,18 +43,21 @@ jobs:
           # Base = point de fourche (même référence que le rapport).
           base="$(git merge-base "$BASE_SHA" HEAD)"
           node dist/cli.js report --base "$base" --json "$T/pr.json" --out "$T/pre"
-          # Aucune page impactée : rien à capturer (on évite l'installation de Chromium).
-          node -e 'process.exit(require(process.argv[1]).ui.routes.length ? 0 : 1)' "$T/pr.json" \
-            || { echo "Aucune page impactée, pas de capture."; exit 0; }
+          routes="$(node scripts/viewer-routes.mjs "$T/pr.json")"
+          # Aucune planche touchée : rien à capturer (on évite l'installation de Chromium).
+          [ -n "$routes" ] || { echo "Aucune planche du viewer touchée, pas de capture."; exit 0; }
+          echo "Maquettes : $routes"
           npx playwright install --with-deps chromium
           git worktree add --detach "$T/src-base" "$base"
+          (cd "$T/src-base" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run build --silent)
+          cp scripts/demo*.mjs "$T/src-base/scripts/"
           for v in base head; do
             src="$PWD"; [ "$v" = base ] && src="$T/src-base"
-            if [ "$v" = base ]; then (cd "$src" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run build --silent); fi
             (cd "$src" && npm run demo --silent -- --no-shots --work "$T/work-$v" --out "$T/site-$v/viewer")
+            (cd "$src" && npm run demo --silent -- --no-shots --scenario aws --work "$T/work-$v" --out "$T/site-$v/viewer/aws")
             python3 -m http.server 4173 --directory "$T/site-$v" >/dev/null 2>&1 & pid=$!
             sleep 1
-            node dist/cli.js capture --url http://localhost:4173 --out "shots/$v" --from "$T/pr.json" || { kill $pid; exit 1; }
+            node dist/cli.js capture --url http://localhost:4173 --out "shots/$v" --routes "$routes" || { kill $pid; exit 1; }
             kill $pid
           done
           echo "base=shots/base" >> "$GITHUB_OUTPUT"
