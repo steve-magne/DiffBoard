@@ -5,6 +5,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Added
+
+- **"Cloud architecture" sheet** (Terraform, AWS first): shown as soon as a `.tf` or `.tfvars` file changes. Resources
+  created, modified, renamed (`moved`) or destroyed, grouped by AWS service (Bedrock AgentCore, Lambda, S3, IAM, VPC…,
+  `awscc` provider included) and other providers; top-level attributes before → after (sensitive values masked);
+  resources of the same stack that reference a change; in a monorepo, propagation to the stacks that call a modified
+  local module, with a stack filter. Per-service summary in the PR comment.
+- Findings `infra.tf-replace` (forced-replacement attribute on a data-bearing resource) and `infra.tf-module-impact`
+  (shared module modified: root stacks to apply); risk factor "Cloud stacks to apply".
+
 ### Changed
 
 - **English is now the default language** of the report, the PR comment, the viewer and the action. French stays
@@ -12,6 +22,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
   setting, an existing project now gets English reports.
 - Documentation, templates, demo and source comments translated into English. The commented templates moved to
   `templates/` (English) and `templates/fr/` (French); `README.en.md` is now `README.md`.
+- `infra.tf-destroy` becomes **critical** for a data-bearing resource (S3 bucket, RDS database, DynamoDB table,
+  Bedrock AgentCore memory, KMS key…): destroying it loses the data.
 - **Single-page viewer**: all sections follow each other on one page; the left menu jumps to them in one click and
   highlights the section being read. The `#/<tab>` addresses (PR comment links) remain valid.
 - **Overview redesigned as a map**: before / after screens (thumbnails focused on the changed areas), module map with
