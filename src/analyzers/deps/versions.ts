@@ -2,19 +2,19 @@ import semver, { type SemVer } from 'semver';
 import type { DependencyChange, Ecosystem } from '../../types/index.js';
 import { tr } from '../../i18n.js';
 
-// Comparaison de versions tolérante, tous écosystèmes confondus : on ramène chaque contrainte
-// (`^1.2.3`, `==1.2`, `~> 7.0`, `v1.9.0`, `[1.0,2.0)`) à sa version minimale. ponytail: approximation
-// suffisante pour classer une montée de version ; les sémantiques fines (PEP 440, Maven) sont ignorées.
+// Tolerant version comparison, all ecosystems together: each constraint (`^1.2.3`, `==1.2`, `~> 7.0`,
+// `v1.9.0`, `[1.0,2.0)`) is reduced to its minimum version. ponytail: approximation good enough to rank
+// a version bump; fine semantics (PEP 440, Maven) are ignored.
 
 const LOCAL = /^(workspace:|link:|portal:|path:|catalog:)/;
 const GIT = /^(git\+|git:|git@|github:|gitlab:|bitbucket:)/;
 const URL_RE = /^https?:/;
-/** SHA de commit (complet ou abrégé) : `semver.coerce` y lirait un chiffre au hasard (`5afcf98…` → 5.0.0). */
+/** Commit SHA (full or abbreviated): `semver.coerce` would read a random digit there (`5afcf98…` → 5.0.0). */
 const SHA = /^(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}$/i;
-/** Pseudo-version Go (`v0.0.0-20180306012644-bacd9c7ef1dd`) : commit sans tag, courant et non une pré-publication. */
+/** Go pseudo-version (`v0.0.0-20180306012644-bacd9c7ef1dd`): untagged commit, common, not a pre-release. */
 const GO_PSEUDO = /-(?:0\.)?\d{14}-[0-9a-f]{12}$/;
 
-/** Contrainte → version minimale, ou undefined si ce n'est pas une version (tag, URL, `*`…). */
+/** Constraint → minimum version, or undefined if not a version (tag, URL, `*`…). */
 export function toSemver(spec: string | undefined): SemVer | undefined {
   const raw = (spec ?? '').trim();
   if (!raw || /^(\*|x|latest)$/i.test(raw) || LOCAL.test(raw) || SHA.test(raw) || GIT.test(raw) || URL_RE.test(raw) || raw.startsWith('file:')) return undefined;
@@ -26,7 +26,7 @@ export function toSemver(spec: string | undefined): SemVer | undefined {
       if (min && min.version !== '0.0.0') return min;
     }
   } catch {
-    /* contrainte non semver : on tente la coercition */
+    /* non-semver constraint: try coercion */
   }
   return semver.coerce(s, { includePrerelease: true }) ?? undefined;
 }
@@ -40,26 +40,26 @@ export function isPrerelease(spec: string | undefined): boolean {
 
 export type VersionDelta = Pick<DependencyChange, 'kind' | 'bump'>;
 
-/** Nature du passage de `from` à `to` (les deux présents et différents). */
+/** Nature of the move from `from` to `to` (both present and different). */
 export function compareVersions(from: string, to: string): VersionDelta {
   const a = toSemver(from);
   const b = toSemver(to);
   if (!a || !b) return { kind: 'changed', bump: 'unknown' };
   const c = semver.compare(a, b);
-  if (c === 0) return { kind: 'changed' }; // ex. `^1.2.3` → `~1.2.3` : même plancher, plage différente
+  if (c === 0) return { kind: 'changed' }; // e.g. `^1.2.3` → `~1.2.3`: same floor, different range
   const d = semver.diff(a, b);
   const bump = d === 'major' || d === 'premajor' ? 'major' : d === 'minor' || d === 'preminor' ? 'minor' : d === 'patch' || d === 'prepatch' ? 'patch' : 'prerelease';
   return { kind: c < 0 ? 'upgraded' : 'downgraded', bump };
 }
 
-/** Une montée « mineure » en 0.x casse l'API selon semver (`^0.3` n'accepte pas `0.4`). */
+/** A “minor” bump in 0.x breaks the API per semver (`^0.3` does not accept `0.4`). */
 export function isZeroMajorBreak(from: string | undefined, to: string | undefined): boolean {
   const a = toSemver(from);
   const b = toSemver(to);
   return !!a && !!b && a.major === 0 && b.major === 0 && a.minor !== b.minor;
 }
 
-/** Raison pour laquelle une contrainte n'est pas reproductible, sinon undefined. */
+/** Reason why a constraint is not reproducible, else undefined. */
 export function unpinnedReason(spec: string, ecosystem: Ecosystem): string | undefined {
   const s = spec.trim();
   if (ecosystem === 'actions' || ecosystem === 'go' || LOCAL.test(s)) return undefined;
@@ -77,5 +77,5 @@ export function unpinnedReason(spec: string, ecosystem: Ecosystem): string | und
   return undefined;
 }
 
-/** Référence d'action GitHub épinglée par SHA de commit complet. */
+/** GitHub action reference pinned by full commit SHA. */
 export const isShaRef = (ref: string | undefined) => !!ref && /^[0-9a-f]{40}$/i.test(ref);

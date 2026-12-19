@@ -1,0 +1,43 @@
+name: False positive or missed finding
+description: A finding of the report is wrong or too noisy, or a real problem was not seen.
+labels: [false-positive]
+body:
+  - type: input
+    id: finding
+    attributes:
+      label: Finding concerned
+      description: Title as displayed in the report or the comment.
+      placeholder: "Signature of Foo changed (2 calling files)"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [False positive (the finding is wrong), Noise (true but useless), Missed finding, Wrong severity]
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code excerpt before / after
+      description: The smallest excerpt that reproduces the case (remove anything confidential).
+      render: diff
+    validations:
+      required: true
+  - type: dropdown
+    id: persona
+    attributes:
+      label: Who was reviewing?
+      description: Used to tag the case added to the truthfulness corpus (bench/fixtures/).
+      options: [Tech lead, Security, DBA, Front-end, QA, DevOps, Other]
+  - type: input
+    id: stack
+    attributes:
+      label: Stack
+      placeholder: "Next.js 15, Prisma, Go 1.23…"
+  - type: input
+    id: version
+    attributes:
+      label: DiffBoard version
+      description: Displayed in the footer of the PR comment, or "diffboard --version".

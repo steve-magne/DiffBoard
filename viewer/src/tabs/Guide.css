@@ -1,5 +1,5 @@
-/* Onglet « Guide de revue » — classes préfixées `gd-`.
-   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base double le sélecteur. */
+/* “Review guide” tab — classes prefixed `gd-`.
+   This file is loaded BEFORE styles.css: any override of a base class doubles the selector. */
 
 .gd-progress {
   padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;

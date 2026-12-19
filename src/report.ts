@@ -29,22 +29,22 @@ const EMPTY: { [S in Spectrum]: () => Report[S] } = {
   tests: () => ({ changedTests: [], untested: [], ratio: 0, disabled: [], findings: [] }),
 };
 
-/** Ligne `CLÉ=valeur` (ou `CLÉ: valeur`, `export CLÉ=…`, commentée ou non) d'un fichier .env. */
+/** `KEY=value` line (or `KEY: value`, `export KEY=…`, commented or not) of a .env file. */
 const ENV_ASSIGN = /^(\s*(?:#\s*)?(?:export\s+)?[\w.-]+\s*(?:=\s*|:\s+))(.*)$/;
 
-/** Fichier .env réel : aucune valeur n'est recopiée (`CLÉ=****`), même sans motif de secret reconnu. */
+/** Real .env file: no value is copied (`KEY=****`), even without a recognized secret pattern. */
 function maskEnvLine(text: string): string {
   const m = ENV_ASSIGN.exec(text);
   if (m) return m[2].trim() ? `${m[1]}****` : text;
   const t = text.trim();
-  // Commentaire ou ligne vide : gardé (secrets reconnus masqués) ; suite d'une valeur sur plusieurs lignes : masquée.
+  // Comment or empty line: kept (recognized secrets masked); continuation of a multi-line value: masked.
   return !t || t.startsWith('#') ? redact(text) : '****';
 }
 
 /**
- * Copie de `ctx.files` sérialisée dans le rapport. Les analyseurs ont lu les hunks complets ; ici seulement :
- * - plafond `limits.*` (par fichier, 200 lignes pour un fichier à survoler qui n'est pas du code, et budget global) ;
- * - secrets masqués dans chaque ligne et chaque en-tête de hunk (`redact`), valeurs d'un .env réel remplacées.
+  * Copy of `ctx.files` serialized into the report. Analyzers read the complete hunks; here only:
+  * - `limits.*` cap (per file, 200 lines for a skimmable file that is not code, and global budget);
+  * - secrets masked in every line and hunk header (`redact`), values of a real .env replaced.
  */
 export function reportFiles(files: FileChange[], limits: Config['limits']): FileChange[] {
   let budget = limits.maxDiffLines;
@@ -63,7 +63,7 @@ export function reportFiles(files: FileChange[], limits: Config['limits']): File
   });
 }
 
-/** Un analyseur défaillant ne fait pas échouer le rapport : spectre vide + constat explicite. */
+/** A failing analyzer does not make the report fail: empty spectrum + explicit finding. */
 async function safe<S extends Spectrum>(spectrum: S, analyze: (ctx: AnalysisContext) => Promise<Report[S]>, ctx: AnalysisContext): Promise<Report[S]> {
   try {
     return await analyze(ctx);

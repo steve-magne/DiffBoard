@@ -1,6 +1,6 @@
-# DiffBoard sur ses propres pull requests (dogfooding) : l'action est exécutée depuis le dépôt (uses: ./).
-# Le rapport est publié sur la branche gh-pages, que pages.yml intègre au site GitHub Pages du projet
-# (à côté de la démo). PR de forks : jeton en lecture seule, le rapport est joint en artefact.
+# DiffBoard on its own pull requests (dogfooding): the action runs from the repository (uses: ./).
+# The report is published to the gh-pages branch, which pages.yml merges into the project's GitHub Pages site
+# (next to the demo). Fork PRs: read-only token, the report is attached as an artifact.
 
 name: DiffBoard
 
@@ -9,7 +9,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
-  contents: write # publication du rapport sur la branche gh-pages
+  contents: write # report publication on the gh-pages branch
   pull-requests: write
 
 concurrency:
@@ -18,18 +18,17 @@ concurrency:
 
 jobs:
   report:
-    name: Rapport d'impact
+    name: Impact report
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # Maquettes avant / après du viewer : chaque planche touchée par la PR (`?section=`) est rendue seule, sur le
-      # jeu de données qui la remplit (boutique web, ou monorepo Terraform AWS pour l'infra et le cloud). Les jeux de
-      # données de la PR servent des deux côtés : seul le code (analyseurs, viewer) diffère. Facultatif : un échec
-      # n'empêche pas le rapport.
-      - name: Maquettes du viewer (base et PR)
+      # Before / after mockups of the viewer: every sheet touched by the PR (`?section=`) is rendered alone, on the
+      # dataset that fills it (web shop, or Terraform AWS monorepo for infra and cloud). The datasets of the PR are
+      # used on both sides: only the code (analyzers, viewer) differs. Optional: a failure does not prevent the report.
+      - name: Viewer mockups (base and PR)
         id: shots
         continue-on-error: true
         env:
@@ -40,13 +39,13 @@ jobs:
           mkdir -p "$T"
           npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
           npm run build --silent
-          # Base = point de fourche (même référence que le rapport).
+          # Base = fork point (same reference as the report).
           base="$(git merge-base "$BASE_SHA" HEAD)"
           node dist/cli.js report --base "$base" --json "$T/pr.json" --out "$T/pre"
           routes="$(node scripts/viewer-routes.mjs "$T/pr.json")"
-          # Aucune planche touchée : rien à capturer (on évite l'installation de Chromium).
-          [ -n "$routes" ] || { echo "Aucune planche du viewer touchée, pas de capture."; exit 0; }
-          echo "Maquettes : $routes"
+          # No sheet touched: nothing to capture (skips the Chromium installation).
+          [ -n "$routes" ] || { echo "No viewer sheet touched, no screenshot."; exit 0; }
+          echo "Mockups: $routes"
           npx playwright install --with-deps chromium
           git worktree add --detach "$T/src-base" "$base"
           (cd "$T/src-base" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run build --silent)
@@ -69,9 +68,9 @@ jobs:
           shots-base: ${{ steps.shots.outputs.base }}
           shots-head: ${{ steps.shots.outputs.head }}
 
-      - name: Résultat
+      - name: Result
         env:
           LEVEL: ${{ steps.diffboard.outputs.risk-level }}
           SCORE: ${{ steps.diffboard.outputs.risk-score }}
           URL: ${{ steps.diffboard.outputs.report-url }}
-        run: echo "Risque $LEVEL ($SCORE/100) · $URL"
+        run: echo "Risk $LEVEL ($SCORE/100) · $URL"

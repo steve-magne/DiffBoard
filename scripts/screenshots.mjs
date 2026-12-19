@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Captures du rapport de démonstration pour le README (docs/assets/*.png).
+// Screenshots of the demo report for the README (docs/assets/*.png).
 //   npm run demo && node scripts/screenshots.mjs
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import http from 'node:http';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPORT = path.join(ROOT, '.diffboard-out/demo-report');
 const OUT = path.join(ROOT, 'docs/assets');
-if (!existsSync(path.join(REPORT, 'index.html'))) throw new Error('Lancez d’abord « npm run demo ».');
+if (!existsSync(path.join(REPORT, 'index.html'))) throw new Error('Run “npm run demo” first.');
 mkdirSync(OUT, { recursive: true });
 
 const server = http.createServer((req, res) => {

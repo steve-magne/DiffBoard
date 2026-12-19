@@ -1,55 +1,54 @@
 # Configuration
 
-DiffBoard lit deux fichiers versionnés, tous deux optionnels :
+DiffBoard reads two versioned files, both optional:
 
-| Fichier | Rôle | Créé par |
+| File | Role | Created by |
 |---|---|---|
-| `.diffboard/map.yml` | **Cartographie** : modules, couches, zones critiques, règles de dépendances | `diffboard init` |
-| `.diffboard/config.yml` | **Configuration** : fichiers ignorés ou générés, captures, seuils de risque, limites | `diffboard init` (copie de [`templates/config.yml`](../templates/config.yml)) |
+| `.diffboard/map.yml` | **Project map**: modules, layers, critical areas, dependency rules | `diffboard init` |
+| `.diffboard/config.yml` | **Configuration**: ignored or generated files, screenshots, risk thresholds, limits | `diffboard init` (copy of [`templates/config.yml`](../templates/config.yml)) |
 
 > [!NOTE]
-> Pour un rapport, les deux fichiers sont lus **dans le commit head** de la PR : ils évoluent avec le code et se relisent
-> comme lui. Une PR qui assouplit la cartographie (règle supprimée, exception ajoutée, zone critique retirée) est
-> signalée dans l'onglet Architecture. Les commandes `map` et `capture`, et l'option `base` de `report`, lisent le
-> répertoire de travail.
+> For a report, both files are read **from the head commit** of the PR: they evolve with the code and are reviewed like
+> it. A PR that relaxes the map (rule removed, exception added, critical area dropped) is flagged in the Architecture
+> tab. The `map` and `capture` commands, and the `base` option of `report`, read the working directory.
 
-## Cartographie : `.diffboard/map.yml`
+## Project map: `.diffboard/map.yml`
 
 ```yaml
 version: 1
 project:
   name: acme-shop
-  description: Boutique en ligne (Next.js, Prisma, Stripe)
+  description: Online shop (Next.js, Prisma, Stripe)
 
 layers:
-  - { id: ui, name: Interface }
+  - { id: ui, name: UI }
   - { id: api, name: API }
-  - { id: domain, name: Domaine }
-  - { id: data, name: Données }
-  - { id: shared, name: Partagé }
+  - { id: domain, name: Domain }
+  - { id: data, name: Data }
+  - { id: shared, name: Shared }
   - { id: infra, name: Infra & config }
   - { id: tests, name: Tests }
 
 modules:
-  - { id: pages, name: Pages, layer: ui, paths: ["app/**"], description: "Routes Next.js (App Router) : accueil, catalogue, panier, paiement." }
-  - { id: api-routes, name: Routes API, layer: api, paths: ["app/api/**"], description: "Handlers HTTP exposés aux clients (REST)." }
-  - { id: components, name: Composants, layer: ui, paths: ["components/**"], description: "Composants React réutilisables du design system." }
-  - { id: orders, name: Commandes, layer: domain, paths: ["services/orders.ts", "services/discounts.ts"], description: "Cycle de vie des commandes et calcul des remises." }
+  - { id: pages, name: Pages, layer: ui, paths: ["app/**"], description: "Next.js routes (App Router): home, catalog, cart, checkout." }
+  - { id: api-routes, name: API routes, layer: api, paths: ["app/api/**"], description: "HTTP handlers exposed to clients (REST)." }
+  - { id: components, name: Components, layer: ui, paths: ["components/**"], description: "Reusable React components of the design system." }
+  - { id: orders, name: Orders, layer: domain, paths: ["services/orders.ts", "services/discounts.ts"], description: "Order lifecycle and discount calculation." }
   - id: payments
-    name: Paiements
+    name: Payments
     layer: domain
     paths: ["services/payments.ts"]
-    description: Intégration Stripe. Toute modification doit être relue par l'équipe Paiements.
+    description: Stripe integration. Every change must be reviewed by the Payments team.
     owners: ["@acme/payments"]
     critical: true
-  - { id: database, name: Base de données, layer: data, paths: ["lib/db.ts", "prisma/**", "db/**"], description: "Client Prisma, schéma et migrations SQL." }
-  - { id: shared, name: Utilitaires, layer: shared, paths: ["lib/**", "generated/**", "locales/**"] }
+  - { id: database, name: Database, layer: data, paths: ["lib/db.ts", "prisma/**", "db/**"], description: "Prisma client, schema and SQL migrations." }
+  - { id: shared, name: Utilities, layer: shared, paths: ["lib/**", "generated/**", "locales/**"] }
   - { id: infra, name: Infra & CI, layer: infra, paths: ["Dockerfile", ".github/**", "*.json", "*.yaml"] }
   - { id: tests, name: Tests, layer: tests, paths: ["tests/**"] }
 
 rules:
-  - { from: ui, to: data, reason: "L'interface passe par l'API ou les services, jamais directement par la base." }
-  - { from: domain, to: ui, reason: "Le domaine ne dépend pas de l'interface." }
+  - { from: ui, to: data, reason: "The UI goes through the API or services, never straight to the database." }
+  - { from: domain, to: ui, reason: "The domain does not depend on the UI." }
 
 critical:
   - "services/payments.ts"
@@ -57,83 +56,82 @@ critical:
 
 ### `project`
 
-| Clé | Type | Défaut | Description |
+| Key | Type | Default | Description |
 |---|---|---|---|
-| `name` | texte | `projet` | Nom affiché dans le rapport |
-| `description` | texte | — | Phrase de présentation du projet |
+| `name` | text | `project` | Name displayed in the report |
+| `description` | text | — | One sentence introducing the project |
 
 ### `layers`
 
-Liste ordonnée des couches : l'ordre est celui de l'affichage du graphe d'architecture, de haut en bas.
+Ordered list of layers: the order is the one the architecture graph displays, from top to bottom.
 
-| Clé | Type | Défaut | Description |
+| Key | Type | Default | Description |
 |---|---|---|---|
-| `id` | texte | **obligatoire** | Identifiant utilisé par `modules[].layer` et `rules` |
-| `name` | texte | `id` | Libellé affiché |
-| `description` | texte | — | Rôle de la couche |
+| `id` | text | **required** | Identifier used by `modules[].layer` and `rules` |
+| `name` | text | `id` | Displayed label |
+| `description` | text | — | Role of the layer |
 
-Couches proposées par `init` (seules celles qui servent sont écrites) : `ui`, `api`, `domain`, `data`, `shared`,
-`infra`, `tests`, `docs`. Vous pouvez en ajouter (`workers`, `mobile`…).
+Layers suggested by `init` (only the used ones are written): `ui`, `api`, `domain`, `data`, `shared`, `infra`,
+`tests`, `docs`. You may add more (`workers`, `mobile`…).
 
 ### `modules`
 
-| Clé | Type | Défaut | Description |
+| Key | Type | Default | Description |
 |---|---|---|---|
-| `id` | texte | **obligatoire**, unique | Identifiant stable, référencé par les règles : évitez de le renommer |
-| `name` | texte | `id` | Nom parlant, dans le vocabulaire de l'équipe |
-| `layer` | id de couche | — | Couche du module (contrôlée par `diffboard map`) |
-| `paths` | glob ou liste de globs | **obligatoire** | Fichiers du module (`path` est accepté comme synonyme) |
-| `description` | texte | — | Une ou deux phrases : responsabilité, données manipulées |
-| `owners` | liste | — | Responsables à solliciter (`@org/equipe`, `@personne`) |
-| `critical` | booléen | `false` | Zone critique : augmente le score de risque et le signale au relecteur |
+| `id` | text | **required**, unique | Stable identifier, referenced by rules: avoid renaming it |
+| `name` | text | `id` | Meaningful name, in the team's vocabulary |
+| `layer` | layer id | — | Layer of the module (checked by `diffboard map`) |
+| `paths` | glob or list of globs | **required** | Files of the module (`path` is accepted as a synonym) |
+| `description` | text | — | One or two sentences: responsibility, data handled |
+| `owners` | list | — | People to ask for review (`@org/team`, `@person`) |
+| `critical` | boolean | `false` | Critical area: raises the risk score and flags it to the reviewer |
 
-**Rattachement d'un fichier à un module.** Les globs suivent la syntaxe [picomatch](https://github.com/micromatch/picomatch)
-(fichiers cachés inclus).
+**Assigning a file to a module.** Globs follow the [picomatch](https://github.com/micromatch/picomatch) syntax
+(hidden files included).
 
-- Un chemin sans joker désigne le fichier ou tout le répertoire : `src/api` couvre `src/api` et `src/api/**`.
-- Quand plusieurs modules correspondent, **le plus spécifique gagne** : celui dont le préfixe fixe du glob est le plus
-  long ; à préfixe égal, un chemin sans joker l'emporte ; à égalité parfaite, le premier module déclaré.
-  Vous pouvez donc déclarer `src/billing/**` à côté d'un module `src/**` sans toucher à ce dernier.
-- Un fichier qu'aucun module ne couvre est rattaché à un pseudo-module « hors cartographie » nommé d'après son premier
-  répertoire (`~scripts`, `~(racine)`), et signalé dans l'onglet Architecture.
+- A path without wildcard designates the file or the whole directory: `src/api` covers `src/api` and `src/api/**`.
+- When several modules match, **the most specific one wins**: the one whose fixed glob prefix is the longest; with an
+  equal prefix, a path without wildcard prevails; on a perfect tie, the first declared module. You can therefore
+  declare `src/billing/**` next to a `src/**` module without touching the latter.
+- A file covered by no module is assigned to an "unmapped" pseudo-module named after its first directory (`~scripts`,
+  `~(root)`), and flagged in the Architecture tab.
 
 ### `rules`
 
-Dépendances interdites entre couches ou modules, vérifiées sur le graphe d'imports du head.
+Forbidden dependencies between layers or modules, checked on the import graph of the head.
 
-| Clé | Type | Défaut | Description |
+| Key | Type | Default | Description |
 |---|---|---|---|
-| `from` | id de couche ou de module | **obligatoire** | Côté qui importe |
-| `to` | id de couche ou de module | **obligatoire** | Côté importé |
-| `allow` | booléen | `false` | `true` : exception autorisée plutôt qu'interdit |
-| `reason` | texte | — | Explication affichée au relecteur quand la règle est enfreinte |
+| `from` | layer or module id | **required** | Importing side |
+| `to` | layer or module id | **required** | Imported side |
+| `allow` | boolean | `false` | `true`: allowed exception instead of a ban |
+| `reason` | text | — | Explanation shown to the reviewer when the rule is broken |
 
-Pour une dépendance `A → B`, DiffBoard retient **la règle la plus spécifique** : un id de module compte plus qu'un id de
-couche, des deux côtés ; à égalité, la première règle déclarée. Une règle `allow: true` entre deux modules crée ainsi
-une exception à un interdit entre leurs couches :
+For a dependency `A → B`, DiffBoard keeps **the most specific rule**: a module id weighs more than a layer id, on both
+sides; on a tie, the first declared rule. An `allow: true` rule between two modules thus creates an exception to a ban
+between their layers:
 
 ```yaml
 rules:
-  - { from: ui, to: data, reason: "L'interface passe par l'API." }
-  - { from: admin-console, to: database, allow: true, reason: "Console interne en lecture seule, validé en ADR-012." }
+  - { from: ui, to: data, reason: "The UI goes through the API." }
+  - { from: admin-console, to: database, allow: true, reason: "Read-only internal console, approved in ADR-012." }
 ```
 
-Seuls les imports **introduits par la PR** sur une dépendance interdite produisent un constat (avertissement, ou
-critique si le module visé est critique). Une violation déjà présente avant la PR reste visible dans le graphe, sans
-bruit supplémentaire.
+Only the imports **introduced by the PR** on a forbidden dependency produce a finding (warning, or critical if the
+targeted module is critical). A violation that predates the PR stays visible in the graph, without extra noise.
 
 ### `critical`
 
-Liste de globs de fichiers sensibles qui ne forment pas un module à eux seuls (configuration de sécurité, calcul de
-prix…). Une PR qui les modifie gagne des points de risque, comme pour un module `critical: true`.
+List of globs of sensitive files that do not form a module on their own (security configuration, price
+calculation…). A PR that modifies them gains risk points, as for a `critical: true` module.
 
-## Configuration : `.diffboard/config.yml`
+## Configuration: `.diffboard/config.yml`
 
-Toutes les clés sont optionnelles. Les objets sont fusionnés clé par clé avec les valeurs par défaut ; **les listes
-remplacent** la valeur par défaut (redéclarez par exemple tous les `viewports` voulus).
+All keys are optional. Objects are merged key by key with the default values; **lists replace** the default value
+(redeclare every `viewports` entry you want, for instance).
 
 ```yaml
-# Branche de base quand elle n'est pas fournie par la CI.
+# Base branch when CI does not provide one.
 base: origin/main
 
 ignore: ["docs/archive/**"]
@@ -165,80 +163,79 @@ review:
   linesPerMinute: 25
 ```
 
-### Racine
+### Root
 
-| Clé | Type | Défaut | Description |
+| Key | Type | Default | Description |
 |---|---|---|---|
-| `lang` | `fr` \| `en` | `fr` | Langue du rapport, du commentaire de PR et du viewer (après `--lang` et l'entrée `lang` de l'action). `diffboard init` l'écrit d'après la langue du système |
-| `base` | réf git | — | Base par défaut de `diffboard report` hors CI (après `--base` et la base de la PR) |
-| `ignore` | globs | `[]` | Fichiers exclus du rapport : ni listés, ni analysés comme modifiés |
-| `generated` | globs | `[]` | Fichiers à traiter comme générés, donc « à survoler » |
-| `sensitive` | globs | `[]` | Chemins sensibles supplémentaires pour le spectre Sécurité |
+| `lang` | `en` \| `fr` | `en` | Language of the report, the PR comment and the viewer (overridden by `--lang` and the `lang` input of the action). `diffboard init` writes it from the system language |
+| `base` | git ref | — | Default base of `diffboard report` outside CI (after `--base` and the PR base) |
+| `ignore` | globs | `[]` | Files excluded from the report: neither listed nor analyzed as modified |
+| `generated` | globs | `[]` | Files to treat as generated, hence "to skim" |
+| `sensitive` | globs | `[]` | Additional sensitive paths for the Security spectrum |
 
-**Fichiers à survoler.** En plus de `generated`, DiffBoard reconnaît seul : les lockfiles (`package-lock.json`,
-`yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Cargo.lock`, `go.sum`…), les chemins générés usuels (`generated/`,
-`__generated__/`, `*.min.js`, `*.pb.go`, `*_pb2.py`, snapshots…), les dossiers `dist/`, `build/`, `out/` et
-`coverage/` placés à la racine du dépôt ou d'un paquet (dossier d'un `package.json`, `go.mod`, `Cargo.toml`,
-`pyproject.toml`…, mais pas `src/commands/build/`), les fichiers dont un commentaire des premières lignes porte un
-en-tête explicite (`@generated`, `DO NOT EDIT`, `Code generated … DO NOT EDIT`), et les attributs
-`linguist-generated` / `linguist-vendored` du `.gitattributes`. Les changements de pur formatage (vides avec
-`git diff -w`) et les renommages sans modification sont aussi classés « à survoler », sauf dans les langages où
-l'indentation porte le sens (Python, YAML, Makefile, Sass, Pug…).
+**Files to skim.** On top of `generated`, DiffBoard recognizes on its own: lockfiles (`package-lock.json`,
+`yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Cargo.lock`, `go.sum`…), the usual generated paths (`generated/`,
+`__generated__/`, `*.min.js`, `*.pb.go`, `*_pb2.py`, snapshots…), the `dist/`, `build/`, `out/` and `coverage/`
+folders located at the root of the repository or of a package (folder of a `package.json`, `go.mod`, `Cargo.toml`,
+`pyproject.toml`…, but not `src/commands/build/`), files whose first lines carry an explicit header in a comment
+(`@generated`, `DO NOT EDIT`, `Code generated … DO NOT EDIT`), and the `linguist-generated` / `linguist-vendored`
+attributes of `.gitattributes`. Pure formatting changes (empty with `git diff -w`) and renames without modification are
+also classified "to skim", except in languages where indentation carries meaning (Python, YAML, Makefile, Sass, Pug…).
 
-### `ui` : captures d'écran
+### `ui`: screenshots
 
-Utilisée par `diffboard capture` et par la comparaison des captures. Voir [ui-captures.md](ui-captures.md).
+Used by `diffboard capture` and by the screenshot comparison. See [ui-captures.md](ui-captures.md).
 
-| Clé | Type | Défaut | Description |
+| Key | Type | Default | Description |
 |---|---|---|---|
-| `baseUrl` | URL | — | Application démarrée (remplacée par `capture --url`) |
-| `routes` | liste | routes impactées | Routes à capturer. Priorité : `capture --routes`, puis `ui.routes`, puis les routes que la PR impacte (`capture --from`) ; `params` et `maxRoutes` s'appliquent dans tous les cas |
-| `params` | objet | — | Valeurs des segments dynamiques : `[id]`, `[...slug]`, `:id` ; `1` à défaut |
-| `viewports` | liste | `desktop` 1280×800, `mobile` 390×844 | Tailles d'écran `{ name, width, height }` |
-| `mask` | sélecteurs CSS | `[]` | Éléments masqués avant capture (horloges, avatars, publicités) |
-| `threshold` | 0 à 1 | `0.1` | Sensibilité par pixel de pixelmatch : plus bas, plus strict. Une capture est « changée » au-delà de 10 pixels différents |
-| `waitUntil` | `load`, `domcontentloaded`, `networkidle` | `networkidle` | Événement attendu avant capture |
-| `delay` | ms | `300` | Délai supplémentaire avant capture |
-| `fullPage` | booléen | `true` | Capture de la page entière plutôt que de la fenêtre |
-| `maxRoutes` | entier | `20` | Nombre maximal de routes capturées (`0` : sans limite) |
+| `baseUrl` | URL | — | Running application (overridden by `capture --url`) |
+| `routes` | list | impacted routes | Routes to capture. Priority: `capture --routes`, then `ui.routes`, then the routes impacted by the PR (`capture --from`); `params` and `maxRoutes` apply in every case |
+| `params` | object | — | Values of dynamic segments: `[id]`, `[...slug]`, `:id`; `1` by default |
+| `viewports` | list | `desktop` 1280×800, `mobile` 390×844 | Screen sizes `{ name, width, height }` |
+| `mask` | CSS selectors | `[]` | Elements masked before capture (clocks, avatars, ads) |
+| `threshold` | 0 to 1 | `0.1` | Per-pixel sensitivity of pixelmatch: lower is stricter. A screenshot is "changed" beyond 10 differing pixels |
+| `waitUntil` | `load`, `domcontentloaded`, `networkidle` | `networkidle` | Event awaited before capture |
+| `delay` | ms | `300` | Extra delay before capture |
+| `fullPage` | boolean | `true` | Captures the whole page rather than the window |
+| `maxRoutes` | integer | `20` | Maximum number of captured routes (`0`: no limit) |
 
 ### `risk`
 
-| Clé | Défaut | Description |
+| Key | Default | Description |
 |---|---|---|
-| `thresholds.medium` | `20` | Score à partir duquel le risque est « modéré » |
-| `thresholds.high` | `45` | … « élevé » |
-| `thresholds.critical` | `70` | … « critique » |
+| `thresholds.medium` | `20` | Score from which the risk is "medium" |
+| `thresholds.high` | `45` | … "high" |
+| `thresholds.critical` | `70` | … "critical" |
 
-Le score (0 à 100) est la somme de facteurs plafonnés, tous affichés dans la Vue d'ensemble avec leur justification :
+The score (0 to 100) is the sum of capped factors, all displayed in the Overview with their justification:
 
-| Facteur | Points | Calcul |
+| Factor | Points | Calculation |
 |---|---|---|
-| Taille du diff | ≤ 20 | `6 × log2(1 + lignes / 50)`, hors fichiers à survoler |
-| Étendue | ≤ 10 | 2 points par module touché au-delà du premier |
-| Zones critiques | ≤ 20 | 15 points dès un fichier critique modifié, +2 par fichier suivant |
-| Constats critiques | ≤ 35 | 10 points par constat critique |
-| Avertissements | ≤ 15 | 3 points par avertissement |
-| Rayon d'impact | ≤ 10 | `3 × log2(1 + n / 5)`, n = dépendants transitifs du fichier source le plus utilisé |
-| Code non testé | ≤ 10 | Part des lignes de source ajoutées sans test associé (au-delà de 20 lignes) |
+| Diff size | ≤ 20 | `6 × log2(1 + lines / 50)`, excluding files to skim |
+| Spread | ≤ 10 | 2 points per touched module beyond the first |
+| Critical areas | ≤ 20 | 15 points as soon as one critical file changes, +2 per additional file |
+| Critical findings | ≤ 35 | 10 points per critical finding |
+| Warnings | ≤ 15 | 3 points per warning |
+| Blast radius | ≤ 10 | `3 × log2(1 + n / 5)`, n = transitive dependents of the most used source file |
+| Untested code | ≤ 10 | Share of added source lines without an associated test (beyond 20 lines) |
 
-`diffboard report --fail-on <niveau>` (et l'entrée `fail-on` de l'action) s'appuie sur ces seuils.
+`diffboard report --fail-on <level>` (and the `fail-on` input of the action) relies on these thresholds.
 
 ### `limits`
 
-| Clé | Défaut | Description |
+| Key | Default | Description |
 |---|---|---|
-| `maxDiffLinesPerFile` | `2500` | Lignes de diff conservées par fichier (200 au plus pour un fichier à survoler qui n'est pas du code) |
-| `maxDiffLines` | `60000` | Budget total de lignes de diff du rapport |
+| `maxDiffLinesPerFile` | `2500` | Diff lines kept per file (200 at most for a file to skim that is not code) |
+| `maxDiffLines` | `60000` | Total diff line budget of the report |
 
-Au-delà, les hunks sont tronqués dans le rapport (le fichier est marqué comme tel) : seule la taille du rapport est
-limitée, les analyseurs lisent toujours le diff complet.
+Beyond that, hunks are truncated in the report (the file is marked as such): only the report size is limited, the
+analyzers always read the full diff.
 
 ### `review`
 
-| Clé | Défaut | Description |
+| Key | Default | Description |
 |---|---|---|
-| `linesPerMinute` | `25` | Vitesse de relecture attentive |
+| `linesPerMinute` | `25` | Careful review speed |
 
-Temps de revue estimé = lignes à relire / `linesPerMinute` + 30 secondes par fichier à relire (1 minute au minimum).
-Les fichiers à survoler, binaires et assets sont exclus.
+Estimated review time = lines to review / `linesPerMinute` + 30 seconds per file to review (1 minute at least).
+Files to skim, binaries and assets are excluded.

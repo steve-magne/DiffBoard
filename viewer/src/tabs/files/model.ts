@@ -1,5 +1,5 @@
-// Logique pure partagée par les onglets « Vue d'ensemble », « Guide de revue » et « Fichiers ».
-// Aucune dépendance au DOM ni à Preact : testable sous Node (voir model.test.ts).
+// Pure logic shared by the “Overview”, “Review guide” and “Files” tabs.
+// No DOM nor Preact dependency: testable under Node (see model.test.ts).
 import type {
   ArchModule, ChangeStatus, FileChange, FileKind, Finding, GuideGroup, GuideItem, Severity, Spectrum,
 } from '../../../../src/types/index.js';
@@ -31,10 +31,10 @@ export function maxSeverity(list: readonly Finding[]): Severity | 'none' {
 
 export const changedLines = (f: Pick<FileChange, 'additions' | 'deletions'> | undefined) => (f ? f.additions + f.deletions : 0);
 
-/** Fichier que le relecteur peut survoler (même règle que `reviewable()` côté CLI). */
+/** File the reviewer may skim (same rule as `reviewable()` on the CLI side). */
 export const isSkim = (f: FileChange) => Boolean(f.skippable) || f.binary || f.kind === 'asset';
 
-/** Tri : sévérité décroissante, puis spectre, fichier, ligne et id (stable). */
+/** Sort: decreasing severity, then spectrum, file, line and id (stable). */
 export function compareFindings(a: Finding, b: Finding): number {
   return (
     SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] ||
@@ -47,7 +47,7 @@ export function compareFindings(a: Finding, b: Finding): number {
 
 type SpectrumResults = Partial<Record<Spectrum, { findings?: Finding[] } | undefined>>;
 
-/** Constats de tous les spectres, dédoublonnés et triés. Tolère un spectre absent ou incomplet. */
+/** Findings of all spectra, deduplicated and sorted. Tolerates an absent or incomplete spectrum. */
 export function collectFindings(results: SpectrumResults): Finding[] {
   const seen = new Map<string, Finding>();
   for (const s of SPECTRUM_ORDER) {
@@ -69,7 +69,7 @@ export function findingsByFile(findings: readonly Finding[]): Map<string, Findin
   return map;
 }
 
-/** Libellé lisible d'un module : nom de la cartographie, sinon dossier non cartographié (`~app` → `app/`). */
+/** Readable label of a module: map name, else unmapped folder (`~app` → `app/`). */
 export function moduleNamer(modules: readonly Pick<ArchModule, 'id' | 'name'>[] | undefined) {
   const names = new Map((modules ?? []).map((m) => [m.id, m.name] as const));
   return (id: string): string => {
@@ -81,7 +81,7 @@ export function moduleNamer(modules: readonly Pick<ArchModule, 'id' | 'name'>[] 
   };
 }
 
-// ───────────── Liste de fichiers (onglet Fichiers) ─────────────
+// ───────────── File list (Files tab) ─────────────
 
 export interface FileFilter {
   query: string;
@@ -94,7 +94,7 @@ export interface FileFilter {
 
 export const EMPTY_FILTER: FileFilter = { query: '', kind: '', status: '', hideSkim: false, withFindings: false };
 
-/** Filtre combiné ; la recherche accepte plusieurs termes (tous requis), sur le chemin et l'ancien chemin. */
+/** Combined filter; the search accepts several terms (all required), on the path and the former path. */
 export function filterFiles(files: readonly FileChange[], filter: FileFilter, findings: Map<string, Finding[]>): FileChange[] {
   const terms = filter.query.toLowerCase().split(/\s+/).filter(Boolean);
   return files.filter((f) => {
@@ -120,9 +120,9 @@ export interface FileGroup {
 const dirOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 
 /**
- * Regroupe par dossier (racine en premier) ou par module (ordre alphabétique des libellés).
- * ponytail: dossiers « à plat » (un groupe par dossier complet, pas d'arbre repliable) ; suffisant tant que les
- * chemins restent lisibles, un arbre compacté façon GitHub serait la piste si les PR très profondes gênent.
+  * Groups by folder (root first) or by module (alphabetical order of labels).
+  * ponytail: “flat” folders (one group per full folder, no collapsible tree); enough while paths stay readable,
+  * a GitHub-like compacted tree would be the way if very deep PRs get in the way.
  */
 export function groupFiles(files: readonly FileChange[], by: 'dir' | 'module', moduleName: (id: string) => string): FileGroup[] {
   const groups = new Map<string, FileGroup>();
@@ -137,7 +137,7 @@ export function groupFiles(files: readonly FileChange[], by: 'dir' | 'module', m
   }
   const list = [...groups.values()];
   for (const g of list) g.files.sort((a, b) => a.path.localeCompare(b.path));
-  return list.sort((a, b) => (by === 'dir' ? a.id.localeCompare(b.id) : a.label.localeCompare(b.label, 'fr') || a.id.localeCompare(b.id)));
+  return list.sort((a, b) => (by === 'dir' ? a.id.localeCompare(b.id) : a.label.localeCompare(b.label, 'en') || a.id.localeCompare(b.id)));
 }
 
 // ───────────── Guide de revue ─────────────
@@ -155,16 +155,16 @@ export function guideSections(guide: readonly GuideItem[]): GuideSection[] {
 }
 
 export interface ReviewProgress {
-  /** Fichiers à relire (hors « À survoler »). */
+  /** Files to review (excluding “To skim”). */
   total: number;
   done: number;
-  /** Estimation du temps restant, proportionnelle aux lignes restantes. */
+  /** Estimate of the remaining time, proportional to the remaining lines. */
   remainingMinutes: number;
 }
 
 /**
- * ponytail: temps restant = temps estimé × part des lignes non relues ; ignore le coût fixe par fichier du calcul
- * côté CLI. Assez juste pour un ordre de grandeur ; exposer le détail de `reviewMinutes` permettrait d'être exact.
+  * ponytail: remaining time = estimated time × share of unreviewed lines; ignores the fixed per-file cost of the CLI
+  * computation. Accurate enough for an order of magnitude; exposing the detail of `reviewMinutes` would make it exact.
  */
 export function reviewProgress(
   guide: readonly GuideItem[],
@@ -184,7 +184,7 @@ export function reviewProgress(
   };
 }
 
-/** Élément suivant/précédent d'une liste ordonnée ; sans élément courant, on part du premier. */
+/** Next/previous element of an ordered list; without a current element, start from the first. */
 export function stepThrough<T>(list: readonly T[], current: T | undefined, delta: 1 | -1): T | undefined {
   if (!list.length) return undefined;
   const i = current === undefined ? -1 : list.indexOf(current);
@@ -192,7 +192,7 @@ export function stepThrough<T>(list: readonly T[], current: T | undefined, delta
   return list[Math.min(list.length - 1, Math.max(0, i + delta))];
 }
 
-/** Texte brut de la description de PR : sans commentaires HTML (gabarits), espaces normalisés. */
+/** Raw text of the PR description: without HTML comments (templates), normalized whitespace. */
 export function cleanBody(body: string | undefined): string {
   if (!body) return '';
   return body
@@ -205,17 +205,17 @@ export function cleanBody(body: string | undefined): string {
 
 export interface BodyLine {
   text: string;
-  /** Ligne de titre Markdown (`## …`). */
+  /** Markdown heading line (`## …`). */
   heading?: boolean;
-  /** Élément de liste à puces. */
+  /** Bullet list item. */
   item?: boolean;
 }
 
 /**
- * Description de PR (Markdown) réduite à des lignes de texte brut lisibles : titres repérés, puces normalisées,
- * liens, images, balises HTML et emphase retirés. Le résultat est affiché comme du texte, jamais interprété.
- * ponytail: pas de vrai parseur Markdown (tableaux, citations imbriquées restent bruts) ; suffisant pour un aperçu,
- * un rendu complet demanderait un parseur sûr (sans HTML) côté viewer.
+  * PR description (Markdown) reduced to readable raw text lines: headings spotted, bullets normalized, links,
+  * images, HTML tags and emphasis removed. The result is displayed as text, never interpreted.
+  * ponytail: no real Markdown parser (tables, nested quotes stay raw); enough for a preview, a full
+  * rendering would require a safe parser (without HTML) on the viewer side.
  */
 export function bodyLines(body: string | undefined): BodyLine[] {
   const out: BodyLine[] = [];
@@ -225,7 +225,7 @@ export function bodyLines(body: string | undefined): BodyLine[] {
       fence = !fence;
       continue;
     }
-    if (!fence && /^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(raw)) continue; // séparateur horizontal
+    if (!fence && /^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(raw)) continue; // horizontal separator
     const text = fence
       ? raw
       : raw
@@ -239,7 +239,7 @@ export function bodyLines(body: string | undefined): BodyLine[] {
     const heading = fence ? null : /^\s{0,3}#{1,6}\s+(.*?)[\s#]*$/.exec(text);
     const item = fence ? null : /^\s*[-*+]\s+(.*)$/.exec(text);
     const line: BodyLine = heading ? { text: heading[1], heading: true } : item ? { text: item[1], item: true } : { text };
-    // Une seule ligne vide entre deux blocs, aucune en tête.
+    // A single empty line between two blocks, none at the top.
     if (!line.text && (!out.length || !out[out.length - 1].text)) continue;
     out.push(line);
   }
@@ -247,7 +247,7 @@ export function bodyLines(body: string | undefined): BodyLine[] {
   return out;
 }
 
-/** Aperçu borné : au plus `maxLines` lignes non vides et `maxChars` caractères (dernière ligne coupée sur un mot). */
+/** Bounded preview: at most `maxLines` non-empty lines and `maxChars` characters (last line cut on a word). */
 export function previewLines(lines: readonly BodyLine[], maxLines: number, maxChars: number): { lines: BodyLine[]; truncated: boolean } {
   const kept: BodyLine[] = [];
   let count = 0;
@@ -269,5 +269,5 @@ export function previewLines(lines: readonly BodyLine[], maxLines: number, maxCh
   return { lines: kept, truncated };
 }
 
-/** N'accepte que les liens http(s) (URL de PR, de dépôt) : jamais de `javascript:` issu des données. */
+/** Only accepts http(s) links (PR URL, repository URL): never a `javascript:` coming from the data. */
 export const safeUrl = (url: string | undefined) => (url && /^https?:\/\//i.test(url) ? url : undefined);

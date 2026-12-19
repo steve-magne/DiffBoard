@@ -42,7 +42,7 @@ Commandes
       --no-merge-base  Compare directement base et head (sans merge-base)
       --fail-on <lvl>  Code de sortie 2 si risque ≥ low|medium|high|critical
       --open           Ouvre le rapport dans le navigateur
-      --lang <fr|en>   Langue du rapport (défaut : lang de config.yml, sinon fr)
+      --lang <fr|en>   Langue du rapport (défaut : lang de config.yml, sinon en)
 
   capture              Capture des pages d'une application démarrée (Playwright)
       --url <url>      URL de l'application (défaut : config ui.baseUrl)
@@ -86,7 +86,7 @@ Commands
       --no-merge-base  Compares base and head directly (no merge-base)
       --fail-on <lvl>  Exit code 2 if risk ≥ low|medium|high|critical
       --open           Opens the report in the browser
-      --lang <fr|en>   Report language (default: lang from config.yml, else fr)
+      --lang <fr|en>   Report language (default: lang from config.yml, else en)
 
   capture              Screenshots pages of a running application (Playwright)
       --url <url>      Application URL (default: config ui.baseUrl)
@@ -105,13 +105,13 @@ Commands
   --version, --help
 `;
 
-/** Langue du système (LANG, LC_ALL…) : fr si elle commence par « fr », en sinon. */
+/** System language (LANG, LC_ALL…): fr if it starts with “fr”, else en. */
 const systemLang = (): Lang => (/^fr/i.test(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '') ? 'fr' : 'en');
 
-/** Langue demandée (`--lang`, puis config), validée et appliquée aux messages et au rapport. */
+/** Requested language (`--lang`, then config), validated and applied to messages and report. */
 function useLang(requested: string | undefined, fallback: Lang): Lang {
   const lang = (requested ?? fallback) as Lang;
-  if (!LANGS.includes(lang)) fail(`--lang: « ${requested} » ? (${LANGS.join(', ')})`);
+  if (!LANGS.includes(lang)) fail(`--lang: “${requested}”? (${LANGS.join(', ')})`);
   setLang(lang);
   return lang;
 }
@@ -123,7 +123,7 @@ function fail(message: string, code = 1): never {
   process.exit(code);
 }
 
-/** Contexte de PR fourni par GitHub Actions (événements pull_request*). */
+/** PR context provided by GitHub Actions (pull_request* events). */
 function githubEvent(): { pr?: PullRequestInfo; base?: string; head?: string; baseRef?: string; headRef?: string } {
   const eventPath = process.env.GITHUB_EVENT_PATH;
   if (!eventPath || !existsSync(eventPath)) return {};
@@ -142,7 +142,7 @@ function githubEvent(): { pr?: PullRequestInfo; base?: string; head?: string; ba
   }
 }
 
-/** Fichiers du répertoire de travail (suivis + non suivis non ignorés). */
+/** Files of the working directory (tracked + untracked and not ignored). */
 function workingFiles(root: string): string[] {
   return git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']).split('\0').filter(Boolean).sort();
 }
@@ -196,7 +196,7 @@ async function cmdReport(argv: string[]) {
   const root = repoRoot(cwd);
   const gh = githubEvent();
   const config = parseConfig(readWorking(root)(CONFIG_FILE));
-  useLang(values.lang, config.lang ?? 'fr');
+  useLang(values.lang, config.lang ?? 'en');
   const base = values.base ?? gh.base ?? config.base ?? defaultBase(root);
   const head = values.head ?? gh.head ?? 'HEAD';
   const outDir = path.resolve(cwd, values.out ?? 'diffboard-report');
@@ -267,8 +267,8 @@ function cmdInit(argv: string[]) {
     writeFileSync(mapFile, renderMapYaml(map, stack));
     console.log(`  ✔ ${MAP_FILE}`);
   }
-  // Modèles commentés dans la langue choisie (templates/en/ pour l'anglais).
-  const templates = lang === 'en' ? '../templates/en/' : '../templates/';
+  // Commented templates in the chosen language (templates/fr/ for French).
+  const templates = lang === 'fr' ? '../templates/fr/' : '../templates/';
   copyTemplate(root, new URL(`${templates}config.yml`, import.meta.url), CONFIG_FILE, values.force, (t) => t.replace(/# lang: \w+/, `lang: ${lang}`));
   if (values.github) copyTemplate(root, new URL(`${templates}github-workflow.yml`, import.meta.url), '.github/workflows/diffboard.yml', values.force);
   if (values.skill) {
@@ -281,7 +281,7 @@ function cmdInit(argv: string[]) {
       console.log(`  ✔ ${AGENTS_SKILLS_FILE}`);
     } else console.log(tr(`  · ${AGENTS_SKILLS_FILE} référence déjà .claude/skills`, `  · ${AGENTS_SKILLS_FILE} already references .claude/skills`));
   }
-  // Lancé par `npx` : la commande `diffboard` n'est pas installée, on rappelle la forme npx.
+  // Run through `npx`: the `diffboard` command is not installed, so remind the npx form.
   const bin = process.env.npm_command === 'exec' ? 'npx --yes diffboard' : 'diffboard';
   const steps = [
     tr(
@@ -307,7 +307,7 @@ function cmdMap(argv: string[]) {
   const { values } = parseArgs({ args: argv, options: { update: { type: 'boolean' } } });
   const root = repoRoot(cwd);
   useLang(undefined, parseConfig(readWorking(root)(CONFIG_FILE)).lang ?? systemLang());
-  // Les fichiers de DiffBoard lui-même ne font pas partie de la cartographie.
+  // DiffBoard's own files are not part of the project map.
   const files = workingFiles(root).filter((f) => !f.startsWith('.diffboard/'));
   const read = readWorking(root);
   const mapFile = path.join(root, MAP_FILE);
@@ -363,7 +363,7 @@ async function cmdCapture(argv: string[]) {
   if (!values.out) fail(tr('--out requis', '--out required'));
   const { capture } = await import('./capture.js');
   const { routesToCapture } = await import('./analyzers/ui.js');
-  // Priorité : --routes, puis ui.routes, puis routes impactées (--from). ui.params et ui.maxRoutes s'appliquent dans tous les cas.
+  // Priority: --routes, then ui.routes, then impacted routes (--from). ui.params and ui.maxRoutes always apply.
   const explicit = values.routes?.split(',').map((r) => r.trim()).filter(Boolean);
   const ui = values.from ? (JSON.parse(readFileSync(path.resolve(cwd, values.from), 'utf8')) as Report).ui : { routes: [] };
   let routes = routesToCapture(ui, { ...config.ui, routes: explicit?.length ? explicit : config.ui.routes });
@@ -371,7 +371,7 @@ async function cmdCapture(argv: string[]) {
   const manifest = await capture({ baseUrl, routes, outDir: path.resolve(cwd, values.out), config: config.ui });
   const errors = manifest.entries.filter((e) => e.error);
   console.log(`✔ ${manifest.entries.length - errors.length} ${tr('capture(s)', 'screenshot(s)')} → ${values.out}`);
-  for (const e of errors) console.warn(`  ⚠ ${e.route} @${e.viewport} : ${e.error}`);
+  for (const e of errors) console.warn(`  ⚠ ${e.route} @${e.viewport}: ${e.error}`);
 }
 
 async function cmdComment(argv: string[]) {
@@ -389,7 +389,7 @@ async function cmdComment(argv: string[]) {
 
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
-  setLang(systemLang()); // messages ; `report`, `init` et `map` appliquent ensuite --lang ou la config
+  setLang(systemLang()); // messages; `report`, `init` and `map` then apply --lang or the config
   try {
     execFileSync('git', ['--version'], { stdio: 'ignore' });
   } catch {

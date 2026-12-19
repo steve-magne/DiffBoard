@@ -1,5 +1,5 @@
-/* Onglet « API & contrats » — classes préfixées `api-`.
-   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base renforce le sélecteur. */
+/* “API & contracts” tab — classes prefixed `api-`.
+   This file is loaded BEFORE styles.css: any override of a base class strengthens the selector. */
 
 .api-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .api-plus { color: var(--c-added); }
@@ -33,7 +33,7 @@
 .api-flag { text-align: right; width: 1%; }
 .api-more { padding: 10px 16px; border-top: 1px solid var(--border); }
 
-/* Lignes cassantes : liseré rouge à gauche, fond légèrement teinté. */
+/* Breaking rows: red edge on the left, slightly tinted background. */
 .table tr.api-row-breaking td { background: color-mix(in srgb, var(--c-critical) 5%, transparent); }
 .table tr.api-row-breaking td { background: color-mix(in oklab, var(--c-critical) 7%, transparent); }
 .table tr.api-row-breaking:hover td { background: color-mix(in srgb, var(--c-critical) 8%, transparent); }
@@ -53,7 +53,7 @@
 .api-method.delete { color: var(--c-deleted); background: color-mix(in srgb, var(--c-deleted) 10%, transparent); border-color: color-mix(in srgb, var(--c-deleted) 30%, transparent); }
 .api-method.other { color: var(--c-impacted); background: color-mix(in srgb, var(--c-impacted) 10%, transparent); border-color: color-mix(in srgb, var(--c-impacted) 28%, transparent); }
 .api-path { color: var(--text); font-weight: 550; }
-/* Chemins de fichiers longs : sécables plutôt que de faire déborder le tableau. */
+/* Long file paths: breakable rather than overflowing the table. */
 .api .table .filelink { overflow-wrap: anywhere; }
 .api-path.gone, .api-sig-one.gone { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--c-deleted) 70%, transparent); color: var(--text-2); }
 .api-moved { margin-top: 3px; }
@@ -82,7 +82,7 @@
   .api-strip-item + .api-strip-item { border-left: 0; border-top: 1px solid var(--border); }
   .api .card-head { flex-wrap: wrap; }
   .api-detail { min-width: 180px; }
-  /* Sous cette largeur, les tableaux denses défilent horizontalement (dans `.scroll`) plutôt que de s'écraser. */
+  /* Below this width, dense tables scroll horizontally (inside `.scroll`) rather than being crushed. */
   .table.api-endpoints { min-width: 680px; }
   .table.api-public { min-width: 780px; }
   .api-sig-cell { min-width: 240px; }

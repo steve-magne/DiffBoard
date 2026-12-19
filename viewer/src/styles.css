@@ -1,7 +1,7 @@
-/* DiffBoard — « Jeu de plans révisé ».
-   La PR se lit comme la révision d'un jeu de plans : planches numérotées, cartouche, barres de révision bleues.
-   Calque de dessin et trait encre en clair ; cyanotype (trait blanc sur bleu de Prusse) en sombre.
-   Police B612 embarquée dans le fichier : le rapport reste 100 % hors ligne. */
+/* DiffBoard — “Revised drawing set”.
+   The PR reads as the revision of a drawing set: numbered sheets, title block, blue revision bars.
+   Drafting film and ink line in light mode; cyanotype (white line on Prussian blue) in dark mode.
+   B612 font embedded in the file: the report stays 100% offline. */
 
 @font-face { font-family: 'B612'; font-style: normal; font-weight: 400; font-display: swap; src: url('./fonts/b612-400-latin.woff2') format('woff2'); }
 @font-face { font-family: 'B612'; font-style: normal; font-weight: 700; font-display: swap; src: url('./fonts/b612-700-latin.woff2') format('woff2'); }
@@ -31,9 +31,9 @@
   --accent-soft: rgba(18, 53, 91, 0.09);
   --focus: #1f5f99;
 
-  /* Le bleu de révision marque ce qui change ; le rouge reste réservé aux suppressions et au critique. */
+  /* Revision blue marks what changes; red stays reserved for deletions and critical. */
   --rev: #1f5f99;
-  /* Posé sur les captures d'écran, claires dans les deux thèmes. */
+  /* Laid over screenshots, which are light in both themes. */
   --rev-img: #1d74d8;
   --c-added: #2f6b3a;
   --c-modified: #1f5f99;
@@ -53,7 +53,7 @@
   --diff-del-strong: rgba(194, 42, 38, 0.17);
   --diff-hunk-bg: rgba(18, 53, 91, 0.07);
 
-  /* Pas d'ombre ni d'arrondi : le plan est tracé, pas empilé. */
+  /* No shadow nor rounding: the drawing is drawn, not stacked. */
   --shadow-xs: none;
   --shadow-sm: none;
   --shadow-md: none;
@@ -64,7 +64,7 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   --font: 'B612', ui-sans-serif, system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
-  /* Code et chemins : la chasse fixe du système, plus lisible que B612 Mono pour des noms de fichiers. */
+  /* Code and paths: the system monospace, more legible than B612 Mono for file names. */
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
   --band-h: 48px;
@@ -74,7 +74,7 @@
   accent-color: var(--accent);
 }
 
-/* ── Cyanotype : trait blanc sur bleu de Prusse ── */
+/* ── Cyanotype: white line on Prussian blue ── */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #12355b;
@@ -142,7 +142,7 @@ h3 { font-size: 0.8125rem; font-weight: 700; }
 p { margin: 0; text-wrap: pretty; }
 ::selection { background: var(--accent-soft); }
 
-/* ───────────── Bandeau et onglets de planches ───────────── */
+/* ───────────── Sheet band and tabs ───────────── */
 .app { min-height: 100vh; }
 
 .topbar {
@@ -152,7 +152,7 @@ p { margin: 0; text-wrap: pretty; }
 }
 .brand { display: flex; align-items: center; gap: 9px; padding-right: 12px; font-weight: 700; font-size: 0.875rem; letter-spacing: 0.02em; white-space: nowrap; color: var(--band-ink); text-decoration: none; }
 .brand:hover { text-decoration: none; }
-/* Marque : un nuage de révision autour d'un trait. */
+/* Brand: a revision cloud around a line. */
 .brand-mark { width: 26px; height: 20px; display: block; color: var(--band-ink); }
 
 .sheets {
@@ -160,7 +160,7 @@ p { margin: 0; text-wrap: pretty; }
   overflow-x: auto; scrollbar-width: none; counter-reset: sheet -1;
 }
 .sheets::-webkit-scrollbar { display: none; }
-/* Débordement signalé par un fondu à droite quand les onglets ne tiennent pas. */
+/* Overflow signalled by a fade on the right when the tabs do not fit. */
 @media (max-width: 1279px) { .sheets { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); } }
 .nav-item {
   counter-increment: sheet;
@@ -169,7 +169,7 @@ p { margin: 0; text-wrap: pretty; }
   border: 1px solid transparent; border-bottom: 0;
   transition: color 0.15s var(--ease-out), background-color 0.15s var(--ease-out);
 }
-/* Numéro de planche : A-00 pour la vue d'ensemble, puis dans l'ordre des sections. */
+/* Sheet number: A-00 for the overview, then in section order. */
 .nav-item::before { content: 'A-' counter(sheet, decimal-leading-zero); font-size: 0.6875rem; color: color-mix(in oklab, var(--band-muted) 75%, var(--band)); }
 .nav-item:hover { color: var(--band-ink); text-decoration: none; }
 .nav-item.active { background: var(--bg); color: var(--text); border-color: var(--band-line); }
@@ -188,7 +188,7 @@ p { margin: 0; text-wrap: pretty; }
 .main { padding: 28px 32px 80px; min-width: 0; counter-reset: sheet -1; }
 .page { max-width: 1480px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
 
-/* Une section = une planche, numérotée comme son onglet. */
+/* One section = one sheet, numbered like its tab. */
 .section { scroll-margin-top: calc(var(--band-h) + 16px); counter-increment: sheet; }
 .section + .section { margin-top: 56px; padding-top: 36px; border-top: 2px solid var(--border-strong); }
 .section > .page > .page-head h2::before {
@@ -243,7 +243,7 @@ p { margin: 0; text-wrap: pretty; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .num { font-variant-numeric: tabular-nums; }
 
-/* Badge : un tampon rectangulaire, pas une pastille. */
+/* Badge: a rectangular stamp, not a pill. */
 .badge {
   display: inline-flex; align-items: center; gap: 5px; min-height: 20px; padding: 1px 7px;
   font-size: 0.65625rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; line-height: 1.2;
@@ -366,7 +366,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
 .progress { height: 6px; background: var(--surface-3); overflow: hidden; }
 .progress > i { display: block; height: 100%; background: var(--accent); transition: width 0.35s var(--ease-out); }
 
-/* Score : un chiffre encadré, comme dans un cartouche. */
+/* Score: a framed figure, as in a title block. */
 .risk-ring { --c: var(--c-ok); width: 84px; height: 64px; display: grid; place-items: center; border: 2px solid var(--c); }
 .risk-ring > div { font-size: 2rem; font-weight: 700; line-height: 1; color: var(--text); }
 .risk-low { --c: var(--c-ok); }
@@ -381,6 +381,6 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
   .nav-item.active { outline: 2px solid Highlight; }
 }
 
-/* Règle du monde : aucun arrondi nulle part, y compris dans les styles des sections.
-   ponytail: remise à zéro globale plutôt que 80 retouches dans les CSS des onglets ; les retirer un à un si un arrondi doit revenir. */
+/* Rule of this world: no rounding anywhere, including in section styles.
+   ponytail: global reset rather than 80 edits in the tab CSS files; remove them one by one if rounding must come back. */
 *, *::before, *::after { border-radius: 0 !important; }

@@ -3,9 +3,9 @@ import { makeOp, type ColumnDef, type FkDef, type IndexDef, type SchemaOp } from
 import { parseSql } from './sql.js';
 import { tr } from '../../i18n.js';
 
-// Migrations Python : Django (`operations = [migrations.AddField(…)]`) et Alembic (`op.add_column(…)`).
-// ponytail: lecture des appels par analyse lexicale ; les champs calculés dynamiquement (boucles,
-// variables) ne sont pas suivis.
+// Python migrations: Django (`operations = [migrations.AddField(…)]`) and Alembic (`op.add_column(…)`).
+// ponytail: calls read by lexical analysis; dynamically computed fields (loops,
+// variables) are not followed.
 
 const clip = (s: string) => {
   const c = s.replace(/\s+/g, ' ').trim();
@@ -60,7 +60,7 @@ function djangoField(name: string, raw: string, app: string, line: number): Djan
   const f = ctor(raw);
   if (!f) return { indexes: [] };
   const { kw, pos } = f.args;
-  if (f.type === 'ManyToManyField') return { indexes: [] }; // ponytail: table de jointure non modélisée.
+  if (f.type === 'ManyToManyField') return { indexes: [] }; // ponytail: join table not modelled.
   const isFk = f.type === 'ForeignKey' || f.type === 'OneToOneField';
   const colName = str(kw.db_column) ?? (isFk ? `${name}_id` : name);
   let type = DJANGO_TYPES[f.type];
@@ -72,7 +72,7 @@ function djangoField(name: string, raw: string, app: string, line: number): Djan
   if (isTrue(kw.primary_key)) column.primaryKey = true;
   if (column.primaryKey) column.nullable = false;
   if (kw.default !== undefined && !isNullish(kw.default)) column.default = literal(kw.default, 'py') !== undefined ? `'${literal(kw.default, 'py')}'` : kw.default.trim();
-  // auto_now(_add) : Django fournit la valeur, l'ajout d'une colonne NOT NULL reste possible.
+  // auto_now(_add): Django provides the value, adding a NOT NULL column remains possible.
   if (isTrue(kw.auto_now) || isTrue(kw.auto_now_add)) column.default ??= 'now()';
   const indexes: IndexDef[] = [];
   if (isTrue(kw.unique) || f.type === 'OneToOneField') indexes.push({ columns: [colName], unique: true });
@@ -85,7 +85,7 @@ function djangoField(name: string, raw: string, app: string, line: number): Djan
 const DJANGO_OPS =
   /\b(?:migrations\.|operations\.)?(CreateModel|DeleteModel|RenameModel|AlterModelTable|AddField|RemoveField|AlterField|RenameField|AddIndex|AddIndexConcurrently|RemoveIndex|RemoveIndexConcurrently|RenameIndex|AddConstraint|RemoveConstraint|RunSQL|RunPython|CreateExtension|HStoreExtension|TrigramExtension|UnaccentExtension|BtreeGinExtension|CITextExtension|CryptoExtension)/;
 
-/** Application Django d'une migration : `shop/migrations/0002_x.py` → `shop`. */
+/** Django application of a migration: `shop/migrations/0002_x.py` → `shop`. */
 export function djangoApp(path: string): string {
   const parts = path.split('/');
   const i = parts.lastIndexOf('migrations');
@@ -102,11 +102,11 @@ export function parseDjango(source: string, path: string): SchemaOp[] {
   const body = text.slice(0, matching(text, open, 'py'));
   const ops: SchemaOp[] = [];
   let end = open;
-  const tables = new Map<string, string>(); // modèle → db_table (dans ce fichier)
+  const tables = new Map<string, string>(); // model → db_table (in this file)
   const tableOf = (model: string | undefined) => (model ? (tables.get(model.toLowerCase()) ?? djangoTable(app, model)) : undefined);
 
   for (const c of findCalls(body, DJANGO_OPS, 'py', lineOf)) {
-    if (c.index < end) continue; // appel imbriqué
+    if (c.index < end) continue; // nested call
     end = c.end;
     const { kw, pos } = parseArgs(c.args, 'py');
     const statement = clip(body.slice(c.index, c.end));
@@ -215,7 +215,7 @@ export function parseDjango(source: string, path: string): SchemaOp[] {
           ops.push(mk('raw', { detail: `Extension PostgreSQL (${c.name})` }));
       }
     } catch {
-      // Opération illisible : ignorée.
+      // Unreadable operation: ignored.
     }
   }
   return ops;
@@ -279,7 +279,7 @@ function saColumn(raw: string, line: number): SaColumn | undefined {
 const ALEMBIC_OPS =
   /\b(\w+\.(?:create_table|drop_table|rename_table|add_column|drop_column|alter_column|create_index|drop_index|create_foreign_key|create_unique_constraint|create_primary_key|drop_constraint|execute|bulk_insert|batch_alter_table))/;
 
-/** Identifiants de révision Alembic (pour ordonner la chaîne). */
+/** Alembic revision identifiers (to order the chain). */
 export function alembicRevision(source: string): { revision?: string; down?: string[] } {
   const rev = /^revision(?:\s*:\s*\w+)?\s*=\s*['"]([^'"]+)['"]/m.exec(source)?.[1];
   const downRaw = /^down_revision(?:\s*:[^=]+)?\s*=\s*(.+)$/m.exec(source)?.[1];
@@ -306,7 +306,7 @@ export function parseAlembic(source: string): SchemaOp[] {
       continue;
     }
     const batch = recv !== 'op';
-    // Les opérations batch_op.* n'ont pas d'argument table : on l'insère.
+    // batch_op.* operations have no table argument: it is inserted.
     const pos = batch && !['create_index', 'drop_index', 'create_foreign_key', 'create_unique_constraint', 'drop_constraint'].includes(method) ? [`'${batchTable ?? ''}'`, ...allPos] : allPos;
     try {
       switch (method) {
@@ -422,7 +422,7 @@ export function parseAlembic(source: string): SchemaOp[] {
           break;
       }
     } catch {
-      // Appel illisible : ignoré.
+      // Unreadable call: ignored.
     }
   }
   return ops;

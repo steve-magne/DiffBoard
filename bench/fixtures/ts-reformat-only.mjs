@@ -1,4 +1,4 @@
-// Bruit à éviter : reformatage (guillemets, retour à la ligne, virgule finale) sans changement de signature.
+// Noise to avoid: reformatting (quotes, line break, trailing comma) without signature change.
 const lines = (...l) => l.join('\n') + '\n';
 
 export const base = {

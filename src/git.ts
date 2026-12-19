@@ -5,14 +5,14 @@ import { tr } from './i18n.js';
 
 const MAX_BUFFER = 1024 * 1024 * 1024;
 
-// Options forcées pour neutraliser la config locale de l'utilisateur (préfixes, pager, couleurs…).
+// Forced options to neutralize the user's local config (prefixes, pager, colors…).
 const BASE_ARGS = [
   '-c', 'core.quotepath=off',
   '-c', 'diff.noprefix=false',
   '-c', 'diff.mnemonicPrefix=false',
   '-c', 'diff.external=',
   '-c', 'color.ui=false',
-  // Activée, cette option écrit les lignes de contexte vides sans espace initial : les numéros de ligne décaleraient.
+  // When enabled, this option writes empty context lines without a leading space: line numbers would shift.
   '-c', 'diff.suppressBlankEmpty=false',
 ];
 
@@ -46,7 +46,7 @@ export function resolveCommit(root: string, ref: string): CommitInfo {
   return { sha, shortSha, ref, date, author, subject };
 }
 
-/** Nom lisible d'une ref : `HEAD` → branche courante (sauf HEAD détaché). */
+/** Readable name of a ref: `HEAD` → current branch (unless detached HEAD). */
 export function branchName(root: string, ref: string): string {
   if (ref !== 'HEAD') return ref;
   try {
@@ -72,7 +72,7 @@ export function commitsBetween(root: string, base: string, head: string): Commit
     });
 }
 
-/** Tous les fichiers suivis d'un commit : chemin → id de blob. */
+/** All tracked files of a commit: path → blob id. */
 export function listTree(root: string, sha: string): Map<string, string> {
   const out = git(root, ['ls-tree', '-r', '-z', '--full-tree', sha]);
   const tree = new Map<string, string>();
@@ -86,7 +86,7 @@ export function listTree(root: string, sha: string): Map<string, string> {
   return tree;
 }
 
-/** Lit plusieurs blobs en un seul processus (`git cat-file --batch`). */
+/** Reads several blobs in a single process (`git cat-file --batch`). */
 export function readBlobs(root: string, blobs: string[]): Map<string, Buffer> {
   const result = new Map<string, Buffer>();
   const unique = [...new Set(blobs)];
@@ -140,7 +140,7 @@ export function diffPatch(root: string, base: string, head: string): string {
   return git(root, ['diff', ...DIFF_ARGS, '-U3', '--src-prefix=a/', '--dst-prefix=b/', base, head, '--']);
 }
 
-/** Lignes modifiées en ignorant les espaces : chemin → ajouts + suppressions. */
+/** Lines changed ignoring whitespace: path → additions + deletions. */
 export function diffNumstatIgnoringWhitespace(root: string, base: string, head: string): Map<string, number> {
   const parts = git(root, ['diff', ...DIFF_ARGS, '-w', '-z', '--numstat', base, head, '--']).split('\0');
   const result = new Map<string, number>();
@@ -161,8 +161,8 @@ export function diffNumstatIgnoringWhitespace(root: string, base: string, head: 
 
 export function repoName(root: string): { name: string; url?: string } {
   try {
-    // Identifiants retirés avant tout usage (`https://gitlab-ci-token:<jeton>@gitlab.com/…` en CI GitLab) :
-    // l'URL finit dans le rapport publié.
+    // Credentials stripped before any use (`https://gitlab-ci-token:<token>@gitlab.com/…` in GitLab CI):
+    // the URL ends up in the published report.
     const remote = git(root, ['remote', 'get-url', 'origin']).trim().replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, '$1');
     const m = remote.match(/[:/]([^/:]+\/[^/]+?)(?:\.git)?\/?$/);
     const name = m ? m[1] : path.basename(root);
@@ -187,13 +187,13 @@ export function refExists(root: string, ref: string): boolean {
   }
 }
 
-/** Devine la branche de base : origin/HEAD, puis main / master. */
+/** Guesses the base branch: origin/HEAD, then main / master. */
 export function defaultBase(root: string): string {
   try {
     const ref = git(root, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD']).trim();
     if (ref) return ref.replace('refs/remotes/', '');
   } catch {
-    /* pas de remote */
+    /* no remote */
   }
   for (const candidate of ['origin/main', 'main', 'origin/master', 'master', 'origin/develop', 'develop']) {
     if (refExists(root, candidate)) return candidate;

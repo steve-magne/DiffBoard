@@ -1,6 +1,6 @@
-// Juge de véracité : chaque cas de bench/fixtures/ décrit une PR (base, head) et les constats attendus ou interdits.
-// Le test mesure rappel, faux positifs, bruit et calibration du risque, puis applique un cliquet : aucun cas ne doit
-// régresser par rapport à bench/baseline.json. `BENCH_UPDATE=1 npm run bench` réécrit la baseline (relue en PR).
+// Truthfulness judge: each case of bench/fixtures/ describes a PR (base, head) and the expected or forbidden
+// findings. The test measures recall, false positives, noise and risk calibration, then applies a ratchet: no case
+// may regress against bench/baseline.json. `BENCH_UPDATE=1 npm run bench` rewrites the baseline (reviewed in a PR).
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -9,13 +9,13 @@ import { makeReport, type Files } from './helpers.js';
 
 interface Expected {
   tags: { persona: string[]; tech: string[] };
-  /** Motifs `[severity:]id`, `*` joker : constats qui doivent apparaître. */
+  /** `[severity:]id` patterns, `*` wildcard: findings that must appear. */
   must: string[];
-  /** Constats qui ne doivent pas apparaître (faux positifs connus, sévérité excessive). */
+  /** Findings that must not appear (known false positives, excessive severity). */
   mustNot: string[];
   /** Budget de bruit : nombre maximal de constats. */
   maxFindings?: number;
-  /** Niveau de risque attendu (calibration du score). */
+  /** Expected risk level (score calibration). */
   level?: RiskLevel;
 }
 
@@ -33,7 +33,7 @@ const BASELINE = fileURLToPath(new URL('../bench/baseline.json', import.meta.url
 const OUT = fileURLToPath(new URL('../.diffboard-out/', import.meta.url));
 const LEVELS: RiskLevel[] = ['low', 'medium', 'high', 'critical'];
 
-/** `warning:db.*` ou `db.*` (toute sévérité) → expression régulière sur `severity:id`. */
+/** `warning:db.*` or `db.*` (any severity) → regular expression on `severity:id`. */
 export function matcher(pattern: string): RegExp {
   const full = /^(info|warning|critical):/.test(pattern) ? pattern : `*:${pattern}`;
   return new RegExp(`^${full.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
@@ -56,7 +56,7 @@ const ids = readdirSync(CASES).filter((f) => f.endsWith('.mjs')).map((f) => f.sl
 const baseline: Record<string, CaseScore> = JSON.parse(readFileSync(BASELINE, 'utf8')).cases;
 const results: Record<string, CaseScore & { tags: Expected['tags']; found: string[] }> = {};
 
-describe('bench : véracité sur le corpus étiqueté', () => {
+describe('bench: truthfulness on the labelled corpus', () => {
   it.each(ids)('%s', async (id) => {
     const mod = (await import(`${CASES}${id}.mjs`)) as { base: Files; head: Files; expected: Expected };
     const { report } = await makeReport(mod.base, mod.head);
@@ -65,15 +65,15 @@ describe('bench : véracité sur le corpus étiqueté', () => {
     results[id] = { ...score, tags: mod.expected.tags, found: findings.map((f) => `${f.severity}:${f.id}`) };
     if (process.env.BENCH_UPDATE) return;
 
-    // Cliquet : un cas absent de la baseline doit être parfait ; un cas connu ne doit pas régresser.
+    // Ratchet: a case absent from the baseline must be perfect; a known case must not regress.
     const ref = baseline[id] ?? { missed: [], falsePositives: [], overBudget: 0, levelGap: 0 };
-    expect(score.missed.filter((p) => !ref.missed.includes(p)), 'constats attendus manquants').toEqual([]);
-    expect(score.falsePositives.length, `faux positifs : ${score.falsePositives.join(', ')}`).toBeLessThanOrEqual(ref.falsePositives.length);
-    expect(score.overBudget, `${score.findings} constats, budget de bruit dépassé`).toBeLessThanOrEqual(ref.overBudget);
-    expect(score.levelGap, 'niveau de risque mal calibré').toBeLessThanOrEqual(ref.levelGap);
+    expect(score.missed.filter((p) => !ref.missed.includes(p)), 'expected findings missing').toEqual([]);
+    expect(score.falsePositives.length, `false positives: ${score.falsePositives.join(', ')}`).toBeLessThanOrEqual(ref.falsePositives.length);
+    expect(score.overBudget, `${score.findings} findings, noise budget exceeded`).toBeLessThanOrEqual(ref.overBudget);
+    expect(score.levelGap, 'risk level poorly calibrated').toBeLessThanOrEqual(ref.levelGap);
   });
 
-  it('les motifs reconnaissent sévérité et joker', () => {
+  it('patterns recognize severity and wildcard', () => {
     expect(matcher('db.drop:*').test('critical:db.drop:users')).toBe(true);
     expect(matcher('warning:db.*').test('critical:db.drop:users')).toBe(false);
     expect(matcher('api.x:app/[id]/route.ts').test('info:api.x:app/[id]/route.ts')).toBe(true);
@@ -81,7 +81,7 @@ describe('bench : véracité sur le corpus étiqueté', () => {
 });
 
 afterAll(() => {
-  if (Object.keys(results).length !== ids.length) return; // exécution partielle (filtre) : rien à écrire
+  if (Object.keys(results).length !== ids.length) return; // partial run (filter): nothing to write
   mkdirSync(OUT, { recursive: true });
   writeFileSync(`${OUT}bench.json`, JSON.stringify(results, null, 2) + '\n');
   writeFileSync(`${OUT}bench.md`, summarize(results));
@@ -91,7 +91,7 @@ afterAll(() => {
   }
 });
 
-/** Tableau Markdown par persona et par technologie : rappel, faux positifs, dépassements du budget de bruit. */
+/** Markdown table by persona and technology: recall, false positives, noise budget overruns. */
 function summarize(all: typeof results): string {
   const rows = (axis: 'persona' | 'tech') => {
     const groups = new Map<string, CaseScore[]>();
@@ -99,15 +99,15 @@ function summarize(all: typeof results): string {
     return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([t, rs]) => {
       const must = rs.reduce((n, r) => n + r.must, 0);
       const missed = rs.reduce((n, r) => n + r.missed.length, 0);
-      const recall = must ? `${Math.round((100 * (must - missed)) / must)} %` : '—';
+      const recall = must ? `${Math.round((100 * (must - missed)) / must)}%` : '—';
       const sum = (k: 'overBudget' | 'levelGap') => rs.reduce((n, r) => n + r[k], 0);
       return `| ${axis} | ${t} | ${rs.length} | ${recall} | ${rs.reduce((n, r) => n + r.falsePositives.length, 0)} | ${sum('overBudget')} | ${sum('levelGap')} |`;
     });
   };
   return [
-    '### Bench DiffBoard — véracité',
+    '### DiffBoard bench — truthfulness',
     '',
-    '| Axe | Étiquette | Cas | Rappel | Faux positifs | Bruit hors budget | Écart de niveau |',
+    '| Axis | Tag | Cases | Recall | False positives | Noise over budget | Level gap |',
     '|---|---|--:|--:|--:|--:|--:|',
     ...rows('persona'),
     ...rows('tech'),

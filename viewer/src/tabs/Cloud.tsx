@@ -19,7 +19,7 @@ const CHANGE_LABEL: Record<CloudChange, string> = {
 const ATTR_KIND = { added: 'add', removed: 'del', modified: 'mod' } as const;
 const ATTR_SIGN = { added: '+', removed: '−', modified: '~' } as const;
 
-/** Ressources changées dans la PR, hors simples impacts : compte affiché dans le bandeau de navigation. */
+/** Resources changed in the PR, not counting mere impacts: count shown in the navigation band. */
 export const cloudCount = (r: Report) => r.infra.cloud?.resources.filter((x) => x.change !== 'impacted').length ?? 0;
 
 function Attribute({ a }: { a: CloudAttribute }) {
@@ -166,7 +166,7 @@ export function CloudTab({ report }: TabProps) {
   const byService = new Map<string, CloudResource[]>();
   for (const r of shown) byService.set(r.service, [...(byService.get(r.service) ?? []), r]);
   const worst = (list: CloudResource[]) => Math.min(...list.map((r) => RANK[r.change]));
-  // Services qui détruisent d'abord, puis ceux qui modifient… ; à égalité, ordre alphabétique.
+  // Services that destroy first, then those that modify…; on a tie, alphabetical order.
   const services = [...byService].sort(([a, la], [b, lb]) => worst(la) - worst(lb) || (a < b ? -1 : a > b ? 1 : 0));
   const findings = report.infra.findings.filter((f) => /^infra\.tf-/.test(f.id));
 

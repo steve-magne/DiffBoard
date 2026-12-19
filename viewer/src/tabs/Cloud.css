@@ -1,4 +1,4 @@
-/* Onglet « Architecture cloud » — classes préfixées `cld-` ; réutilise les faits et le bandeau `inf-` de l'onglet Infra. */
+/* “Cloud architecture” tab — classes prefixed `cld-`; reuses the facts and the `inf-` strip of the Infra tab. */
 
 .cld .inf-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .cld-filter { max-width: 220px; }

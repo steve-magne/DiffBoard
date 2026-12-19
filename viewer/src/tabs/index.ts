@@ -21,9 +21,9 @@ export interface TabDef {
   icon: string;
   spectrum?: Spectrum;
   component: FunctionComponent<TabProps>;
-  /** Planche affichée seulement si le rapport a de quoi la remplir. */
+  /** Sheet shown only if the report has something to fill it. */
   when?: (report: Report) => boolean;
-  /** Pastille du bandeau pour une planche hors spectre. */
+  /** Band badge for a sheet outside any spectrum. */
   count?: (report: Report) => number;
 }
 

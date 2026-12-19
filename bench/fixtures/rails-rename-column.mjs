@@ -1,4 +1,4 @@
-// Migration Rails qui renomme une colonne.
+// Rails migration renaming a column.
 export const base = {
   'db/migrate/20240101_create_users.rb': 'class CreateUsers < ActiveRecord::Migration[7.1]\n  def change\n    create_table :users do |t|\n      t.string :email, null: false\n      t.string :nickname\n    end\n  end\nend\n',
 };

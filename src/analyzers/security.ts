@@ -1,8 +1,8 @@
-// Spectre « Sécurité » : signaux repérés par motifs sur les lignes AJOUTÉES du diff (secrets,
-// code dangereux, CI/CD, conteneurs) et contrôles d'accès retirés. Ce n'est pas un audit : le but
-// est d'attirer l'œil du relecteur sur les quelques lignes qui méritent une vraie vérification.
-// ponytail: analyse ligne à ligne par regex, sans flot de données ; un SAST (Semgrep, CodeQL)
-// reste le bon outil pour aller plus loin.
+// “Security” spectrum: signals spotted by patterns on the ADDED lines of the diff (secrets,
+// dangerous code, CI/CD, containers) and removed access checks. This is not an audit: the goal
+// is to draw the reviewer's eye to the few lines that deserve a real check.
+// ponytail: line-by-line regex analysis, no data flow; a SAST (Semgrep, CodeQL)
+// remains the right tool to go further.
 
 import picomatch from 'picomatch';
 import { isCode, languageOf } from '../classify.js';
@@ -15,27 +15,27 @@ import { tr } from '../i18n.js';
 
 const MAX_SNIPPET = 120;
 
-// ───────────────────────────── fichiers d'environnement (partagés avec le spectre Infra) ─────────────────────────────
+// ───────────────────────────── environment files (shared with the Infra spectrum) ─────────────────────────────
 
-/** `.env`, `.env.local`, `.env.example`, `production.env`… (pas `.envrc`). */
+/** `.env`, `.env.local`, `.env.example`, `production.env`… (not `.envrc`). */
 export function isEnvFile(p: string): boolean {
   const b = p.slice(p.lastIndexOf('/') + 1);
   return /^\.env(\..+)?$/i.test(b) || /^[\w.-]+\.env$/i.test(b);
 }
 
-/** Modèle versionné destiné à être copié (.env.example, .env.sample, .env.template…). */
+/** Versioned template meant to be copied (.env.example, .env.sample, .env.template…). */
 export function isEnvTemplate(p: string): boolean {
   return isEnvFile(p) && /(example|sample|template|dist|default|tpl|schema)/i.test(p.slice(p.lastIndexOf('/') + 1));
 }
 
-// ───────────────────────────── masquage des secrets ─────────────────────────────
+// ───────────────────────────── secret masking ─────────────────────────────
 
 export const mask = (secret: string) => `${secret.slice(0, 4)}****`;
 
-/** Jeton d'exemple de documentation (AKIAIOSFODNN7EXAMPLE, sk_live_xxxxxxxx…) : pas un vrai secret. */
+/** Documentation example token (AKIAIOSFODNN7EXAMPLE, sk_live_xxxxxxxx…): not a real secret. */
 const DOC_TOKEN = /EXAMPLE|x{6,}|X{6,}|0{10,}|\*{3,}|your|placeholder|redacted|dummy/i;
 
-/** Motifs de jetons à haute confiance : signalés même dans un commentaire ou un test. */
+/** High-confidence token patterns: flagged even in a comment or a test. */
 const TOKENS: { id: string; title: string; re: RegExp }[] = [
   { id: 'aws-key', title: "Clé d'accès AWS codée en dur", re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
   { id: 'private-key', title: 'Clé privée ajoutée au dépôt', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----/ },
@@ -48,7 +48,7 @@ const TOKENS: { id: string; title: string; re: RegExp }[] = [
   { id: 'llm-key', title: "Clé d'API OpenAI / Anthropic codée en dur", re: /\bsk-(?:proj-|ant-(?:api\d+-)?)[A-Za-z0-9_-]{20,}/ },
 ];
 
-/** Affectation `password = "…"`, `apiKey: '…'`… vers un littéral long. */
+/** `password = "…"`, `apiKey: '…'`… assignment to a long literal. */
 const GENERIC_SECRET = /(?:^|[^\w])([A-Za-z0-9_.-]*?(?:password|passwd|pwd|secret|api[_-]?key|apikey|access[_-]?key|auth[_-]?token|access[_-]?token|token|private[_-]?key|client[_-]?secret)[A-Za-z0-9_]*)['"]?\s*(?::=|=>|[:=])\s*(['"`])([^'"`\s]{8,})\2/i;
 const SECRET_NAME_EXCLUDE = /(url|uri|path|file|dir|name|type|field|label|placeholder|header|endpoint|length|min|max|policy|pattern|regex|prefix|env|var|id|hint|message|msg|text|title|error|event|route|param|column|attr|selector|mode|format|count|expires?|ttl|limit|storage|cookie)$/i;
 const PLACEHOLDER = /^(x{3,}|\*+|\.+|-+|<[^>]*>|\$\{[^}]*\}|\{\{[^}]*\}\}|%[^%]*%|\$[A-Z_]+)$|change[_-]?me|your[_-]|example|placeholder|dummy|sample|fake|redacted|xxxx|todo|replace|insert|_here$|^test|^demo|^none$|^null$|^undefined$|^password$|^secret$/i;
@@ -60,20 +60,20 @@ function isPlaceholder(value: string): boolean {
 const URL_CREDENTIALS = /\b[a-z][a-z0-9+.-]*:\/\/([^\s:@/'"`]+):([^\s:@/'"`]{3,})@([^\s/:'"`]+)/i;
 
 /**
- * `Password=…` non entre guillemets : chaîne de connexion (`Server=db;Password=…;`), option
- * (`--password=…`) ou paramètre d'URL. La valeur doit être suivie d'un délimiteur (`;`, `&`, guillemet,
- * espace, fin de ligne) : `connect(password=password)` ou `password === hash` restent intacts.
+  * Unquoted `Password=…`: connection string (`Server=db;Password=…;`), option (`--password=…`) or URL
+  * parameter. The value must be followed by a delimiter (`;`, `&`, quote, space, end of line):
+  * `connect(password=password)` or `password === hash` stay untouched.
  */
 const CONN_PASSWORD = /(^|[;"'`\s?&-])((?:password|passwd|pwd)\s*=\s*)([^;"'`\s(),=$\/][^;"'`\s(),]{2,})(?=[;&"'`\s]|$)/gi;
-/** `export DB_PASSWORD=…`, `ENV API_TOKEN=…`, `- NPM_TOKEN=…` : affectation shell / .env / compose non entre guillemets. */
+/** `export DB_PASSWORD=…`, `ENV API_TOKEN=…`, `- NPM_TOKEN=…`: unquoted shell / .env / compose assignment. */
 const ENV_SECRET = /(^|[\s;&|(])([A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|ACCESS_KEY|PRIVATE_KEY|AUTH(?!OR))[A-Z0-9_]*=)([^\s'"`$;&|]{3,})/g;
 
-/** Masque tout secret reconnu dans une ligne avant de l'afficher. */
+/** Masks every recognized secret in a line before displaying it. */
 export function redact(text: string): string {
   let out = text;
   for (const t of TOKENS) out = out.replace(new RegExp(t.re.source, 'g'), (m) => (t.id === 'private-key' ? m : mask(m)));
   out = out.replace(new RegExp(URL_CREDENTIALS.source, 'gi'), (m, user: string, pass: string) => m.replace(`${user}:${pass}@`, `${user}:${mask(pass)}@`));
-  // Mêmes exclusions que la détection (`tokenUrl = 'https://…'`, `passwordField = '…'`) : du code ordinaire, pas un secret.
+  // Same exclusions as detection (`tokenUrl = 'https://…'`, `passwordField = '…'`): ordinary code, not a secret.
   out = out.replace(new RegExp(GENERIC_SECRET.source, 'gi'), (m, name: string, _q: string, value: string) =>
     SECRET_NAME_EXCLUDE.test(name) || /^((https?:)?\/\/|\$\{|\{\{|\$\w+$)/.test(value) ? m : m.replace(value, mask(value)),
   );
@@ -89,13 +89,13 @@ export function snippet(text: string): string {
   return s.length > MAX_SNIPPET ? `${s.slice(0, MAX_SNIPPET - 1)}…` : s;
 }
 
-// ───────────────────────────── règles ligne à ligne ─────────────────────────────
+// ───────────────────────────── line-by-line rules ─────────────────────────────
 
 /**
- * Portée d'une règle :
- * - `any` : tout fichier texte hors lockfiles (tests et docs compris) ;
+  * Scope of a rule:
+  * - `any`: every text file excluding lockfiles (tests and docs included);
  * - `code` : code source applicatif (hors tests) ;
- * - `conf` : code, configuration, infra et CI (hors tests et docs) ;
+  * - `conf`: code, configuration, infra and CI (excluding tests and docs);
  * - `gha` : workflows GitHub Actions ; `ci` : toute CI ; `docker` : Dockerfile.
  */
 type Scope = 'any' | 'code' | 'conf' | 'gha' | 'ci' | 'docker';
@@ -110,13 +110,13 @@ interface Rule {
   re: RegExp;
   langs?: string[];
   when?: (line: string) => boolean;
-  /** Analyser aussi les lignes de commentaire (jetons à haute confiance). */
+  /** Also analyze comment lines (high-confidence tokens). */
   comments?: boolean;
-  /** Le motif vise du contenu de chaîne ('*', 'md5'…) : ne pas l'ignorer dans les littéraux. */
+  /** The pattern targets string content ('*', 'md5'…): do not ignore it inside literals. */
   strings?: boolean;
 }
 
-/** Langages dont on sait repérer les chaînes et regex littérales sur une ligne. */
+/** Languages whose single-line string and regex literals can be located. */
 const LITERAL_LANGS = new Set(['typescript', 'javascript', 'vue', 'svelte', 'astro', 'python', 'ruby', 'php', 'go', 'java', 'kotlin', 'scala', 'csharp', 'rust']);
 
 const JS = ['typescript', 'javascript', 'vue', 'svelte', 'astro'];
@@ -124,8 +124,8 @@ const REVOKE_FR = 'Révoquer ce secret immédiatement (il reste dans l’histori
 const REVOKE = REVOKE_FR;
 
 /**
- * Titres et conseils des règles en anglais, indexés par le texte français : les tables de règles sont des
- * constantes du module, la langue n'est connue qu'à l'exécution. ponytail: un oubli retombe sur le français.
+  * English titles and advice of the rules, indexed by the French text: the rule tables are module
+  * constants, the language is only known at run time. ponytail: an omission falls back to French.
  */
 const EN: Record<string, string> = {
   "Clé d'accès AWS codée en dur": 'Hard-coded AWS access key',
@@ -213,17 +213,17 @@ const EN: Record<string, string> = {
 const en = (fr: string) => tr(fr, EN[fr] ?? fr);
 
 
-/** Filtres qui recopient leur entrée : `echo "${{ secrets.X }}" | base64` affiche encore le secret, transformé. */
+/** Filters copying their input: `echo "${{ secrets.X }}" | base64` still prints the secret, transformed. */
 const ECHOING_FILTER = /^(?:tee|base64|cat|sed|awk|tr|rev|xxd|od|hexdump|head|tail|cut|fold|grep|sort|uniq|jq|yq)$/;
 
 /**
- * La sortie de `echo "${{ secrets.X }}"` part-elle ailleurs que dans les logs ? Redirection vers un fichier
- * (`| base64 -d > kubeconfig`, `>> $GITHUB_ENV`) ou pipe vers une commande qui la consomme
+  * Does the output of `echo "${{ secrets.X }}"` go anywhere other than the logs? Redirection to a file
+  * (`| base64 -d > kubeconfig`, `>> $GITHUB_ENV`) or pipe to a command that consumes it
  * (`| docker login --password-stdin`, `| gh auth login --with-token`).
  */
 function secretOutputConsumed(line: string): boolean {
   const after = line.slice(line.search(/\$\{\{\s*secrets\./)).replace(/^\$\{\{[^}]*\}\}/, '');
-  if (/(^|[^>&\d])>>?\s*[^\s&>]/.test(after)) return true; // `>&2` et `2>/dev/null` laissent la sortie dans les logs
+  if (/(^|[^>&\d])>>?\s*[^\s&>]/.test(after)) return true; // `>&2` and `2>/dev/null` leave the output in the logs
   const segments = after.replace(/\|\|/g, '\0').split('|');
   if (segments.length < 2) return false;
   const last = segments[segments.length - 1].split('\0')[0].trim().split(/\s+/)[0];
@@ -298,7 +298,7 @@ const RULES: Rule[] = [
   { id: 'docker-socket', category: 'container', severity: 'warning', scope: 'conf', title: 'Socket Docker monté dans un conteneur', advice: 'Accéder à /var/run/docker.sock revient à être root sur l’hôte.', re: /\/var\/run\/docker\.sock/ },
 ];
 
-/** Vérifications d'authentification / d'autorisation dont la disparition mérite un regard. */
+/** Authentication / authorization checks whose disappearance deserves a look. */
 const AUTH_CHECK =
   /@login_required|\b(?:requireAuth|requireAuthentication|requireUser|requireAdmin|requireRoles?|requirePermissions?|requireLogin|ensureAuthenticated|ensureLoggedIn|isAuthenticated|authenticated?|authorized?|checkPermissions?|checkAccess|hasPermission|hasRole|isAdmin|isOwner|verifyToken|verifyJwt|verifySession|getServerSession|withAuth|requiresAuth|login_required|permission_required|PreAuthorize|Secured|RolesAllowed|UseGuards|Authorize|permission_classes|IsAuthenticated|jwt\.verify|auth\.protect|csrf_protect|csrfProtection)\b/;
 
@@ -311,7 +311,7 @@ function isComment(text: string, lang: string | undefined): boolean {
   return t.startsWith('#') && !t.startsWith('#!') && !NO_HASH_COMMENT.has(lang ?? '') && !t.startsWith('#[');
 }
 
-/** Utilisateur effectif d'un conteneur : sans `USER` dans la dernière étape, c'est root. */
+/** Effective user of a container: without `USER` in the last stage, it is root. */
 const runsAsRoot = (user: string | undefined) => user === undefined || /^(root|0)(:\S*)?$/i.test(user.trim());
 
 function inScope(rule: Rule, f: FileChange, lang: string | undefined): boolean {
@@ -333,7 +333,7 @@ function inScope(rule: Rule, f: FileChange, lang: string | undefined): boolean {
   }
 }
 
-// ───────────────────────────── fichiers sensibles ─────────────────────────────
+// ───────────────────────────── sensitive files ─────────────────────────────
 
 const SENSITIVE_TOKENS: [RegExp, string][] = [
   [/^(auth|authn|authz|authenticat\w*|authori[sz]\w*|login|logout|signin|signout|signup|sso|saml|oidc|openid|oauth\d?|passport|guards?)$/, 'Authentification'],
@@ -385,7 +385,7 @@ interface Hit {
   count: number;
 }
 
-/** Lignes supprimées avec la position correspondante dans la version head. */
+/** Removed lines with the corresponding position in the head version. */
 function removedWithHeadLine(f: FileChange): { line: number; text: string }[] {
   const out: { line: number; text: string }[] = [];
   for (const h of f.hunks) {
@@ -415,9 +415,9 @@ export async function analyzeSecurity(ctx: AnalysisContext): Promise<SecurityRes
       const envFile = isEnvFile(f.path);
       const template = isEnvTemplate(f.path);
 
-      // Fichier .env réel versionné. Ajouté : .env / .env.local / .env.production… → critical, les
-      // autres (.env.development, .env.test, souvent versionnés exprès avec des valeurs factices) → warning.
-      // Déjà suivi et seulement modifié : l'équipe l'assume, on le signale sans alarmer.
+      // Versioned real .env file. Added: .env / .env.local / .env.production… → critical, the others
+      // (.env.development, .env.test, often versioned on purpose with dummy values) → warning.
+      // Already tracked and merely changed: the team owns it, flagged without alarm.
       if (envFile && !template && f.status !== 'deleted' && f.additions > 0) {
         const name = f.path.split('/').pop()!;
         const risky = /^\.env$/i.test(name) || /local|prod|staging|secret/i.test(name);
@@ -446,7 +446,7 @@ export async function analyzeSecurity(ctx: AnalysisContext): Promise<SecurityRes
           if ((comment && !rule.comments) || !inScope(rule, f, lang)) continue;
           const m = rule.re.exec(text);
           if (!m || (rule.when && !rule.when(text))) continue;
-          // Motif dans une chaîne ou une regex (fixture, motif d'un détecteur) : ce n'est pas du code exécuté.
+          // Pattern inside a string or a regex (fixture, detector pattern): not executed code.
           const at = m.index + (m[0].length - m[0].replace(/^[^\w$.@<{|%\/-]+/, '').length);
           if (rule.category !== 'secrets' && !rule.strings && LITERAL_LANGS.has(lang ?? '') && insideLiteral(text, at, lang !== 'python')) continue;
           record(rule, line, text);
@@ -480,13 +480,13 @@ export async function analyzeSecurity(ctx: AnalysisContext): Promise<SecurityRes
         hits.get('gha-pull-request-target')!.count = prtLines.length;
       }
 
-      // `USER root` le temps d'un `apt-get` puis `USER node` : seule compte l'identité de la dernière étape.
+      // `USER root` for an `apt-get` then `USER node`: only the identity of the last stage counts.
       if (hits.has('container-root') && !runsAsRoot(parseDockerfile(ctx.readHead(f.path))?.user)) hits.delete('container-root');
 
       for (const h of hits.values()) emit(f, f.path, h.rule, { line: h.line, text: h.text, count: h.count, detail: `${snippet(h.text)}${h.count > 1 ? tr(`\n(${h.count} occurrences dans ce fichier)`, `\n(${h.count} occurrences in this file)`) : ''}` });
 
-      // Contrôles d'accès retirés sans équivalent ajouté dans le même fichier (un fichier supprimé
-      // emporte la route qu'il protégeait : rien à signaler).
+      // Access checks removed without an equivalent added in the same file (a deleted file takes
+      // the route it protected with it: nothing to report).
       if (f.kind === 'source' && isCode(f.path) && f.status !== 'deleted') {
         const added = addedLines(f.hunks).map((l) => l.text).join('\n');
         const seenTokens = new Set<string>();
@@ -505,7 +505,7 @@ export async function analyzeSecurity(ctx: AnalysisContext): Promise<SecurityRes
         }
       }
     } catch {
-      // Un fichier inattendu ne doit jamais faire échouer le rapport.
+      // An unexpected file must never make the report fail.
     }
   }
 

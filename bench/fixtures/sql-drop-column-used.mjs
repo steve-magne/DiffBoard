@@ -1,4 +1,4 @@
-// Migration SQL qui supprime une colonne encore lue par le code et ajoute une colonne NOT NULL sans défaut.
+// SQL migration dropping a column still read by the code and adding a NOT NULL column without default.
 const init = 'CREATE TABLE users (id SERIAL PRIMARY KEY, email TEXT NOT NULL, phone TEXT);\nCREATE TABLE orders (id SERIAL PRIMARY KEY, user_id INT REFERENCES users(id));\n';
 
 export const base = {
@@ -14,5 +14,5 @@ export const expected = {
   must: ['critical:database.drop-column:user.phone', 'critical:database.not-null-no-default:user.age'],
   mustNot: ['architecture.*', 'api.*'],
   maxFindings: 5,
-  level: 'medium', // calibration : 2 critiques (20 pts) franchissent le seuil medium (20)
+  level: 'medium', // calibration: 2 criticals (20 pts) cross the medium threshold (20)
 };

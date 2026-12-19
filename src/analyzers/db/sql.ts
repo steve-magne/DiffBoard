@@ -1,17 +1,17 @@
 import { upSection } from './lex.js';
 import { makeOp, qualified, cleanIdent, type ColumnDef, type FkDef, type IndexDef, type SchemaOp } from './model.js';
 
-// Parseur SQL des migrations (PostgreSQL, MySQL, SQLite usuels) : découpage en instructions, puis
-// lecture des instructions DDL / DML qui changent le schéma ou les données.
-// ponytail: parseur à jetons, pas de grammaire complète ; les instructions non reconnues sont ignorées
-// (ou signalées en `raw`). Piste : brancher pg-query / sql-parser si des cas exotiques remontent.
+// SQL migration parser (usual PostgreSQL, MySQL, SQLite): splitting into statements, then reading of the
+// DDL / DML statements that change the schema or the data.
+// ponytail: token parser, no full grammar; unrecognized statements are ignored
+// (or reported as `raw`). Upgrade path: plug in pg-query / sql-parser if exotic cases come up.
 
 export interface SqlStatement {
   /** Texte d'origine. */
   text: string;
-  /** Même texte, commentaires remplacés par des espaces (index identiques). */
+  /** Same text, comments replaced with spaces (identical indexes). */
   code: string;
-  /** Ligne (1-based) du début de l'instruction. */
+  /** Line (1-based) of the start of the statement. */
   line: number;
 }
 
@@ -24,15 +24,15 @@ function dollarTag(s: string, i: number): string | undefined {
 }
 
 /**
- * Découpe un script SQL en instructions : chaînes ('…', E'…'), identifiants ("…", `…`), dollar-quoting
- * ($$…$$, $tag$…$tag$), commentaires (`--`, `#`, blocs imbriqués), `DELIMITER` (client MySQL) et blocs
- * BEGIN … END des déclencheurs sans dollar-quoting.
+  * Splits an SQL script into statements: strings ('…', E'…'), identifiers ("…", `…`), dollar-quoting
+  * ($$…$$, $tag$…$tag$), comments (`--`, `#`, nested blocks), `DELIMITER` (MySQL client) and
+  * BEGIN … END blocks of triggers without dollar-quoting.
  */
 export function splitSql(sql: string): SqlStatement[] {
   const mysqlish = /`/.test(sql) || /\bENGINE\s*=|\bAUTO_INCREMENT\b|^\s*DELIMITER\s/im.test(sql);
   const out: SqlStatement[] = [];
   const code: string[] = [];
-  // Même texte que `code`, chaînes et corps $$…$$ blanchis en plus : sert à compter BEGIN / END.
+  // Same text as `code`, with strings and $$…$$ bodies blanked too: used to count BEGIN / END.
   const bare: string[] = [];
   let delimiter = ';';
   let start = 0;
@@ -59,7 +59,7 @@ export function splitSql(sql: string): SqlStatement[] {
     }
     i = to;
   };
-  /** Avance sur une chaîne ou un corps dollar-quoté : gardé dans `code`, blanchi dans `bare`. */
+  /** Advances over a string or a dollar-quoted body: kept in `code`, blanked in `bare`. */
   const advanceQuoted = (to: number) => {
     const from = i;
     advance(to);
@@ -68,7 +68,7 @@ export function splitSql(sql: string): SqlStatement[] {
 
   while (i < sql.length) {
     const c = sql[i];
-    // DELIMITER en début de ligne (scripts du client mysql).
+    // DELIMITER at the start of a line (mysql client scripts).
     if ((i === 0 || sql[i - 1] === '\n') && /^DELIMITER[ \t]+\S+/i.test(sql.slice(i, i + 40))) {
       const eol = sql.indexOf('\n', i);
       const end = eol < 0 ? sql.length : eol;
@@ -127,11 +127,11 @@ export function splitSql(sql: string): SqlStatement[] {
       continue;
     }
     if (sql.startsWith(delimiter, i)) {
-      // Hors chaînes, commentaires et corps $$…$$ (déjà délimités) : seuls comptent les blocs nus.
+      // Outside strings, comments and $$…$$ bodies (already delimited): only bare blocks count.
       const so = bare.slice(start, i).join('');
       if (delimiter === ';' && TRIGGER_LIKE.test(so)) {
-        // Bloc BEGIN … END : on ne coupe qu'une fois le END final atteint. `END CASE` ferme un CASE
-        // sans en ouvrir un ; `END IF` / `END LOOP`… ferment des blocs que l'on ne compte pas.
+        // BEGIN … END block: only cut once the final END is reached. `END CASE` closes a CASE
+        // without opening one; `END IF` / `END LOOP`… close blocks that are not counted.
         const opened = (so.match(/\b(BEGIN|CASE)\b/gi) ?? []).length - (so.match(/\bEND\s+CASE\b/gi) ?? []).length;
         const closed = (so.match(/\bEND\b(?!\s+(?:IF|LOOP|WHILE|REPEAT)\b)/gi) ?? []).length;
         if (opened > closed) {
@@ -175,7 +175,7 @@ function tokenize(s: string): Tok[] {
     const start = i;
     if (/[A-Za-z_À-￿]/.test(c)) {
       while (i < s.length && /[\w$À-￿]/.test(s[i])) i++;
-      // Préfixe de chaîne E'…', N'…', B'…', X'…'.
+      // String prefix E'…', N'…', B'…', X'…'.
       if (s[i] === "'" && /^[EeNnBbXxUu]$/.test(s.slice(start, i))) continue;
       toks.push({ t: 'word', v: s.slice(start, i), start, end: i });
       continue;
@@ -220,7 +220,7 @@ const isWord = (tok: Tok | undefined, ...words: string[]) =>
   !!tok && tok.t === 'word' && (words.length === 0 || words.includes(tok.v.toUpperCase()));
 const isIdent = (tok: Tok | undefined) => !!tok && (tok.t === 'word' || tok.t === 'quoted');
 
-/** Curseur sur une suite de jetons (un fragment d'instruction). */
+/** Cursor over a token sequence (a statement fragment). */
 class Cursor {
   i = 0;
   constructor(
@@ -236,7 +236,7 @@ class Cursor {
   is(...words: string[]) {
     return isWord(this.peek(), ...words);
   }
-  /** Consomme la suite de mots-clés si elle est présente. */
+  /** Consumes the sequence of keywords if present. */
   accept(...words: string[]): boolean {
     for (let k = 0; k < words.length; k++) if (!isWord(this.peek(k), words[k])) return false;
     this.i += words.length;
@@ -245,7 +245,7 @@ class Cursor {
   next(): Tok | undefined {
     return this.toks[this.i++];
   }
-  /** Nom éventuellement qualifié (`schema.table`, `"x"."y"`). */
+  /** Possibly qualified name (`schema.table`, `"x"."y"`). */
   name(): string | undefined {
     if (!isIdent(this.peek())) return undefined;
     const from = this.peek()!.start;
@@ -256,7 +256,7 @@ class Cursor {
     }
     return qualified(this.src.slice(from, to));
   }
-  /** Groupe parenthésé à la position courante → éléments séparés par des virgules de premier niveau. */
+  /** Parenthesized group at the current position → elements separated by top-level commas. */
   group(): Tok[][] | undefined {
     if (this.peek()?.v !== '(') return undefined;
     const items: Tok[][] = [[]];
@@ -275,7 +275,7 @@ class Cursor {
     }
     return items.filter((x) => x.length);
   }
-  /** Saute un groupe parenthésé éventuel. */
+  /** Skips a parenthesized group, if any. */
   skipGroup() {
     if (this.peek()?.v === '(') this.group();
   }
@@ -289,13 +289,13 @@ class Cursor {
 
 const compact = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** Libellé court d'une instruction hors tables : `CREATE EXTENSION pgcrypto`, `CREATE VIEW v`. */
+/** Short label of a non-table statement: `CREATE EXTENSION pgcrypto`, `CREATE VIEW v`. */
 const rawLabel = (stmt: string) => {
   const head = stmt.split(/\s+AS\s+|\(|\s+BEGIN\b|\s+RETURNS\b/i)[0].trim();
   return head.length > 100 ? `${head.slice(0, 99)}…` : head;
 };
 
-/** Découpe une suite de jetons aux virgules de premier niveau. */
+/** Splits a token sequence at top-level commas. */
 function splitTokens(toks: Tok[]): Tok[][] {
   const parts: Tok[][] = [[]];
   let depth = 0;
@@ -311,7 +311,7 @@ function splitTokens(toks: Tok[]): Tok[][] {
   return parts.filter((p) => p.length);
 }
 
-/** Le mot-clé apparaît-il au premier niveau (hors parenthèses) ? */
+/** Does the keyword appear at top level (outside parentheses)? */
 function topLevelWord(toks: Tok[], word: string): boolean {
   let depth = 0;
   for (const tok of toks) {
@@ -322,7 +322,7 @@ function topLevelWord(toks: Tok[], word: string): boolean {
   return false;
 }
 
-/** Colonnes d'une liste `(a, b DESC, lower(c))` : identifiants nettoyés, expressions compactées. */
+/** Columns of a list `(a, b DESC, lower(c))`: cleaned identifiers, compacted expressions. */
 function columnList(items: Tok[][] | undefined, src: string): string[] {
   return (items ?? []).map((toks) => {
     if (isIdent(toks[0]) && (toks.length === 1 || isWord(toks[1], 'ASC', 'DESC', 'NULLS', 'COLLATE') || (toks[1].t === 'word' && toks[1].v.includes('_ops')))) {
@@ -333,7 +333,7 @@ function columnList(items: Tok[][] | undefined, src: string): string[] {
   });
 }
 
-// ───────────── Colonnes et contraintes ─────────────
+// ───────────── Columns and constraints ─────────────
 
 const TYPE_STOP = new Set([
   'CONSTRAINT', 'NOT', 'NULL', 'DEFAULT', 'PRIMARY', 'REFERENCES', 'UNIQUE', 'CHECK', 'COLLATE', 'GENERATED', 'AUTO_INCREMENT',
@@ -347,12 +347,12 @@ interface ParsedColumn {
   indexes: IndexDef[];
 }
 
-/** Lit `REFERENCES t [(cols)] [ON DELETE …]` (le mot REFERENCES est déjà consommé). */
+/** Reads `REFERENCES t [(cols)] [ON DELETE …]` (the REFERENCES word is already consumed). */
 function references(cur: Cursor, columns: string[], name?: string): FkDef | undefined {
   const refTable = cur.name();
   if (!refTable) return undefined;
   const refColumns = columnList(cur.group(), cur.src);
-  // ON DELETE / ON UPDATE / MATCH / DEFERRABLE : sans effet sur le schéma.
+  // ON DELETE / ON UPDATE / MATCH / DEFERRABLE: no effect on the schema.
   while (cur.is('ON', 'MATCH', 'DEFERRABLE', 'NOT', 'INITIALLY') && !(cur.is('NOT') && isWord(cur.peek(1), 'NULL'))) {
     if (cur.accept('ON')) {
       cur.next();
@@ -363,13 +363,13 @@ function references(cur: Cursor, columns: string[], name?: string): FkDef | unde
   return { name, columns, refTable, refColumns };
 }
 
-/** Définition de colonne : `nom type [contraintes…]`. */
+/** Column definition: `name type [constraints…]`. */
 function columnDef(toks: Tok[], src: string): ParsedColumn | undefined {
   if (!isIdent(toks[0])) return undefined;
   const name = cleanIdent(toks[0].v);
   const cur = new Cursor(toks, src);
   cur.i = 1;
-  // Type : jusqu'au premier mot-clé de contrainte de premier niveau.
+  // Type: up to the first top-level constraint keyword.
   const typeToks: Tok[] = [];
   let depth = 0;
   while (!cur.done) {
@@ -455,7 +455,7 @@ const CONSTRAINT_START = new Set(['CONSTRAINT', 'PRIMARY', 'FOREIGN', 'UNIQUE', 
 const isConstraintStart = (toks: Tok[]) =>
   toks[0]?.t === 'word' &&
   CONSTRAINT_START.has(toks[0].v.toUpperCase()) &&
-  // `key VARCHAR(10)` reste une colonne : KEY / INDEX doivent être suivis d'un nom puis d'une parenthèse, ou d'une parenthèse.
+  // `key VARCHAR(10)` stays a column: KEY / INDEX must be followed by a name then a parenthesis, or a parenthesis.
   (!isWord(toks[0], 'KEY', 'INDEX') || toks[1]?.v === '(' || toks[2]?.v === '(');
 
 /** Contrainte de table : PRIMARY KEY, FOREIGN KEY, UNIQUE, INDEX / KEY (MySQL). */
@@ -494,7 +494,7 @@ interface Ctx {
   line: number;
   statement: string;
   src: string;
-  /** Ligne d'un index de `src`. */
+  /** Line of an index of `src`. */
   lineAt: (offset: number) => number;
 }
 
@@ -551,7 +551,7 @@ function createIndex(cur: Cursor, ctx: Ctx, unique: boolean): SchemaOp[] {
   ];
 }
 
-/** Une action d'ALTER TABLE (ADD …, DROP …, ALTER COLUMN …, RENAME …, MODIFY / CHANGE MySQL). */
+/** An ALTER TABLE action (ADD …, DROP …, ALTER COLUMN …, RENAME …, MySQL MODIFY / CHANGE). */
 function alterAction(toks: Tok[], table: string, ctx: Ctx): SchemaOp[] {
   const cur = new Cursor(toks, ctx.src);
   const stmt = `ALTER TABLE ${table} ${cur.text()}`;
@@ -709,7 +709,7 @@ function statementOps(stmt: SqlStatement, lineOffset: number): SchemaOp[] {
       cur.accept('IF', 'EXISTS');
       const list = names(cur);
       const table = cur.accept('ON') ? cur.name() : undefined;
-      // `DROP INDEX schema.idx` : le nom qualifié désigne l'index, pas une table.
+      // `DROP INDEX schema.idx`: the qualified name designates the index, not a table.
       return list.map((n) => op(ctx, 'drop_index', { table, index: n.split('.').pop() }));
     }
     const kind = cur.peek();
@@ -770,26 +770,26 @@ const UP_MARKER = /^[ \t]*--[ \t]*(?:migrate:up|\+(?:goose|migrate)[ \t]+up)\b/i
 const DOWN_MARKER = /^[ \t]*--[ \t]*(?:migrate:down|\+(?:goose|migrate)[ \t]+down)\b/im;
 
 /**
- * Opérations de schéma et de données d'un script SQL. `line` décale les numéros de ligne
- * (SQL embarqué dans une migration Ruby / Python / JS).
+  * Schema and data operations of an SQL script. `line` offsets line numbers
+  * (SQL embedded in a Ruby / Python / JS migration).
  */
 export function parseSql(sql: string, opts: { line?: number } = {}): SchemaOp[] {
   const offset = (opts.line ?? 1) - 1;
   const ops: SchemaOp[] = [];
-  // dbmate (`-- migrate:down`), goose et sql-migrate (`-- +goose Down`) : la partie descendante n'est pas jouée.
+  // dbmate (`-- migrate:down`), goose and sql-migrate (`-- +goose Down`): the down part is not played.
   for (const stmt of splitSql(upSection(sql, UP_MARKER, DOWN_MARKER))) {
     try {
       ops.push(...statementOps(stmt, offset));
     } catch {
-      // Instruction illisible : on l'ignore plutôt que de faire échouer le rapport.
+      // Unreadable statement: ignored rather than making the report fail.
     }
   }
   return ops;
 }
 
 /**
- * Contenu significatif d'un script : partie montante, sans commentaires ni espaces (comme `git diff -w`).
- * Deux versions au même contenu ne diffèrent que par la forme.
+  * Significant content of a script: up part, without comments nor whitespace (like `git diff -w`).
+  * Two versions with the same content only differ in form.
  */
 export function sqlBody(sql: string): string {
   return splitSql(upSection(sql, UP_MARKER, DOWN_MARKER)).map((s) => s.code.replace(/\s+/g, '')).join(';');

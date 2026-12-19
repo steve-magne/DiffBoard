@@ -1,7 +1,7 @@
-// Monorepo Terraform AWS : module partagé Bedrock AgentCore appelé par deux stacks (prod, staging).
-// La PR change l'image du runtime, ajoute une gateway, supprime la mémoire de l'agent (données perdues), renomme une
-// file SQS par un bloc moved et renomme le bucket S3 (remplacement forcé). Attendus : destruction critique, remplacement
-// signalé, stacks impactées listées ; aucun constat pour le renommage par moved ni pour un commentaire ajouté.
+// Terraform AWS monorepo: shared Bedrock AgentCore module called by two stacks (prod, staging).
+// The PR changes the runtime image, adds a gateway, deletes the agent memory (data lost), renames an SQS queue
+// through a moved block and renames the S3 bucket (forced replacement). Expected: critical destruction, replacement
+// flagged, impacted stacks listed; no finding for the rename through moved nor for an added comment.
 const lines = (...l) => l.join('\n') + '\n';
 
 const stack = (env) =>
@@ -51,7 +51,7 @@ export const base = {
 export const head = {
   'modules/agent/main.tf': lines(
     'variable "env" {}',
-    '# Rôle d’exécution partagé par le runtime et la gateway',
+    '# Execution role shared by the runtime and the gateway',
     'resource "aws_iam_role" "agent" {',
     '  name = "agent-${var.env}"',
     '}',

@@ -1,26 +1,26 @@
 import type { FileChange } from '../../src/types/index.js';
 
-// Confronte la description de la PR (ce que l'auteur, souvent un agent, dit avoir fait) au diff réel.
-// ponytail: seuls les éléments cités entre `backticks` sont vérifiés, par simple présence ; une phrase libre
-// (« le commentaire de PR affiche… ») n'est pas comprise. Passer par un index de symboles si besoin.
+// Checks the PR description (what the author, often an agent, says was done) against the real diff.
+// ponytail: only items quoted between `backticks` are checked, by mere presence; a free sentence
+// (“the PR comment shows…”) is not understood. Go through a symbol index if needed.
 
 export interface Claim {
   text: string;
-  /** Fichier de la PR désigné par la citation (chemin ou nom de fichier). */
+  /** File of the PR designated by the quote (path or file name). */
   file?: string;
-  /** Retrouvé dans le diff : fichier modifié, ou texte présent dans un hunk (lignes modifiées et leur contexte). */
+  /** Found in the diff: modified file, or text present in a hunk (changed lines and their context). */
   found: boolean;
 }
 
 export interface IntentCheck {
   claims: Claim[];
-  /** Fichiers de code modifiés que la description ne cite jamais : à relire en priorité. */
+  /** Modified code files that the description never quotes: to review first. */
   unmentioned: FileChange[];
 }
 
 const CODE_KINDS = new Set(['source', 'style', 'migration', 'schema', 'infra']);
 const base = (p: string) => p.slice(p.lastIndexOf('/') + 1);
-/** Noms génériques (`modules/agent/main.tf`, `app/page.tsx`) : c'est le dossier qui identifie le fichier. */
+/** Generic names (`modules/agent/main.tf`, `app/page.tsx`): the folder identifies the file. */
 const GENERIC = /^(main|index|mod|__init__|handler|route|page|layout|default|variables|outputs)$/;
 const stem = (p: string) => {
   const s = base(p).replace(/\.[^.]+$/, '');
@@ -38,11 +38,11 @@ export function checkIntent(body: string | undefined, files: FileChange[]): Inte
   const changed = files.map((f) => f.hunks.flatMap((h) => h.lines.map((l) => l.text)).join('\n')).join('\n');
   const claims: Claim[] = [];
   for (const t of tokens) {
-    if (/\s/.test(t)) continue; // commande ou phrase : invérifiable par présence
+    if (/\s/.test(t)) continue; // command or sentence: cannot be checked by presence
     const f = fileFor(t, files);
     claims.push(f ? { text: t, file: f.path, found: true } : { text: t, found: changed.includes(t) });
   }
-  // Un fichier est « cité » si son chemin, son nom ou son nom sans extension (≥ 3 lettres) apparaît dans le texte.
+  // A file is “quoted” if its path, its name or its name without extension (≥ 3 letters) appears in the text.
   const lower = text.toLowerCase();
   const unmentioned = files.filter((f) => {
     if (!CODE_KINDS.has(f.kind) || f.skippable) return false;

@@ -11,7 +11,7 @@ const lines = (...l: string[]) => l.join('\n') + '\n';
 const pkg = (deps: Record<string, string>, dev: Record<string, string> = {}, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ name: 'app', version: '1.0.0', dependencies: deps, devDependencies: dev, ...extra }, null, 2) + '\n';
 
-/** Dépendances lues par le parseur du manifeste : `nom@version[ dev]`. */
+/** Dependencies read by the manifest parser: `name@version[ dev]`. */
 function read(path: string, text: string): string[] {
   const kind = manifestKind(path, text);
   if (!kind) return [];
@@ -34,19 +34,19 @@ describe('versions', () => {
     ['v1.9.0', 'v1.10.0', 'upgraded', 'minor'],
     ['^1.2.3', '~1.2.3', 'changed', undefined],
     ['1.0.0', 'latest', 'changed', 'unknown'],
-    // Action épinglée par SHA puis par tag : `semver.coerce` lirait 5.0.0 dans le SHA (fausse rétrogradation).
+    // Action pinned by SHA then by tag: `semver.coerce` would read 5.0.0 in the SHA (false downgrade).
     ['5afcf98fcd03f1c2f92c3c83f58ae24323cc57fd', 'v2.0.0', 'changed', 'unknown'],
     ['c18668a', 'v10.3.2', 'changed', 'unknown'],
   ])('%s → %s', (from, to, kind, bump) => {
     expect(compareVersions(from, to)).toEqual(bump === undefined ? { kind } : { kind, bump });
   });
 
-  it('reconnaît les pré-versions et les ruptures 0.x', () => {
+  it('recognizes pre-releases and 0.x breaks', () => {
     expect(isPrerelease('2.0.0-rc.1')).toBe(true);
     expect(isPrerelease('==1.0rc1')).toBe(true);
     expect(isPrerelease('3.1.0-SNAPSHOT')).toBe(true);
     expect(isPrerelease('^1.2.3')).toBe(false);
-    // Pseudo-version Go : commit sans tag, pas une pré-publication.
+    // Go pseudo-version: untagged commit, not a pre-release.
     expect(isPrerelease('v0.0.0-20180306012644-bacd9c7ef1dd')).toBe(false);
     expect(isPrerelease('v1.2.4-0.20230101120000-abcdef123456')).toBe(false);
     expect(isPrerelease('v1.3.0-rc.1')).toBe(true);
@@ -54,14 +54,14 @@ describe('versions', () => {
     expect(isZeroMajorBreak('0.3.1', '0.3.2')).toBe(false);
   });
 
-  it('signale les versions non reproductibles', () => {
-    expect(unpinnedReason('latest', 'npm')).toBe('version non figée (« latest »)');
-    expect(unpinnedReason('*', 'pip')).toBe('version non figée (« * »)');
-    expect(unpinnedReason('git+https://github.com/a/b.git', 'npm')).toBe('installée depuis un dépôt git');
-    expect(unpinnedReason('file:../lib', 'npm')).toBe('installée depuis un chemin local (file:)');
-    expect(unpinnedReason('user/repo#main', 'npm')).toBe('installée depuis GitHub');
-    expect(unpinnedReason('next', 'npm')).toContain('étiquette de distribution');
-    expect(unpinnedReason('1.+', 'gradle')).toContain('version dynamique');
+  it('reports non-reproducible versions', () => {
+    expect(unpinnedReason('latest', 'npm')).toBe('unpinned version (“latest”)');
+    expect(unpinnedReason('*', 'pip')).toBe('unpinned version (“*”)');
+    expect(unpinnedReason('git+https://github.com/a/b.git', 'npm')).toBe('installed from a git repository');
+    expect(unpinnedReason('file:../lib', 'npm')).toBe('installed from a local path (file:)');
+    expect(unpinnedReason('user/repo#main', 'npm')).toBe('installed from GitHub');
+    expect(unpinnedReason('next', 'npm')).toContain('dist-tag');
+    expect(unpinnedReason('1.+', 'gradle')).toContain('dynamic version');
     expect(unpinnedReason('^1.2.3', 'npm')).toBeUndefined();
     expect(unpinnedReason('workspace:*', 'npm')).toBeUndefined();
   });
@@ -70,7 +70,7 @@ describe('versions', () => {
 // ───────────────────────────── Manifestes ─────────────────────────────
 
 describe('manifestes', () => {
-  it('npm et composer : sections de production et de dev', () => {
+  it('npm and composer: production and dev sections', () => {
     expect(read('package.json', pkg({ react: '^18.3.1' }, { vitest: '1.6.0' }, { peerDependencies: { 'react-dom': '>=18' }, optionalDependencies: { fsevents: '2.3.3' } }))).toEqual([
       'fsevents@2.3.3',
       'react-dom@>=18',
@@ -83,7 +83,7 @@ describe('manifestes', () => {
     ]);
   });
 
-  it('Python : requirements, pyproject (PEP 621, groupes, Poetry) et Pipfile', () => {
+  it('Python: requirements, pyproject (PEP 621, groups, Poetry) and Pipfile', () => {
     expect(read('requirements-dev.txt', lines('# outils', 'pytest==8.2.0  # tests', 'Django_REST.framework>=3.15 ; python_version > "3.8"', '-r base.txt', 'requests[socks] \\', '  >=2.31', '-e git+https://github.com/a/b.git#egg=mylib'))).toEqual([
       'django-rest-framework@>=3.15 dev',
       'mylib@git+https://github.com/a/b.git#egg=mylib dev',
@@ -153,7 +153,7 @@ describe('manifestes', () => {
     ]);
   });
 
-  it('Cargo : clés pointées (`serde.workspace = true`, `anyhow.version = "1"`)', () => {
+  it('Cargo: dotted keys (`serde.workspace = true`, `anyhow.version = "1"`)', () => {
     expect(read('crates/x/Cargo.toml', lines('[dependencies]', 'serde.workspace = true', 'anyhow.version = "1.0"', 'anyhow.features = ["backtrace"]', '"zope.x" = "2"'))).toEqual([
       'anyhow@1.0',
       'serde@workspace:',
@@ -161,7 +161,7 @@ describe('manifestes', () => {
     ]);
   });
 
-  it('actions GitHub et contenus invalides', () => {
+  it('GitHub actions and invalid contents', () => {
     expect(read('.github/workflows/ci.yml', lines('jobs:', '  t:', '    steps:', '      - uses: actions/checkout@v4', "      - uses: 'actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6' # v4", '      - uses: ./local-action'))).toEqual([
       'actions/checkout@v4 dev',
       'actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 dev',
@@ -176,31 +176,31 @@ describe('manifestes', () => {
 // ───────────────────────────── Lockfiles ─────────────────────────────
 
 describe('lockfiles', () => {
-  it('npm v3 : versions comparées par chemin node_modules', () => {
+  it('npm v3: versions compared by node_modules path', () => {
     const a = readLockPackages('package-lock.json', npmLock([['a', '1.0.0'], ['b', '1.0.0'], ['c', '1.0.0']]));
     const b = readLockPackages('package-lock.json', npmLock([['a', '1.0.0'], ['b', '2.0.0'], ['d', '1.0.0']]));
     expect(diffLockPackages(a, b)).toEqual({ added: 1, removed: 1, updated: 1 });
   });
 
-  it('yarn.lock et pnpm-lock.yaml : en-têtes de paquets', () => {
+  it('yarn.lock and pnpm-lock.yaml: package headers', () => {
     const yarn = (v: string) => lines('# yarn lockfile v1', '', '"@babel/core@^7.0.0", "@babel/core@^7.1.0":', `  version "${v}"`, '', 'lodash@^4.17.0:', '  version "4.17.21"');
     expect(diffLockPackages(readLockPackages('yarn.lock', yarn('7.1.0')), readLockPackages('yarn.lock', yarn('7.2.0')))).toEqual({ added: 0, removed: 0, updated: 1 });
     const pnpm = (extra: string) => lines("lockfileVersion: '9.0'", 'packages:', '  lodash@4.17.21:', '    resolution: {integrity: x}', extra, 'snapshots:', '  lodash@4.17.21: {}');
     expect(diffLockPackages(readLockPackages('pnpm-lock.yaml', pnpm('')), readLockPackages('pnpm-lock.yaml', pnpm("  '@types/node@20.12.0':\n    resolution: {integrity: y}")))).toEqual({ added: 1, removed: 0, updated: 0 });
   });
 
-  it('lockfile illisible : pas d’estimation, pas d’erreur', () => {
+  it('unreadable lockfile: no estimate, no error', () => {
     expect(readLockPackages('package-lock.json', '<<<<<<< HEAD')).toBeUndefined();
     expect(readLockPackages('unknown.lock', 'x')).toBeUndefined();
   });
 });
 
-// ───────────────────────────── analyzeDependencies (dépôts réels) ─────────────────────────────
+// ───────────────────────────── analyzeDependencies (real repositories) ─────────────────────────────
 
 const ids = (r: Awaited<ReturnType<typeof analyzeDependencies>>) => r.findings.map((f) => `${f.severity} ${f.id}`).sort();
 
 describe('analyzeDependencies', () => {
-  it('PR type : majeure, retrait, ajout, dev et lockfile régénéré', async () => {
+  it('typical PR: major, removal, addition, dev and regenerated lockfile', async () => {
     const ctx = makeContext(
       {
         'package.json': pkg({ stripe: '12.18.0', zod: '3.22.4', moment: '2.29.4' }, { jest: '29.7.0' }),
@@ -215,7 +215,7 @@ describe('analyzeDependencies', () => {
     const r = await analyzeDependencies(ctx);
     expect(r.manifests).toHaveLength(1);
     expect(r.manifests[0]).toMatchObject({ file: 'package.json', ecosystem: 'npm', status: 'modified' });
-    // Ordre : majeures d'abord, puis retraits, ajouts, mineures/correctifs ; la prod avant le dev.
+    // Order: majors first, then removals, additions, minors/patches; prod before dev.
     expect(r.manifests[0].changes.map((c) => `${c.name} ${c.kind} ${c.bump ?? ''} ${c.dev ? 'dev' : 'prod'}`.replace(/\s+/g, ' '))).toEqual([
       'stripe upgraded major prod',
       'moment removed prod',
@@ -227,10 +227,10 @@ describe('analyzeDependencies', () => {
     expect(r.manifests[0].changes[0]).toMatchObject({ from: '12.18.0', to: '14.25.0', section: 'dependencies', line: 5 });
     expect(r.lockfiles).toEqual([{ file: 'package-lock.json', additions: expect.any(Number), deletions: expect.any(Number), packagesChanged: 6, packagesAdded: 2, packagesRemoved: 2, packagesUpdated: 2 }]);
     expect(ids(r)).toEqual(['info dependencies.new-prod:package.json', 'warning dependencies.major:package.json:stripe']);
-    expect(r.findings.find((f) => f.id.includes('major'))?.detail).toContain('Importée par 1 fichier : src/pay.ts');
+    expect(r.findings.find((f) => f.id.includes('major'))?.detail).toContain('Imported by 1 file: src/pay.ts');
   });
 
-  it('dépendance retirée encore importée, manifeste sans lockfile à jour, versions risquées', async () => {
+  it('removed dependency still imported, manifest without up-to-date lockfile, risky versions', async () => {
     const ctx = makeContext(
       {
         'package.json': pkg({ moment: '2.29.4', lodash: '4.17.21', react: '18.3.1', left: '1.0.0' }, { '@types/moment': '2.0.0' }),
@@ -239,7 +239,7 @@ describe('analyzeDependencies', () => {
       },
       {
         'package.json': pkg({ react: '19.0.0-rc.1', left: '0.9.0', chalk: 'latest', mylib: 'github:acme/mylib' }),
-        'src/date.ts': "import moment from 'moment';\nimport { pick } from 'lodash/fp';\nexport const now = () => moment();\n// touché\n",
+        'src/date.ts': "import moment from 'moment';\nimport { pick } from 'lodash/fp';\nexport const now = () => moment();\n// touched\n",
       },
     );
     const r = await analyzeDependencies(ctx);
@@ -258,7 +258,7 @@ describe('analyzeDependencies', () => {
     expect(r.findings.find((f) => f.id.includes('lock-stale'))?.detail).toContain('npm install');
   });
 
-  it('bibliothèque : montée de la version de dev d’une peer dependency, passage dependencies → peerDependencies', async () => {
+  it('library: dev version bump of a peer dependency, move dependencies → peerDependencies', async () => {
     const lib = (peer: Record<string, string>, dev: Record<string, string>, deps: Record<string, string>) =>
       JSON.stringify({ name: 'lib', version: '1.0.0', peerDependencies: peer, devDependencies: dev, dependencies: deps }, null, 2) + '\n';
     const ctx = makeContext(
@@ -276,7 +276,7 @@ describe('analyzeDependencies', () => {
     ]);
     expect(ids(r)).toEqual(['info dependencies.major:lib/package.json:react', 'warning dependencies.lock-stale:lib/package.json']);
 
-    // Retirée des peerDependencies mais toujours en devDependencies : encore installée, pas « retirée mais importée ».
+    // Removed from peerDependencies but still in devDependencies: still installed, not “removed but imported”.
     const dropped = await analyzeDependencies(
       makeContext({ 'lib/package.json': lib({ react: '>=17' }, { react: '^18.2.0' }, {}), 'lib/src/index.ts': "import React from 'react';\n" }, { 'lib/package.json': lib({}, { react: '^18.2.0' }, {}) }),
     );
@@ -284,7 +284,7 @@ describe('analyzeDependencies', () => {
     expect(dropped.findings).toEqual([]);
   });
 
-  it('Cargo : dépendance héritée du workspace, ni nom faux ni « aucune contrainte »', async () => {
+  it('Cargo: dependency inherited from the workspace, neither wrong name nor “no constraint”', async () => {
     const r = await analyzeDependencies(
       makeContext({ 'crates/x/Cargo.toml': lines('[package]', 'name = "x"', '[dependencies]', 'log = "0.4"') }, { 'crates/x/Cargo.toml': lines('[package]', 'name = "x"', '[dependencies]', 'log = "0.4"', 'serde.workspace = true') }),
     );
@@ -292,13 +292,13 @@ describe('analyzeDependencies', () => {
     expect(ids(r)).toEqual(['info dependencies.new-prod:crates/x/Cargo.toml']);
   });
 
-  it('trie manifestes et changements par unités de code, indépendamment de la locale', async () => {
+  it('sorts manifests and changes by code units, independently of the locale', async () => {
     const r = await analyzeDependencies(makeContext({ 'a/package.json': pkg({}), 'B/package.json': pkg({}) }, { 'a/package.json': pkg({ b: '1.0.0', Z: '1.0.0' }), 'B/package.json': pkg({ x: '1.0.0' }) }));
     expect(r.manifests.map((m) => m.file)).toEqual(['B/package.json', 'a/package.json']);
     expect(r.manifests[1].changes.map((c) => c.name)).toEqual(['Z', 'b']);
   });
 
-  it('monorepo : un retrait encore déclaré par le manifeste racine n’est pas cassant', async () => {
+  it('monorepo: a removal still declared by the root manifest is not breaking', async () => {
     const ctx = makeContext(
       {
         'package.json': pkg({ zod: '3.23.0' }),
@@ -312,7 +312,7 @@ describe('analyzeDependencies', () => {
     expect(r.findings).toEqual([]);
   });
 
-  it('Python : alias de module (PyYAML → yaml) et dépendances de dev', async () => {
+  it('Python: module alias (PyYAML → yaml) and dev dependencies', async () => {
     const ctx = makeContext(
       { 'requirements.txt': 'PyYAML==6.0.1\nrequests==2.31.0\n', 'app/main.py': 'import yaml\nfrom requests import get\n' },
       { 'requirements.txt': 'requests==2.32.3\n', 'app/main.py': 'import yaml\nfrom requests import get\nprint(1)\n' },
@@ -322,7 +322,7 @@ describe('analyzeDependencies', () => {
     expect(ids(r)).toEqual(['critical dependencies.removed-used:requirements.txt:pyyaml']);
   });
 
-  it('actions GitHub : épinglage par SHA, et workflow inchangé côté dépendances', async () => {
+  it('GitHub actions: SHA pinning, and workflow unchanged on the dependency side', async () => {
     const wf = (steps: string[]) => lines('on: push', 'jobs:', '  t:', '    runs-on: ubuntu-latest', '    steps:', ...steps.map((s) => `      - uses: ${s}`));
     const ctx = makeContext(
       { '.github/workflows/ci.yml': wf(['actions/checkout@v4']), '.github/workflows/lint.yml': wf(['actions/checkout@v4']) },
@@ -338,7 +338,7 @@ describe('analyzeDependencies', () => {
     expect(r.findings[0].detail).not.toContain('docker/login-action');
   });
 
-  it('manifeste ajouté ou supprimé, contenu invalide : aucun plantage', async () => {
+  it('added or removed manifest, invalid content: no crash', async () => {
     const ctx = makeContext(
       { 'go.mod': 'module x\nrequire github.com/a/b v1.0.0\n', 'Cargo.toml': '[dependencies]\nserde = "1"\n' },
       { 'go.mod': null, 'Cargo.toml': '[dependencies\nserde = ', 'tools/package.json': pkg({ tsx: '4.0.0' }) },
@@ -349,7 +349,7 @@ describe('analyzeDependencies', () => {
       'go.mod deleted github.com/a/b:removed',
       'tools/package.json added tsx:added',
     ]);
-    // Un manifeste nouveau n'a pas de « nouvelles dépendances » à signaler une à une.
+    // A new manifest has no “new dependencies” to report one by one.
     expect(r.findings).toEqual([]);
   });
 });

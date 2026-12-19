@@ -34,7 +34,7 @@ function write(root: string, files: Files) {
 
 const roots: string[] = [];
 
-/** Crée un dépôt git avec un commit `main` (base) et une branche `feature` (head). */
+/** Creates a git repository with a `main` commit (base) and a `feature` branch (head). */
 export function makeRepo(base: Files, head: Files): { root: string; base: string; head: string } {
   const root = mkdtempSync(path.join(tmpdir(), 'diffboard-test-'));
   roots.push(root);
@@ -57,7 +57,7 @@ export async function makeReport(base: Files, head: Files) {
   return buildReport(makeRepo(base, head));
 }
 
-/** Lance git dans un dépôt de test (auteur et dates fixes, config système ignorée). */
+/** Runs git in a test repository (fixed author and dates, system config ignored). */
 export function gitIn(root: string, ...args: string[]): string {
   return git(root, ...args);
 }

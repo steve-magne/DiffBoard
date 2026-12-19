@@ -8,7 +8,7 @@ import { Delta, FileLink } from './ui';
 import { Icon } from './icons';
 import './Intent.css';
 
-/** Gras et `code` en ligne ; le reste en texte (pas d'innerHTML : la description vient de l'auteur de la PR). */
+/** Inline bold and `code`; the rest as text (no innerHTML: the description comes from the PR author). */
 function inline(s: string): ComponentChildren[] {
   return s.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, i) =>
     part.startsWith('`') && part.endsWith('`') && part.length > 1 ? (
@@ -21,8 +21,8 @@ function inline(s: string): ComponentChildren[] {
   );
 }
 
-// ponytail: Markdown réduit (titres, listes imbriquées par indentation, paragraphes) ; tableaux et blocs de code
-// restent en texte brut. Ajouter un vrai parseur si les descriptions en ont besoin.
+// ponytail: reduced Markdown (headings, lists nested by indentation, paragraphs); tables and code blocks
+// stay as plain text. Add a real parser if the descriptions need one.
 export function MiniMarkdown({ text }: { text: string }) {
   const out: ComponentChildren[] = [];
   let list: { depth: number; text: string }[] = [];
@@ -56,8 +56,8 @@ export function MiniMarkdown({ text }: { text: string }) {
 }
 
 /**
- * Ce que la PR dit faire, confronté à ce qu'elle fait : la description (souvent rédigée par l'agent), les éléments
- * qu'elle cite retrouvés ou non dans le diff, et le code modifié qu'elle ne mentionne pas.
+ * What the PR says it does, checked against what it does: the description (often written by the agent), the items
+ * it quotes found or not in the diff, and the changed code it does not mention.
  */
 export function IntentPanel({ report }: { report: Report }) {
   const body = report.pr?.body?.trim();
@@ -65,7 +65,7 @@ export function IntentPanel({ report }: { report: Report }) {
   const missing = check.claims.filter((c) => !c.found);
   const found = check.claims.filter((c) => c.found);
   const commits = report.commits.filter((c) => c.subject);
-  // Première section (souvent « Quoi ») visible, les suivantes repliées.
+  // First section (often “What”) visible, the following ones folded.
   const [first = '', ...rest] = (body ?? '').split(/\n(?=#{1,6}\s)/);
   return (
     <section class="intent" aria-label={tr('Intention de la PR', 'PR intent')}>

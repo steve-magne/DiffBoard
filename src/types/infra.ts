@@ -6,7 +6,7 @@ export interface InfraItem {
   file: string;
   category: InfraCategory;
   status: 'added' | 'modified' | 'deleted' | 'renamed';
-  /** Faits déterministes, ex. « Image de base : node:18 → node:22 ». */
+  /** Deterministic facts, e.g. “Base image: node:18 → node:22”. */
   facts: string[];
 }
 
@@ -14,55 +14,55 @@ export interface EnvVarChange {
   name: string;
   status: 'added' | 'removed';
   file: string;
-  /** `env` : déclarée dans un fichier .env* ; `code` : nouvellement lue par le code (process.env.X…). */
+  /** `env`: declared in a .env* file; `code`: newly read by the code (process.env.X…). */
   source: 'env' | 'code';
   line?: number;
-  /** Pour `source: code` : la variable figure dans un modèle .env.example du dépôt. */
+  /** For `source: code`: the variable appears in a .env.example template of the repository. */
   documented?: boolean;
 }
 
-/** Sort d'une ressource Terraform au prochain `apply` ; `impacted` : inchangée mais dépend d'un changement. */
+/** Fate of a Terraform resource at the next `apply`; `impacted`: unchanged but depends on a change. */
 export type CloudChange = 'added' | 'modified' | 'removed' | 'renamed' | 'impacted';
 
 export interface CloudAttribute {
   name: string;
   change: 'added' | 'removed' | 'modified';
-  /** Valeurs courtes sur une ligne uniquement ; jamais pour un attribut sensible. */
+  /** Short single-line values only; never for a sensitive attribute. */
   before?: string;
   after?: string;
 }
 
 export interface CloudResource {
-  /** Adresse Terraform dans sa stack : `aws_s3_bucket.logs`, `data.aws_iam_policy_document.x`, `module.agent`. */
+  /** Terraform address within its stack: `aws_s3_bucket.logs`, `data.aws_iam_policy_document.x`, `module.agent`. */
   address: string;
-  /** Type de ressource (`aws_lambda_function`) ou `module`. */
+  /** Resource type (`aws_lambda_function`) or `module`. */
   type: string;
-  /** Préfixe du provider : `aws`, `awscc`, `google`, `azurerm`… ; `module` pour un appel de module. */
+  /** Provider prefix: `aws`, `awscc`, `google`, `azurerm`…; `module` for a module call. */
   provider: string;
-  /** Service cloud lisible : « Lambda », « Bedrock AgentCore », « IAM »… */
+  /** Readable cloud service: “Lambda”, “Bedrock AgentCore”, “IAM”… */
   service: string;
-  /** Dossier Terraform (root module ou module réutilisable) qui déclare la ressource. */
+  /** Terraform folder (root module or reusable module) that declares the resource. */
   stack: string;
   file: string;
   line?: number;
   change: CloudChange;
-  /** Attributs de premier niveau modifiés (ressource `modified`). */
+  /** Modified top-level attributes (`modified` resource). */
   attributes: CloudAttribute[];
-  /** `renamed` : ancienne adresse ; `impacted` : adresses ou dossiers de modules changés dont elle dépend. */
+  /** `renamed`: old address; `impacted`: addresses or folders of changed modules it depends on. */
   via: string[];
-  /** Ressource qui porte des données (bucket, base, table, mémoire…) : sa destruction les perd. */
+  /** Data-bearing resource (bucket, database, table, memory…): destroying it loses the data. */
   stateful?: boolean;
-  /** Attributs modifiés connus pour forcer la destruction puis la recréation de la ressource. */
+  /** Modified attributes known to force the destruction then recreation of the resource. */
   replace?: string[];
 }
 
 export interface CloudStack {
   dir: string;
-  /** Aucun autre dossier ne l'appelle comme module : stack appliquée directement (`terraform apply`). */
+  /** No other folder calls it as a module: stack applied directly (`terraform apply`). */
   root: boolean;
-  /** Des ressources de ce dossier changent dans la PR. */
+  /** Resources of this folder change in the PR. */
   direct: boolean;
-  /** Dossiers de modules modifiés qui l'atteignent par des appels `module { source = "../…" }`. */
+  /** Changed module folders that reach it through `module { source = "../…" }` calls. */
   via: string[];
 }
 
@@ -74,7 +74,7 @@ export interface CloudResult {
 export interface InfraResult {
   items: InfraItem[];
   envVars: EnvVarChange[];
-  /** Vue « architecture cloud » des fichiers Terraform ; absente quand la PR n'en touche aucun. */
+  /** “Cloud architecture” view of the Terraform files; absent when the PR touches none. */
   cloud?: CloudResult;
   findings: Finding[];
 }

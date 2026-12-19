@@ -7,8 +7,8 @@ import { parseJsonc } from '../graph/imports.js';
 import type { MapLayer, MapModule, ProjectMap } from './project.js';
 import { tr } from '../i18n.js';
 
-// Détection déterministe d'une cartographie initiale à partir de l'arborescence et des manifestes.
-// Elle sert à `diffboard init` et de repli quand aucune `.diffboard/map.yml` n'existe.
+// Deterministic detection of an initial project map from the directory tree and manifests.
+// Used by `diffboard init` and as a fallback when no `.diffboard/map.yml` exists.
 
 export const defaultLayers = (): MapLayer[] => [
   { id: 'ui', name: tr('Interface', 'UI'), description: tr('Pages, composants, styles', 'Pages, components, styles') },
@@ -36,7 +36,7 @@ const CRITICAL_KEYWORDS = /(^|[-_/])(auth|authn|authz|login|session|sessions|sec
 
 const EXCLUDED = /(^|\/)(node_modules|vendor|\.git|\.diffboard|\.idea|\.vscode|\.next|\.turbo|\.cache)(\/|$)/;
 
-/** Chemins écartés de la détection : dépendances, outils, et dossiers de build à la racine du dépôt ou d'un paquet. */
+/** Paths excluded from detection: dependencies, tooling, and build folders at the repository or package root. */
 function excluder(paths: string[]): (p: string) => boolean {
   const roots = new Set(packageRoots(paths));
   return (p) => EXCLUDED.test(p) || isBuildOutput(p, roots);
@@ -52,7 +52,7 @@ export function guessLayer(dir: string): string {
   return 'domain';
 }
 
-/** Échappe les métacaractères picomatch d'un chemin littéral : `app/(groupe)`, `app/[param]`, `app/@slot`. */
+/** Escapes the picomatch metacharacters of a literal path: `app/(group)`, `app/[param]`, `app/@slot`. */
 export function escapeGlob(p: string): string {
   return p.replace(/[()[\]{}*?!+@]/g, '\\$&');
 }
@@ -66,7 +66,7 @@ function humanize(seg: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Répertoires des paquets d'un monorepo (npm/yarn/pnpm workspaces, lerna, go.work, cargo). */
+/** Package directories of a monorepo (npm/yarn/pnpm workspaces, lerna, go.work, cargo). */
 export function detectWorkspaces(paths: string[], read: (p: string) => string | undefined): string[] {
   const excluded = excluder(paths);
   const patterns: string[] = [];
@@ -178,7 +178,7 @@ export function detectMap(allPaths: string[], read: (p: string) => string | unde
       id,
       name,
       layer,
-      // Fichiers directs d'un répertoire contenant des sous-modules : on ne couvre que ce niveau.
+      // Direct files of a directory containing submodules: only this level is covered.
       paths: [isUnitRoot && candidates.some((o) => o !== c && o.dir.startsWith(c.dir ? c.dir + '/' : '')) ? (c.dir ? `${escapeGlob(c.dir)}/*` : '*') : `${escapeGlob(c.dir)}/**`],
       description: '',
     };
@@ -256,7 +256,7 @@ export function detectStack(paths: string[], read: (p: string) => string | undef
   return { languages, frameworks, databases, apis };
 }
 
-/** Sérialise la cartographie en YAML commenté (prêt à être enrichi par un humain ou un agent). */
+/** Serializes the map as commented YAML (ready to be enriched by a human or an agent). */
 export function renderMapYaml(map: ProjectMap, stack?: StackInfo): string {
   const header = [
     '# ─────────────────────────────────────────────────────────────────────────────',

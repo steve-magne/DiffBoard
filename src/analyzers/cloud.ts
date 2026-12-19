@@ -1,7 +1,7 @@
-// Vue « architecture cloud » des PR Terraform : chaque ressource créée, modifiée, renommée ou détruite au prochain
-// `apply`, rangée par service (AWS en priorité : Bedrock AgentCore, Lambda, S3, IAM…) et par stack, puis l'impact
-// propagé aux ressources qui la référencent et aux stacks qui appellent un module modifié (monorepo).
-// Lecture par regex et comptage d'accolades, sans `terraform plan` ni accès réseau : tout reste déterministe.
+// “Cloud architecture” view of Terraform PRs: every resource created, modified, renamed or destroyed at the next
+// `apply`, grouped by service (AWS first: Bedrock AgentCore, Lambda, S3, IAM…) and by stack, then the impact
+// propagated to the resources that reference it and to the stacks that call a modified module (monorepo).
+// Read with regex and brace counting, with no `terraform plan` nor network access: everything stays deterministic.
 
 import { posix } from 'node:path';
 import type { AnalysisContext } from '../context.js';
@@ -14,14 +14,14 @@ export interface TfBlock {
   key: string;
   type: string;
   label: string;
-  /** Corps sur une ligne (espaces fusionnés), pour comparer deux versions. */
+  /** Single-line body (whitespace merged), to compare two versions. */
   body: string;
-  /** Corps brut, pour les attributs et les références. */
+  /** Raw body, for the attributes and the references. */
   raw: string;
   line: number;
 }
 
-/** ponytail: blocs de premier niveau repérés par regex + comptage d'accolades (pas de parseur HCL). */
+/** ponytail: top-level blocks located by regex + brace counting (no HCL parser). */
 export function parseTerraform(text: string | undefined): { blocks: TfBlock[]; moved: Map<string, string> } {
   const blocks: TfBlock[] = [];
   const moved = new Map<string, string>();
@@ -37,7 +37,7 @@ export function parseTerraform(text: string | undefined): { blocks: TfBlock[]; m
     const raw = src.slice(m.index! + m[0].length, end);
     const body = raw.replace(/\s+/g, ' ').trim();
     if (m[1] === 'moved') {
-      // moved { from = aws_instance.old  to = aws_instance.new } : l'ancienne adresse n'est pas détruite.
+      // moved { from = aws_instance.old  to = aws_instance.new }: the old address is not destroyed.
       const from = /from\s*=\s*([\w.[\]"-]+)/.exec(body)?.[1];
       const to = /\bto\s*=\s*([\w.[\]"-]+)/.exec(body)?.[1];
       if (from) moved.set(from, to ?? '');
@@ -51,7 +51,7 @@ export function parseTerraform(text: string | undefined): { blocks: TfBlock[]; m
 
 // ───────────────────────────── services ─────────────────────────────
 
-/** Préfixe de type AWS (après `aws_` ou `awscc_`) → service. Le préfixe le plus long l'emporte. */
+/** AWS type prefix (after `aws_` or `awscc_`) → service. The longest prefix wins. */
 const AWS_SERVICES: Record<string, string> = {
   bedrockagentcore: 'Bedrock AgentCore', bedrockagent: 'Bedrock Agents', bedrock: 'Bedrock',
   sagemaker: 'SageMaker', kendra: 'Kendra', comprehend: 'Comprehend', lex: 'Lex', lexv2models: 'Lex', rekognition: 'Rekognition', transcribe: 'Transcribe', polly: 'Polly',
@@ -75,7 +75,7 @@ const AWS_SERVICES: Record<string, string> = {
   caller_identity: 'STS', region: 'AWS', partition: 'AWS', availability_zones: 'EC2',
 };
 
-/** Providers utilitaires : aucune ressource cloud derrière. */
+/** Utility providers: no cloud resource behind them. */
 const UTILITY = new Set(['random', 'null', 'terraform', 'local', 'tls', 'archive', 'time', 'external', 'http', 'template', 'cloudinit']);
 
 export function cloudService(type: string): { provider: string; service: string } {
@@ -92,7 +92,7 @@ export function cloudService(type: string): { provider: string; service: string 
   return { provider, service: `${provider} ${rest.split('_')[0]}`.trim() };
 }
 
-/** Ressources qui portent des données : leur destruction ou leur remplacement les perd (type sans préfixe provider). */
+/** Resources that carry data: destroying or replacing them loses it (type without provider prefix). */
 const STATEFUL =
   /^(s3_bucket|dynamodb_(global_)?table|db_instance|rds_(cluster|db_instance|db_cluster)|docdb_cluster|neptune_cluster|elasticache_(cluster|replication_group)|memorydb_cluster|redshift_cluster|opensearch_domain|elasticsearch_domain|opensearchserverless_collection|efs_file_system|fsx_\w+_file_system|ebs_volume|kms_key|secretsmanager_secret|cognito_user_pool|ecr_repository|kinesis_stream|sqs_queue|msk_cluster|backup_vault|cloudwatch_log_group|logs_log_group|glue_catalog_database|bedrockagentcore_memory|s3tables_table_bucket|s3vectors_vector_bucket)$/;
 
@@ -102,8 +102,8 @@ export function isStateful(type: string): boolean {
 }
 
 /**
- * Attributs dont la modification force le remplacement d'une ressource à données (provider aws).
- * ponytail: liste réduite aux cas sûrs ; `terraform plan` reste la référence (« must be replaced »).
+ * Attributes whose modification forces the replacement of a data-bearing resource (aws provider).
+ * ponytail: list limited to the safe cases; `terraform plan` remains the reference (“must be replaced”).
  */
 const FORCE_NEW: Record<string, string[]> = {
   aws_s3_bucket: ['bucket', 'bucket_prefix'],
@@ -122,12 +122,12 @@ const FORCE_NEW: Record<string, string[]> = {
   aws_cognito_user_pool: ['username_attributes', 'alias_attributes'],
 };
 
-// ───────────────────────────── attributs ─────────────────────────────
+// ───────────────────────────── attributes ─────────────────────────────
 
 const SENSITIVE = /pass(word|wd)?|secret|token|credential|private|api[_-]?key|auth|user_data/i;
 const MAX_VALUE = 60;
 
-/** Ligne sans commentaire, et sa version aux chaînes vidées (mêmes positions) pour compter les accolades. */
+/** Line without comment, and its version with strings emptied (same positions) to count the braces. */
 function codeOf(line: string): { text: string; code: string } {
   const blanked = line.replace(/"(?:[^"\\]|\\.)*"/g, (m) => `"${' '.repeat(m.length - 2)}"`);
   const cut = blanked.search(/#|\/\//);
@@ -135,9 +135,9 @@ function codeOf(line: string): { text: string; code: string } {
 }
 
 /**
- * Attributs et blocs imbriqués de premier niveau d'un corps de bloc → texte normalisé (commentaires retirés).
- * Blocs répétés (`ingress { }` ×2) : `ingress`, `ingress[1]`… ; `dynamic "x" { }` : `dynamic.x`.
- * ponytail: chaînes neutralisées pour compter les accolades ; un heredoc est lu jusqu'à son marqueur.
+ * Top-level attributes and nested blocks of a block body → normalized text (comments removed).
+ * Repeated blocks (`ingress { }` ×2): `ingress`, `ingress[1]`…; `dynamic "x" { }`: `dynamic.x`.
+ * ponytail: strings neutralized to count the braces; a heredoc is read up to its marker.
  */
 export function tfAttributes(raw: string): Map<string, string> {
   const out = new Map<string, string>();
@@ -179,7 +179,7 @@ export function tfAttributes(raw: string): Map<string, string> {
   return out;
 }
 
-/** Valeur courte d'un attribut `nom = valeur` ; rien pour un bloc, un heredoc ou un attribut sensible. */
+/** Short value of a `name = value` attribute; nothing for a block, a heredoc or a sensitive attribute. */
 function shortValue(name: string, text: string | undefined): string | undefined {
   if (!text || SENSITIVE.test(name)) return undefined;
   const m = /^[\w-]+\s*=\s*(.+)$/.exec(text);
@@ -200,7 +200,7 @@ export function attributeDiff(before: string, after: string): CloudAttribute[] {
   return out;
 }
 
-// ───────────────────────────── stacks et références ─────────────────────────────
+// ───────────────────────────── stacks and references ─────────────────────────────
 
 const dirOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const isTf = (p: string) => p.endsWith('.tf');
@@ -212,7 +212,7 @@ function addressOf(b: TfBlock): string | undefined {
   return undefined;
 }
 
-/** Adresses citées dans un corps : `aws_iam_role.x`, `data.aws_iam_policy_document.y`, `module.z`. */
+/** Addresses cited in a body: `aws_iam_role.x`, `data.aws_iam_policy_document.y`, `module.z`. */
 export function tfReferences(raw: string): Set<string> {
   const out = new Set<string>();
   for (const m of raw.matchAll(/(?<![\w.])(module\.[\w-]+|data\.[a-z][\w]*\.[\w-]+|[a-z][a-z0-9]*_\w+\.[\w-]+)/g)) out.add(m[1]);
@@ -246,7 +246,7 @@ function resource(address: string, loc: Located, dir: string, change: CloudResou
   return r;
 }
 
-/** Appels de modules locaux du dépôt (head) : dossier du module → appelants. */
+/** Local module calls of the repository (head): module folder → callers. */
 function moduleCallers(ctx: AnalysisContext): Map<string, { dir: string; address: string; loc: Located }[]> {
   const callers = new Map<string, { dir: string; address: string; loc: Located }[]>();
   for (const p of ctx.headPaths) {
@@ -266,7 +266,7 @@ function moduleCallers(ctx: AnalysisContext): Map<string, { dir: string; address
   return callers;
 }
 
-// ───────────────────────────── analyse ─────────────────────────────
+// ───────────────────────────── analysis ─────────────────────────────
 
 export function analyzeCloud(ctx: AnalysisContext, findings: Finding[]): CloudResult | undefined {
   const changed = ctx.files.filter((f) => !f.binary && /\.(tf|tfvars)$/.test(f.path) && !f.path.includes('/.terraform/'));
@@ -278,7 +278,7 @@ export function analyzeCloud(ctx: AnalysisContext, findings: Finding[]): CloudRe
     if (f.oldPath) direct.add(dirOf(f.oldPath));
   }
 
-  // Propagation par les appels de modules : un module modifié touche chaque stack qui l'appelle, de proche en proche.
+  // Propagation through module calls: a modified module touches every stack that calls it, step by step.
   const callers = moduleCallers(ctx);
   const reached = new Map<string, Set<string>>();
   const moduleImpact = new Map<string, Map<string, { loc: Located; via: Set<string> }>>();
@@ -314,7 +314,7 @@ export function analyzeCloud(ctx: AnalysisContext, findings: Finding[]): CloudRe
         }
         if (old.block.body === loc.block.body) continue;
         const attributes = attributeDiff(old.block.raw, loc.block.raw);
-        if (!attributes.length) continue; // commentaires ou mise en forme seulement
+        if (!attributes.length) continue; // comments or formatting only
         const r = resource(address, loc, dir, 'modified', { attributes });
         const forced = (FORCE_NEW[r.type] ?? []).filter((a) => attributes.some((x) => x.name === a && x.change !== 'added'));
         if (forced.length) {
@@ -339,12 +339,12 @@ export function analyzeCloud(ctx: AnalysisContext, findings: Finding[]): CloudRe
         touched.set(address, resource(address, loc, dir, 'removed', { line: undefined }));
       }
     }
-    // Appels de modules modifiés en aval : l'appel est impacté même si son bloc n'a pas changé.
+    // Modified module calls downstream: the call is impacted even if its block did not change.
     for (const [address, { loc, via }] of moduleImpact.get(dir) ?? []) {
       if (!touched.has(address) && head.blocks.has(address)) touched.set(address, resource(address, loc, dir, 'impacted', { via: [...via].sort(cmp) }));
     }
-    // Un niveau de références : ce qui cite une ressource changée dans la même stack.
-    // ponytail: pas de fermeture transitive ni de suivi des variables modifiées (var.x), `terraform plan` les donne.
+    // One level of references: what cites a changed resource in the same stack.
+    // ponytail: no transitive closure nor tracking of modified variables (var.x), `terraform plan` gives them.
     const sources = new Set(touched.keys());
     for (const [address, loc] of head.blocks) {
       if (touched.has(address)) continue;
@@ -359,7 +359,7 @@ export function analyzeCloud(ctx: AnalysisContext, findings: Finding[]): CloudRe
     .map((dir) => ({ dir: dir || '.', root: !callers.has(dir), direct: direct.has(dir), via: [...(reached.get(dir) ?? [])].map((d) => d || '.').sort(cmp) }))
     .sort((a, b) => cmp(a.dir, b.dir));
 
-  // Module partagé modifié : les stacks racines qui l'appliquent sont listées pour la revue.
+  // Modified shared module: the root stacks that apply it are listed for the review.
   for (const dir of [...direct].sort(cmp)) {
     if (!callers.has(dir)) continue;
     const roots = stacks.filter((s) => s.root && !s.direct && reachesFrom(dir, s.dir, callers)).map((s) => s.dir);

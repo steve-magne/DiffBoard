@@ -11,7 +11,7 @@ import { tr } from '../../../src/i18n.js';
 
 const ENGINE_LABEL: Record<DbEngine, string> = {
   sql: 'SQL', prisma: 'Prisma', rails: 'Rails', django: 'Django', knex: 'Knex', typeorm: 'TypeORM', drizzle: 'Drizzle',
-  sequelize: 'Sequelize', alembic: 'Alembic', other: 'Autre',
+  sequelize: 'Sequelize', alembic: 'Alembic', other: tr('Autre', 'Other'),
 };
 
 const DIALECT_LABEL = { postgresql: 'PostgreSQL', mysql: 'MySQL', sqlite: 'SQLite', unknown: '' } as const;
@@ -164,7 +164,7 @@ export function DatabaseTab({ report }: TabProps) {
   const [selected, setSelected] = useState<string | undefined>();
   const touched = db.tables.filter((t) => t.status !== 'unchanged');
   const shown = showContext ? db.tables : touched;
-  // Une même suppression peut figurer dans une migration ET dans le schéma ORM : on compte une fois.
+  // The same deletion may appear in a migration AND in the ORM schema: counted once.
   const norm = (s = '') => s.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '');
   const destructive = new Set(
     [...db.migrations, ...db.schemas].flatMap((m) => m.operations).filter((o) => o.destructive).map((o) => `${o.kind}:${norm(o.table)}:${norm(o.column)}`),
@@ -199,7 +199,7 @@ export function DatabaseTab({ report }: TabProps) {
       />
       {empty ? (
         <>
-          {/* Constats sans migration ni schéma : erreur d'analyseur notamment. */}
+          {/* Findings without migration nor schema: analyzer errors in particular. */}
           {attention}
           <Card>
             <Empty icon="database" title={tr('Aucun changement de base de données', 'No database change')}>

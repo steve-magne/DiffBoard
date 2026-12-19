@@ -1,9 +1,9 @@
 import type { ApiSpecChange } from '../../types/index.js';
 import { tr } from '../../i18n.js';
 
-// Diff de schémas GraphQL (SDL) par analyse lexicale. ponytail: pas de parseur GraphQL complet —
-// valeurs par défaut objets, directives sur les types et schémas répartis sur plusieurs fichiers
-// (`extend type` dans un autre fichier) ne sont pas suivis ; passer à `graphql-js` si besoin.
+// GraphQL (SDL) schema diff by lexical analysis. ponytail: no full GraphQL parser —
+// object default values, directives on types and schemas split over several files
+// (`extend type` in another file) are not followed; switch to `graphql-js` if needed.
 
 type Kind = 'type' | 'input' | 'interface' | 'enum' | 'union' | 'scalar';
 
@@ -21,7 +21,7 @@ interface GqlField {
 interface GqlType {
   kind: Kind;
   fields: Map<string, GqlField>;
-  /** Valeurs d'enum ou membres d'union. */
+  /** Enum values or union members. */
   values: Set<string>;
 }
 
@@ -65,7 +65,7 @@ export function parseGraphql(text: string): Map<string, GqlType> {
 
 const nonNull = (t: string) => t.endsWith('!');
 
-/** Changement de type compatible : non-null ajouté en sortie, retiré en entrée. */
+/** Compatible type change: non-null added on output, removed on input. */
 function safeTypeChange(from: string, to: string, input: boolean): boolean {
   return input ? from === `${to}!` : to === `${from}!`;
 }

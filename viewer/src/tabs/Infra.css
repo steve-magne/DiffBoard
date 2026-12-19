@@ -1,5 +1,5 @@
-/* Onglet « Infra & config » — classes préfixées `inf-`.
-   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base renforce le sélecteur. */
+/* “Infra & config” tab — classes prefixed `inf-`.
+   This file is loaded BEFORE styles.css: any override of a base class strengthens the selector. */
 
 .inf-plus { color: var(--c-added); }
 .inf-minus { color: var(--c-deleted); }
@@ -13,7 +13,7 @@
 .inf-strip-item .v { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.028em; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .inf-strip-item .h { color: var(--muted); font-size: 0.75rem; }
 
-/* ── Catégories ── */
+/* ── Categories ── */
 .inf-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 16px; align-items: start; }
 .inf-group-title { display: inline-flex; align-items: center; gap: 8px; }
 .inf-group-title svg { color: var(--muted); }
@@ -27,7 +27,7 @@
 .inf-item-flags { flex: none; gap: 5px; }
 .inf-nofacts { margin: 0; }
 
-/* ── Faits (avant → après) ── */
+/* ── Facts (before → after) ── */
 .inf-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .inf-fact { display: grid; grid-template-columns: 14px minmax(0, max-content) minmax(0, 1fr); align-items: baseline; gap: 0 8px; line-height: 1.5; }
 .inf-sign { font: 600 12px/1.5 var(--mono); text-align: center; color: var(--muted); }

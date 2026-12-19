@@ -73,10 +73,10 @@ describe('analyzeUi — Next.js App Router', () => {
     'app/new/page.tsx': 'export default function New() { return null; }\n',
   };
 
-  it('détecte les routes, leurs statuts et ce qui les impacte', async () => {
+  it('detects routes, their statuses and what impacts them', async () => {
     const ui = await analyzeUi(makeContext(base, head));
     expect(ui.frameworks).toEqual(['Next.js', 'React']);
-    // Groupes « (shop) » et slots « @modal » retirés, segments dynamiques conservés, API et dossiers privés ignorés.
+    // “(shop)” groups and “@modal” slots removed, dynamic segments kept, API and private folders ignored.
     expect(statuses(ui)).toEqual({
       '/': 'impacted',
       '/blog/[...slug]': 'impacted',
@@ -90,12 +90,12 @@ describe('analyzeUi — Next.js App Router', () => {
     const r = routeMap(ui);
     expect(r['/'].via).toEqual(['components/ProductCard.tsx', 'components/PriceTag.tsx', 'styles/globals.css']);
     expect(r['/products/[id]'].file).toBe('app/(shop)/products/[id]/page.tsx');
-    // La feuille globale est importée par le layout racine : toutes les pages sont concernées.
+    // The global stylesheet is imported by the root layout: every page is concerned.
     expect(r['/blog/[...slug]'].via).toEqual(['styles/globals.css']);
     expect(r['/old'].via).toEqual([]);
   });
 
-  it('décrit les composants et les props ajoutées / retirées', async () => {
+  it('describes components and added / removed props', async () => {
     const ui = await analyzeUi(makeContext(base, head));
     expect(ui.components.map((c) => [c.name, c.status, c.propsAdded, c.propsRemoved, c.usedBy])).toEqual([
       ['PriceTag', 'modified', ['discount'], [], ['/', '/products/[id]']],
@@ -103,7 +103,7 @@ describe('analyzeUi — Next.js App Router', () => {
     ]);
   });
 
-  it('extrait les variables CSS modifiées et produit des constats utiles', async () => {
+  it('extracts changed CSS variables and produces useful findings', async () => {
     const ui = await analyzeUi(makeContext(base, head));
     expect(ui.styles).toHaveLength(1);
     expect(ui.styles[0].selectors).toEqual([':root']);
@@ -119,21 +119,21 @@ describe('analyzeUi — Next.js App Router', () => {
       'warning ui.route-deleted:/old',
     ]);
     const token = ui.findings.find((f) => f.id === 'ui.global-token:styles/globals.css')!;
-    expect(token.title).toBe('Variable CSS globale modifiée : --color-primary');
-    expect(token.detail).toContain('--color-primary : #2563eb → #7c3aed');
+    expect(token.title).toBe('Global CSS variable changed: --color-primary');
+    expect(token.detail).toContain('--color-primary: #2563eb → #7c3aed');
     expect(token.line).toBe(2);
   });
 
-  it('un layout modifié impacte uniquement les routes de son dossier', async () => {
+  it('a changed layout only impacts the routes of its folder', async () => {
     const ui = await analyzeUi(
       makeContext(base, { 'app/dashboard/layout.tsx': 'export default function DashLayout({ children }) { return <main>{children}</main>; }\n' }),
     );
     expect(statuses(ui)).toEqual({ '/dashboard': 'impacted', '/dashboard/stats': 'impacted' });
     expect(routeMap(ui)['/dashboard'].via).toEqual(['app/dashboard/layout.tsx']);
-    expect(ui.components).toEqual([]); // un layout n'est pas listé comme composant
+    expect(ui.components).toEqual([]); // a layout is not listed as a component
   });
 
-  it('est déterministe', async () => {
+  it('is deterministic', async () => {
     const a = await analyzeUi(makeContext(base, head));
     const b = await analyzeUi(makeContext(base, head));
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
@@ -143,7 +143,7 @@ describe('analyzeUi — Next.js App Router', () => {
 // ───────────────────────────── Autres conventions ─────────────────────────────
 
 describe('analyzeUi — conventions de routage', () => {
-  it('Next.js Pages Router : _app enveloppe les pages, api/ et _document ignorés', async () => {
+  it('Next.js Pages Router: _app wraps the pages, api/ and _document ignored', async () => {
     const files: Files = {
       'package.json': pkg({ next: '14.0.0' }),
       'src/pages/_app.tsx': 'export default function App({ Component }) { return <Component />; }\n',
@@ -157,7 +157,7 @@ describe('analyzeUi — conventions de routage', () => {
     expect(statuses(ui)).toEqual({ '/': 'impacted', '/blog/[slug]': 'impacted' });
   });
 
-  it('SvelteKit : +page.svelte, groupes et matchers de paramètres', async () => {
+  it('SvelteKit: +page.svelte, groups and parameter matchers', async () => {
     const files: Files = {
       'package.json': pkg({ '@sveltejs/kit': '2.0.0', svelte: '5.0.0' }),
       'src/routes/+page.svelte': '<h1>Accueil</h1>\n',
@@ -168,17 +168,17 @@ describe('analyzeUi — conventions de routage', () => {
     const ui = await analyzeUi(
       makeContext(files, {
         'src/lib/Button.svelte': '<script>\n  export let text;\n  export let kind = "primary";\n</script>\n<button class={kind}>{text}</button>\n',
-        'src/routes/about/+page.svelte': '<h1>À propos</h1>\n',
+        'src/routes/about/+page.svelte': '<h1>About</h1>\n',
       }),
     );
     expect(ui.frameworks).toContain('SvelteKit');
     expect(statuses(ui)).toEqual({ '/about': 'added', '/settings': 'impacted' });
     expect(ui.components.map((c) => [c.name, c.propsAdded, c.propsRemoved, c.usedBy])).toEqual([['Button', ['kind', 'text'], ['label'], ['/settings']]]);
-    // Sans import ailleurs que dans la page, les props retirées restent un avertissement (la page l'utilise).
+    // Without an import elsewhere than in the page, removed props remain a warning (the page uses it).
     expect(ui.findings.map((f) => f.id)).toContain('ui.props-removed:src/lib/Button.svelte#Button');
   });
 
-  it('Nuxt : pages/*.vue (Nuxt 2 et 3) et defineProps', async () => {
+  it('Nuxt: pages/*.vue (Nuxt 2 and 3) and defineProps', async () => {
     const files: Files = {
       'package.json': pkg({ nuxt: '3.0.0', vue: '3.0.0' }),
       'pages/index.vue': '<template><div /></template>\n',
@@ -197,7 +197,7 @@ describe('analyzeUi — conventions de routage', () => {
     expect(ui.components.map((c) => [c.name, c.propsAdded, c.propsRemoved])).toEqual([['UserCard', ['avatar'], ['age']]]);
   });
 
-  it('Astro : src/pages, fichiers « _ » ignorés', async () => {
+  it('Astro: src/pages, “_” files ignored', async () => {
     const files: Files = {
       'package.json': pkg({ astro: '4.0.0' }),
       'src/pages/index.astro': '---\n---\n<h1>Hi</h1>\n',
@@ -208,7 +208,7 @@ describe('analyzeUi — conventions de routage', () => {
     expect(statuses(ui)).toEqual({ '/blog/[slug]': 'modified' });
   });
 
-  it('Remix : routes « plates » et routes imbriquées', async () => {
+  it('Remix: “flat” routes and nested routes', async () => {
     const files: Files = {
       'package.json': pkg({ '@remix-run/react': '2.0.0', react: '18.0.0' }),
       'app/root.tsx': 'export default function Root() { return null; }\n',
@@ -218,11 +218,11 @@ describe('analyzeUi — conventions de routage', () => {
       'app/routes/_auth.login.tsx': 'export default function Login() { return null; }\n',
     };
     const ui = await analyzeUi(makeContext(files, { 'app/routes/posts.tsx': 'export default function Posts() { return <main />; }\n' }));
-    // posts.tsx est la page /posts et le layout de /posts/:id.
+    // posts.tsx is the /posts page and the layout of /posts/:id.
     expect(statuses(ui)).toEqual({ '/posts': 'modified', '/posts/:id': 'impacted' });
   });
 
-  it('React Router : routes déclarées dans le code (JSX et objets)', async () => {
+  it('React Router: routes declared in code (JSX and objects)', async () => {
     const files: Files = {
       'package.json': pkg({ react: '18.0.0', 'react-router-dom': '6.0.0' }),
       'src/App.tsx': lines(
@@ -246,10 +246,10 @@ describe('analyzeUi — conventions de routage', () => {
     ]);
   });
 
-  it('site statique : pages HTML et feuilles de style référencées', async () => {
+  it('static site: HTML pages and referenced stylesheets', async () => {
     const files: Files = {
       'index.html': '<link rel="stylesheet" href="css/site.css"><h1>Accueil</h1>\n',
-      'about/index.html': '<link rel="stylesheet" href="/css/site.css"><h1>À propos</h1>\n',
+      'about/index.html': '<link rel="stylesheet" href="/css/site.css"><h1>About</h1>\n',
       'contact.html': '<h1>Contact</h1>\n',
       'css/site.css': 'h1 { color: red; }\n',
       'docs/guide.html': '<p>doc</p>\n',
@@ -259,7 +259,7 @@ describe('analyzeUi — conventions de routage', () => {
     expect(ui.styles[0]).toMatchObject({ file: 'css/site.css', selectors: ['h1'], usedBy: ['/', '/about'] });
   });
 
-  it('monorepo : une route par application, même quand deux apps servent la même URL', async () => {
+  it('monorepo: one route per application, even when two apps serve the same URL', async () => {
     const page = (name: string, button = false) =>
       (button ? "import { Button } from '../../../packages/ui/Button';\n" : '') + `export default function ${name}() { return ${button ? '<Button />' : 'null'}; }\n`;
     const files: Files = {
@@ -285,12 +285,12 @@ describe('analyzeUi — conventions de routage', () => {
     ]);
     expect(ui.components.map((c) => [c.name, c.usedBy])).toEqual([['Button', ['apps/admin:/']]]);
     expect(ui.findings.map((f) => f.id)).toContain('ui.route-deleted:apps/admin:/settings');
-    // Hors monorepo, aucune route ne porte d'application.
+    // Outside a monorepo, no route carries an application.
     const single = await analyzeUi(makeContext({ 'package.json': pkg({ next: '15.0.0' }), 'app/page.tsx': page('Home') }, { 'app/page.tsx': page('Home2') }));
     expect(single.routes.map((r) => 'app' in r)).toEqual([false]);
   });
 
-  it('tri par unités de code, indépendant de la locale (majuscules avant minuscules)', async () => {
+  it('sort by code units, locale-independent (uppercase before lowercase)', async () => {
     const files: Files = {
       'styles/app.css': 'a { color: red; }\n',
       'styles/Button.css': 'b { color: red; }\n',
@@ -304,7 +304,7 @@ describe('analyzeUi — conventions de routage', () => {
     expect(ui.components.map((c) => c.file)).toEqual(['components/Card.tsx', 'components/badge.tsx']);
   });
 
-  it('ignore proprement les contenus invalides', async () => {
+  it('cleanly ignores invalid contents', async () => {
     const files: Files = {
       'package.json': '{ invalide',
       'app/page.tsx': 'export default function Home( { return <div>; \n',
@@ -321,7 +321,7 @@ describe('analyzeUi — conventions de routage', () => {
 
 describe('propsOf', () => {
   it.each([
-    ['déstructuration typée', 'export function A({ a, b = 1, ...rest }: { a: string; b?: number }) {}', ['a', 'b']],
+    ['typed destructuring', 'export function A({ a, b = 1, ...rest }: { a: string; b?: number }) {}', ['a', 'b']],
     ['interface XxxProps', 'interface AProps { x: string; "data-id"?: string; onClick(): void }\nexport const A = (props: AProps) => null;', ['data-id', 'onClick', 'x']],
     ['React.FC<Props>', 'type Props = { size: number };\nexport const A: React.FC<Props> = ({ size }) => null;', ['size']],
     ['forwardRef', 'type P = { label: string };\nexport const A = forwardRef<HTMLButtonElement, P>(function A(props, ref) { return null; });', ['label']],
@@ -330,19 +330,19 @@ describe('propsOf', () => {
     expect(propsOf('A.tsx', src, 'A')).toEqual(expected);
   });
 
-  it('Vue (options) et Svelte 5 ($props)', () => {
+  it('Vue (options) and Svelte 5 ($props)', () => {
     expect(propsOf('A.vue', "<script>export default { props: ['a', 'b'] }</script>", 'A')).toEqual(['a', 'b']);
     expect(propsOf('A.vue', '<script setup>defineProps({ msg: String, count: { type: Number } })</script>', 'A')).toEqual(['count', 'msg']);
     expect(propsOf('A.svelte', '<script>\n  let { x, y = 2 } = $props();\n</script>', 'A')).toEqual(['x', 'y']);
   });
 
-  it('props inconnues → undefined (pas de faux positif)', () => {
+  it('unknown props → undefined (no false positive)', () => {
     expect(propsOf('A.tsx', 'export const A = withStyles(Base);', 'A')).toBeUndefined();
   });
 });
 
 describe('CSS / SCSS', () => {
-  it('résout l’imbrication SCSS et les lignes des blocs', () => {
+  it('resolves SCSS nesting and block lines', () => {
     const src = lines('.card {', '  color: red;', '  &:hover { color: blue; }', '  .title {', '    font-weight: 600;', '  }', '}', '@media (max-width: 600px) {', '  .card { padding: 0; }', '}');
     const blocks = cssBlocks(src, 'scss').map((b) => [b.full, b.start, b.end]);
     expect(blocks).toEqual([
@@ -354,7 +354,7 @@ describe('CSS / SCSS', () => {
     ]);
   });
 
-  it('variables CSS par portée et variables SCSS', () => {
+  it('CSS variables per scope and SCSS variables', () => {
     const src = lines('$space: 4px;', ':root { --a: 1px; --b: red }', '[data-theme=dark] { --b: blue; }', '/* --c: 2px; */');
     const tokens = [...cssTokens(src, 'scss').values()].map((t) => [t.name, t.scope, t.value]);
     expect(tokens).toEqual([
@@ -365,7 +365,7 @@ describe('CSS / SCSS', () => {
     ]);
   });
 
-  it('variable CSS retirée : un nom plus long (--x-dark) n’est pas une utilisation de --x', async () => {
+  it('removed CSS variable: a longer name (--x-dark) is not a usage of --x', async () => {
     const root = (...decls: string[]) => lines(':root {', ...decls, '}');
     const base: Files = {
       'styles/globals.css': root('  --color-primary: #2563eb;', '  --color-primary-dark: #1e40af;'),
@@ -373,12 +373,12 @@ describe('CSS / SCSS', () => {
     };
     const head: Files = { 'styles/globals.css': root('  --color-primary-dark: #1e40af;') };
     const detail = async (extra: Files) => (await analyzeUi(makeContext({ ...base, ...extra }, head))).findings.find((f) => f.id === 'ui.global-token:styles/globals.css')?.detail;
-    expect(await detail({})).toContain('--color-primary : #2563eb → supprimée');
-    expect(await detail({})).not.toContain('encore utilisée');
-    expect(await detail({ 'components/Card.module.css': '.card { border-color: var( --color-primary, red); }\n' })).toContain('--color-primary est encore utilisée dans 1 fichier.');
+    expect(await detail({})).toContain('--color-primary: #2563eb → removed');
+    expect(await detail({})).not.toContain('still used');
+    expect(await detail({ 'components/Card.module.css': '.card { border-color: var( --color-primary, red); }\n' })).toContain('--color-primary is still used in 1 file.');
   });
 
-  it('sélecteurs touchés (base et head) dans une PR', async () => {
+  it('touched selectors (base and head) in a PR', async () => {
     const ui = await analyzeUi(
       makeContext(
         { 'src/app.scss': lines('$gap: 4px;', '.nav {', '  display: flex;', '  a { color: red; }', '}', '.old { margin: 0; }') },
@@ -392,7 +392,7 @@ describe('CSS / SCSS', () => {
   });
 });
 
-// ───────────────────────────── Routes à capturer ─────────────────────────────
+// ───────────────────────────── Routes to capture ─────────────────────────────
 
 describe('routesToCapture', () => {
   const r = (route: string, status: UiRoute['status'], via = 0): UiRoute => ({ route, file: 'x', status, via: Array.from({ length: via }, (_, i) => `f${i}`) });
@@ -406,16 +406,16 @@ describe('routesToCapture', () => {
   };
   const config: UiCaptureConfig = { ...DEFAULT_CONFIG.ui, params: { slug: 'demo' } };
 
-  it('modifiées d’abord, puis impactées par nombre de causes ; paramètres substitués ; sans doublon', () => {
+  it('changed first, then impacted by number of causes; parameters substituted; no duplicates', () => {
     expect(routesToCapture(ui, config)).toEqual(['/', '/b/1', '/d/demo', '/a']);
   });
 
-  it('respecte maxRoutes et config.routes', () => {
+  it('respects maxRoutes and config.routes', () => {
     expect(routesToCapture(ui, { ...config, maxRoutes: 2 })).toEqual(['/', '/b/1']);
     expect(routesToCapture(ui, { ...config, routes: ['/x/[slug]', '/y'] })).toEqual(['/x/demo', '/y']);
   });
 
-  it('monorepo : URL dédoublonnées quel que soit l’application, ordre déterministe', () => {
+  it('monorepo: URLs deduplicated whatever the application, deterministic order', () => {
     const app = (route: string, a: string): UiRoute => ({ ...r(route, 'modified'), app: a });
     const routes = [app('/settings', 'apps/web'), app('/', 'apps/web'), app('/settings', 'apps/admin'), r('/x', 'impacted', 1)];
     expect(routesToCapture({ routes }, config)).toEqual(['/', '/settings', '/x']);
@@ -429,7 +429,7 @@ describe('routesToCapture', () => {
 
 // ───────────────────────────── Diff visuel ─────────────────────────────
 
-/** PNG blanc de `w`×`h` avec des rectangles noirs. */
+/** White `w`×`h` PNG with black rectangles. */
 function png(w: number, h: number, rects: [number, number, number, number][] = []): Buffer {
   const img = new PNG({ width: w, height: h });
   img.data.fill(255);
@@ -445,16 +445,16 @@ function png(w: number, h: number, rects: [number, number, number, number][] = [
 }
 
 describe('compareImages', () => {
-  it('images identiques → aucune différence', () => {
+  it('identical images → no difference', () => {
     const d = compareImages(png(64, 48, [[10, 10, 8, 8]]), png(64, 48, [[10, 10, 8, 8]]), { threshold: 0.1 });
     expect(d).toMatchObject({ width: 64, height: 48, diffPixels: 0, mismatch: 0, regions: [] });
   });
 
-  it('localise les zones différentes', () => {
+  it('locates differing areas', () => {
     const d = compareImages(png(200, 100), png(200, 100, [[20, 20, 10, 10], [150, 60, 20, 20]]), { threshold: 0.1 });
     expect(d.diffPixels).toBe(500);
     expect(d.mismatch).toBeCloseTo(500 / 20000);
-    // Deux zones éloignées, alignées sur la grille de 16 px avec une marge de 4 px.
+    // Two distant areas, aligned on the 16 px grid with a 4 px margin.
     expect(d.regions).toEqual([
       { x: 12, y: 12, w: 24, h: 24 },
       { x: 140, y: 44, w: 40, h: 40 },
@@ -462,7 +462,7 @@ describe('compareImages', () => {
     expect(PNG.sync.read(d.diffPng).width).toBe(200);
   });
 
-  it('tailles différentes : la plus petite image est complétée en blanc', () => {
+  it('different sizes: the smaller image is padded with white', () => {
     const d = compareImages(png(100, 50), png(100, 80, [[0, 60, 100, 20]]), { threshold: 0.1 });
     expect([d.width, d.height, d.diffPixels]).toEqual([100, 80, 2000]);
     expect(d.regions).toHaveLength(1);
@@ -476,10 +476,10 @@ describe('findRegions', () => {
     return m;
   };
 
-  it('fusionne les zones proches et plafonne le nombre de zones', () => {
-    // Deux points dans des cellules voisines → une seule zone.
+  it('merges close areas and caps the number of areas', () => {
+    // Two points in neighboring cells → a single area.
     expect(findRegions(mask(64, 64, [[1, 1], [17, 1]]), 64, 64, { margin: 0 })).toEqual([{ x: 0, y: 0, w: 32, h: 16 }]);
-    // 64 points éparpillés, 5 zones max → regroupement par dilatation.
+    // 64 scattered points, 5 areas max → grouping by dilation.
     const pts: [number, number][] = [];
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) pts.push([x * 40, y * 40]);
     const regions = findRegions(mask(320, 320, pts), 320, 320, { maxRegions: 5 });
@@ -488,7 +488,7 @@ describe('findRegions', () => {
   });
 });
 
-// ───────────────────────────── Captures dans le rapport ─────────────────────────────
+// ───────────────────────────── Screenshots in the report ─────────────────────────────
 
 describe('analyzeUi — captures', () => {
   function shotsDir(entries: { route: string; viewport?: string; img?: Buffer; error?: string }[]): string {
@@ -504,7 +504,7 @@ describe('analyzeUi — captures', () => {
     return dir;
   }
 
-  it('apparie base et head, écrit les images et classe chaque capture', async () => {
+  it('matches base and head, writes images and ranks each screenshot', async () => {
     const ctx = makeContext({ 'index.html': '<h1>a</h1>\n' }, { 'index.html': '<h1>b</h1>\n' });
     ctx.options.outDir = tempDir();
     ctx.options.shotsBase = shotsDir([
@@ -526,13 +526,13 @@ describe('analyzeUi — captures', () => {
       ['gone@desktop', 'removed', 0, 'shots/gone@desktop.base.png', undefined, undefined, 'HTTP 500'],
       ['same@desktop', 'unchanged', 0, 'shots/same@desktop.base.png', 'shots/same@desktop.head.png', undefined, undefined],
     ]);
-    expect(ui.screenshots[0].regions).toEqual([{ x: 0, y: 0, w: 52, h: 52 }]); // cellules 0 à 2, marge de 4 px
+    expect(ui.screenshots[0].regions).toEqual([{ x: 0, y: 0, w: 52, h: 52 }]); // cells 0 to 2, 4 px margin
     expect(ui.screenshots[1]).toMatchObject({ width: 100, height: 60 });
     for (const s of ui.screenshots) for (const f of [s.base, s.head, s.diff]) if (f) expect(existsSync(path.join(ctx.options.outDir!, f))).toBe(true);
     expect(ui.findings.map((f) => `${f.severity} ${f.id}`).sort()).toEqual(['info ui.shot-diff:/', 'warning ui.shot-error:/gone']);
   });
 
-  it('une petite différence réelle (un prix) suffit pour « changée » ; quelques pixels isolés restent du bruit', async () => {
+  it('a small real difference (a price) is enough for “changed”; a few isolated pixels remain noise', async () => {
     const ctx = makeContext({ 'index.html': '<h1>a</h1>\n' }, { 'index.html': '<h1>b</h1>\n' });
     ctx.options.outDir = tempDir();
     ctx.options.shotsBase = shotsDir([{ route: '/pricing', img: png(1280, 800) }, { route: '/noise', img: png(1280, 800) }]);
@@ -545,10 +545,10 @@ describe('analyzeUi — captures', () => {
       ['/pricing', 'changed', 0.000410, 1, 'shots/pricing@desktop.diff.png'],
       ['/noise', 'unchanged', 0.000009, 0, undefined],
     ]);
-    expect(ui.findings).toEqual([]); // sous 5 % : pas de constat « rendu très différent »
+    expect(ui.findings).toEqual([]); // below 5%: no “very different rendering” finding
   });
 
-  it('capture en échec : silencieuse pour une page supprimée, signalée si une autre app du monorepo sert encore l’URL', async () => {
+  it('failed capture: silent for a removed page, reported if another monorepo app still serves the URL', async () => {
     const page = (name: string) => `export default function ${name}() { return null; }\n`;
     const run = async (files: Files, head: Files) => {
       const ctx = makeContext({ 'package.json': pkg({ next: '15.0.0' }), ...files }, head);
@@ -562,10 +562,10 @@ describe('analyzeUi — captures', () => {
     expect((await run(mono, { 'apps/admin/app/settings/page.tsx': null })).sort()).toEqual(['ui.route-deleted:apps/admin:/settings', 'ui.shot-error:/settings']);
   });
 
-  it('manifeste absent ou invalide : constat informatif, pas d’échec', async () => {
+  it('missing or invalid manifest: informative finding, no failure', async () => {
     const ctx = makeContext({ 'index.html': '<h1>a</h1>\n' }, { 'index.html': '<h1>b</h1>\n' });
     const bad = tempDir();
-    writeFileSync(path.join(bad, 'manifest.json'), '{ pas du json');
+    writeFileSync(path.join(bad, 'manifest.json'), '{ not json');
     ctx.options.shotsBase = bad;
     ctx.options.shotsHead = shotsDir([{ route: '/', img: png(10, 10) }]);
     ctx.options.outDir = tempDir();
@@ -578,13 +578,13 @@ describe('analyzeUi — captures', () => {
 // ───────────────────────────── Capture Playwright ─────────────────────────────
 
 describe('capture', () => {
-  it('freezeCss masque chaque sélecteur séparément', () => {
+  it('freezeCss masks each selector separately', () => {
     expect(freezeCss(['.clock', ' ', '#ad']).split('\n').slice(1)).toEqual(['.clock { visibility: hidden !important; }', '#ad { visibility: hidden !important; }']);
     expect(routeSlug('/products/[id]?x=1')).toBe('products-id-x-1');
     expect(routeSlug('/')).toBe('index');
   });
 
-  it('capture des pages réelles (navigateur local requis)', async (t) => {
+  it('captures real pages (local browser required)', async (t) => {
     const page = `<!doctype html><html><body style="margin:0;background:#fff">
       <div class="clock" style="position:absolute;left:0;top:0;width:40px;height:40px;background:#000"></div>
       <div style="position:absolute;left:100px;top:0;width:40px;height:40px;background:#000;animation:spin 2s infinite"></div>
@@ -603,27 +603,27 @@ describe('capture', () => {
       manifest = await capture({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, routes: ['/missing', '/', '/tall', '/Z', '/'], outDir, config });
     } catch (err) {
       const msg = String((err as Error).message);
-      if (/Playwright est requis|Aucun navigateur disponible/.test(msg)) return t.skip(`capture ignorée : ${msg}`);
+      if (/Playwright (est requis|is required)|No browser available/.test(msg)) return t.skip(`capture skipped: ${msg}`);
       throw err;
     } finally {
       server.close();
     }
-    // Ordre par unités de code (« /Z » avant « /missing »), indépendant de la locale.
+    // Order by code units (“/Z” before “/missing”), locale-independent.
     expect(manifest.entries.map((e) => [e.route, e.file, e.error])).toEqual([
       ['/', 'index@desktop.png', undefined],
       ['/Z', 'Z@desktop.png', 'HTTP 404'],
       ['/missing', 'missing@desktop.png', 'HTTP 404'],
       ['/tall', 'tall@desktop.png', undefined],
     ]);
-    expect(manifest.entries[3]).toMatchObject({ width: 320, height: 10_000 }); // pleine page plafonnée
+    expect(manifest.entries[3]).toMatchObject({ width: 320, height: 10_000 }); // capped full page
     const saved: CaptureManifest = JSON.parse(readFileSync(path.join(outDir, 'manifest.json'), 'utf8'));
     expect(saved).toEqual(manifest);
     const img = PNG.sync.read(readFileSync(path.join(outDir, 'index@desktop.png')));
     expect([img.width, img.height]).toEqual([320, 600]); // pleine page
     expect(manifest.entries[0]).toMatchObject({ width: 320, height: 600 });
     const px = (x: number, y: number) => img.data[(y * img.width + x) * 4];
-    expect(px(20, 20)).toBe(255); // .clock masqué
-    expect(px(120, 20)).toBe(0); // élément visible, animation figée
+    expect(px(20, 20)).toBe(255); // .clock masked
+    expect(px(120, 20)).toBe(0); // visible element, frozen animation
     expect(existsSync(path.join(outDir, 'missing@desktop.png'))).toBe(false);
   }, 60_000);
 });
@@ -633,7 +633,7 @@ describe('diffboard capture (CLI)', () => {
   const CLI = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
   const run = promisify(execFile);
 
-  it('ui.params et ui.maxRoutes s’appliquent aussi à ui.routes et --routes (navigateur local requis)', async (t) => {
+  it('ui.params and ui.maxRoutes also apply to ui.routes and --routes (local browser required)', async (t) => {
     const server = http.createServer((_req, res) => {
       res.writeHead(200, { 'content-type': 'text/html' });
       res.end('<p>ok</p>');
@@ -660,7 +660,7 @@ describe('diffboard capture (CLI)', () => {
       expect(await captured('from-flag', '--routes', '/x/[id],/y,/z')).toEqual(['/x/42', '/y']);
     } catch (err) {
       const msg = String((err as { stderr?: string }).stderr ?? (err as Error).message);
-      if (/Playwright est requis|Aucun navigateur disponible/.test(msg)) return t.skip(`capture ignorée : ${msg}`);
+      if (/Playwright (est requis|is required)|No browser available/.test(msg)) return t.skip(`capture skipped: ${msg}`);
       throw err;
     } finally {
       server.close();
@@ -668,12 +668,12 @@ describe('diffboard capture (CLI)', () => {
   }, 60_000);
 });
 
-// ───────────────────────────── Onglet Interface (logique pure du viewer) ─────────────────────────────
+// ───────────────────────────── UI tab (pure viewer logic) ─────────────────────────────
 
-describe('viewer — modèle de l’onglet Interface', () => {
+describe('viewer — UI tab model', () => {
   const route = (r: string, status: UiRoute['status'] = 'modified'): UiRoute => ({ route: r, file: 'x', status, via: [] });
 
-  it('routeTree : un nœud par segment, dossiers intermédiaires conservés, ordre stable', () => {
+  it('routeTree: one node per segment, intermediate folders kept, stable order', () => {
     const rows = routeTree([route('/products/[id]'), route('/'), route('/admin/users/:id', 'impacted')]);
     expect(rows.map((r) => [r.path, r.label, r.depth, r.route?.status])).toEqual([
       ['/', '/', 0, 'modified'],
@@ -685,7 +685,7 @@ describe('viewer — modèle de l’onglet Interface', () => {
     ]);
   });
 
-  it('routeMatches : retrouve la capture d’une route dynamique', () => {
+  it('routeMatches: finds the screenshot of a dynamic route', () => {
     expect(routeMatches('/products/[id]', '/products/1')).toBe(true);
     expect(routeMatches('/users/:id?', '/users/42')).toBe(true);
     expect(routeMatches('/blog/[...slug]', '/blog/2024/hello')).toBe(true);
@@ -693,23 +693,23 @@ describe('viewer — modèle de l’onglet Interface', () => {
     expect(routeMatches('/products/', '/products')).toBe(true);
     expect(routeMatches('/products/[id]', '/products')).toBe(false);
     expect(routeMatches('/products/[id]', '/products/1/edit')).toBe(false);
-    expect(routeMatches('/a.b', '/axb')).toBe(false); // caractères spéciaux échappés
+    expect(routeMatches('/a.b', '/axb')).toBe(false); // special characters escaped
     expect(routeMatches('/x/[oops', '/x/1')).toBe(false);
   });
 
-  it('vignettes : proportion par viewport et décalage vers la première zone', () => {
+  it('thumbnails: proportion per viewport and offset to the first area', () => {
     expect(thumbAspect([{ width: 1280, height: 800 }, { width: 1280, height: 3000 }])).toBe(1.6);
     expect(thumbAspect([{ width: 390, height: 1200 }])).toBe(0.75);
     expect(thumbAspect([{ width: 0, height: 0 }])).toBeCloseTo(4 / 3);
-    // Page de 1000×4000, vignette 1:1 (25 % visibles), zone à 2000 px → défilement juste au-dessus de la zone.
+    // 1000×4000 page, 1:1 thumbnail (25% visible), area at 2000 px → scroll just above the area.
     expect(thumbOffset({ width: 1000, height: 4000, regions: [{ x: 0, y: 2000, w: 10, h: 10 }] }, 1)).toBeCloseTo(46.25);
     expect(thumbOffset({ width: 1000, height: 500, regions: [{ x: 0, y: 400, w: 10, h: 10 }] }, 1)).toBe(0);
   });
 
-  it('formats et zoom', () => {
-    expect([fmtMismatch(0), fmtMismatch(0.00001), fmtMismatch(0.0123), fmtMismatch(0.5)]).toEqual(['0 %', '< 0,01 %', '1,23 %', '50 %']);
+  it('formats and zoom', () => {
+    expect([fmtMismatch(0), fmtMismatch(0.00001), fmtMismatch(0.0123), fmtMismatch(0.5)]).toEqual(['0%', '< 0.01%', '1.23%', '50%']);
     expect([isColor('#7c3aed'), isColor('oklch(0.7 0.1 200)'), isColor('8px'), isColor('var(--x)'), isColor('inherit')]).toEqual([true, true, false, false, false]);
-    expect(zoomFor({ x: 0, y: 0, w: 100, h: 20 }, 1200, 800, 0.5)).toBe(3); // plafonné
-    expect(zoomFor({ x: 0, y: 0, w: 2000, h: 2000 }, 1200, 800, 0.5)).toBe(0.5); // jamais en dessous de l’ajustement
+    expect(zoomFor({ x: 0, y: 0, w: 100, h: 20 }, 1200, 800, 0.5)).toBe(3); // capped
+    expect(zoomFor({ x: 0, y: 0, w: 2000, h: 2000 }, 1200, 800, 0.5)).toBe(0.5); // never below the fit
   });
 });

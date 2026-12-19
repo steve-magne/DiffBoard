@@ -1,10 +1,10 @@
 import { parseJsonc } from '../../graph/imports.js';
 
-// Estimation du nombre de paquets changés dans un lockfile : on extrait « clé → versions » de chaque
-// côté puis on compare. ponytail: yarn.lock et pnpm-lock sont lus ligne à ligne (en-têtes de paquets),
-// sans interpréter les plages ; c'est un ordre de grandeur pour le relecteur, pas un audit.
+// Estimate of the number of packages changed in a lockfile: “key → versions” is extracted from each side
+// then compared. ponytail: yarn.lock and pnpm-lock are read line by line (package headers), without
+// interpreting ranges; it is an order of magnitude for the reviewer, not an audit.
 
-/** Paquet (ou chemin `node_modules/…` pour npm) → versions résolues. */
+/** Package (or `node_modules/…` path for npm) → resolved versions. */
 export type LockPackages = Map<string, Set<string>>;
 
 function add(map: LockPackages, key: string, version: string | undefined) {
@@ -18,11 +18,11 @@ function npmLock(text: string): LockPackages | undefined {
   const json = JSON.parse(text);
   const out: LockPackages = new Map();
   if (json?.packages && typeof json.packages === 'object') {
-    // lockfileVersion 2/3 : une entrée par chemin d'installation.
+    // lockfileVersion 2/3: one entry per install path.
     for (const [path, info] of Object.entries<any>(json.packages)) if (path) add(out, path, info?.version);
     return out;
   }
-  // lockfileVersion 1 : arbre `dependencies` imbriqué.
+  // lockfileVersion 1: nested `dependencies` tree.
   const walk = (deps: any, prefix: string) => {
     for (const [name, info] of Object.entries<any>(deps ?? {})) {
       const path = `${prefix}node_modules/${name}`;
@@ -55,7 +55,7 @@ function pnpmLock(text: string): LockPackages {
   for (const line of text.split('\n')) {
     if (/^\S/.test(line)) inPackages = /^packages:\s*$/.test(line);
     if (!inPackages) continue;
-    // v5 `/lodash/4.17.21:`, v6 `/lodash@4.17.21:`, v9 `lodash@4.17.21:` (avec ou sans guillemets)
+    // v5 `/lodash/4.17.21:`, v6 `/lodash@4.17.21:`, v9 `lodash@4.17.21:` (with or without quotes)
     const m = line.match(/^ {2}['"]?\/?((?:@[^/@'"]+\/)?[^/@'"(\s]+)[@/]([^:('"\s]+)/);
     if (m) add(out, m[1], m[2]);
   }
@@ -126,7 +126,7 @@ const READERS: Record<string, (text: string) => LockPackages | undefined> = {
   'go.sum': goSum,
   'packages.lock.json': nugetLock,
   'gradle.lockfile': gradleLock,
-  // bun.lock est du JSONC ; bun.lockb est binaire (non lu).
+  // bun.lock is JSONC; bun.lockb is binary (not read).
   'bun.lock': (text) => {
     const out: LockPackages = new Map();
     const doc = parseJsonc(text);
@@ -145,7 +145,7 @@ export function readLockPackages(file: string, text: string | undefined): LockPa
   try {
     return reader(text);
   } catch {
-    return undefined; // lockfile illisible (conflit de fusion, format inconnu) : pas d'estimation
+    return undefined; // unreadable lockfile (merge conflict, unknown format): no estimate
   }
 }
 

@@ -1,8 +1,8 @@
-name: DiffBoard — impact de PR
+name: DiffBoard — PR impact
 description: >-
-  Rapport interactif de l'impact d'une pull request (architecture, interface, base de données, API,
-  dépendances, infra, sécurité, tests), publié en une page et résumé en commentaire.
-  Analyse 100 % déterministe, sans LLM ni appel réseau.
+  Interactive report of the impact of a pull request (architecture, UI, database, API, dependencies, infra,
+  security, tests), published as one page and summarized in a comment.
+  100% deterministic analysis, with no LLM or network call.
 author: steve-magne
 branding:
   icon: layers
@@ -10,96 +10,95 @@ branding:
 
 inputs:
   base:
-    description: Branche ou commit de base. Défaut, la base de la PR (événement GitHub), puis `base` de .diffboard/config.yml, puis origin/HEAD.
+    description: Base branch or commit. Default, the PR base (GitHub event), then `base` from .diffboard/config.yml, then origin/HEAD.
     required: false
     default: ''
   head:
-    description: Commit analysé. Défaut, le head de la PR, sinon HEAD.
+    description: Analyzed commit. Default, the PR head, else HEAD.
     required: false
     default: ''
   working-directory:
-    description: Dossier du dépôt analysé (récupéré avec actions/checkout et fetch-depth 0).
+    description: Folder of the analyzed repository (checked out with actions/checkout and fetch-depth 0).
     required: false
     default: '.'
   out:
-    description: Dossier de sortie du rapport (index.html et captures), relatif à working-directory.
+    description: Output folder of the report (index.html and screenshots), relative to working-directory.
     required: false
     default: diffboard-report
   deploy:
     description: >-
-      Hébergement du rapport : `auto` (gh-pages pour un dépôt public, artifact pour un dépôt privé — le rapport
-      contient le diff, et des Pages peuvent être publiques), `gh-pages` (branche GitHub Pages), `artifact`
-      (artefact de l'exécution) ou `none`.
+      Report hosting: `auto` (gh-pages for a public repository, artifact for a private one — the report contains
+      the diff, and Pages may be public), `gh-pages` (GitHub Pages branch), `artifact` (run artifact) or `none`.
     required: false
     default: auto
   pages-branch:
-    description: Branche de publication pour deploy gh-pages.
+    description: Publication branch for deploy gh-pages.
     required: false
     default: gh-pages
   pages-path:
-    description: Sous-dossier de la branche de publication. Chaque PR est publiée dans <pages-path>/pr-<numéro>/.
+    description: Subfolder of the publication branch. Each PR is published in <pages-path>/pr-<number>/.
     required: false
     default: diffboard
   pages-url:
     description: >-
-      URL publique de la racine de la branche de publication (domaine personnalisé, Pages privées…).
-      Défaut, https://<owner>.github.io/<repo>. Avec deploy none, URL complète du rapport hébergé ailleurs.
+      Public URL of the root of the publication branch (custom domain, private Pages…).
+      Default, https://<owner>.github.io/<repo>. With deploy none, full URL of the report hosted elsewhere.
     required: false
     default: ''
   comment:
-    description: Publier (ou mettre à jour) le commentaire de synthèse sur la PR.
+    description: Post (or update) the summary comment on the PR.
     required: false
     default: 'true'
   lang:
-    description: Langue du rapport et du commentaire (fr ou en). Défaut, `lang` de .diffboard/config.yml, sinon fr. / Report and comment language (fr or en).
+    description: Report and comment language (en or fr). Default, `lang` from .diffboard/config.yml, else en.
     required: false
     default: ''
   fail-on:
-    description: Fait échouer l'étape si le risque atteint ce niveau (low, medium, high ou critical). Le rapport et le commentaire sont publiés avant.
+    description: Fails the step if the risk reaches this level (low, medium, high or critical). The report and the comment are published first.
     required: false
     default: ''
   shots-base:
-    description: Dossier des captures de la base (produit par `diffboard capture`), relatif à working-directory.
+    description: Folder of the base screenshots (produced by `diffboard capture`), relative to working-directory.
     required: false
     default: ''
   shots-head:
-    description: Dossier des captures du head (produit par `diffboard capture`), relatif à working-directory.
+    description: Folder of the head screenshots (produced by `diffboard capture`), relative to working-directory.
     required: false
     default: ''
   github-token:
-    description: Jeton utilisé pour la publication gh-pages et le commentaire.
+    description: Token used for the gh-pages publication and the comment.
     required: false
     default: ${{ github.token }}
   node-version:
-    description: Version de Node.js utilisée pour exécuter DiffBoard (20.12 minimum).
+    description: Node.js version used to run DiffBoard (20.12 at least).
     required: false
     default: '22'
 
 outputs:
   risk-score:
-    description: Score de risque de la PR (0 à 100).
+    description: Risk score of the PR (0 to 100).
     value: ${{ steps.report.outputs.risk-score }}
   risk-level:
-    description: Niveau de risque (low, medium, high ou critical).
+    description: Risk level (low, medium, high or critical).
     value: ${{ steps.report.outputs.risk-level }}
   report-url:
-    description: URL du rapport (page GitHub Pages, ou page de l'exécution pour un artefact). Vide si inconnue.
+    description: Report URL (GitHub Pages page, or run page for an artifact). Empty if unknown.
     value: ${{ steps.plan.outputs.url }}
   report-path:
-    description: Chemin absolu du dossier du rapport sur le runner.
+    description: Absolute path of the report folder on the runner.
     value: ${{ steps.report.outputs.report-path }}
 
 runs:
   using: composite
   steps:
-    - name: Node.js pour DiffBoard
+    - name: Node.js for DiffBoard
       uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
 
-    # Le dossier de l'action est hors de l'espace de travail : hashFiles() et le cache de setup-node
-    # ne le voient pas, d'où l'empreinte calculée ici.
-    - name: Empreinte des dépendances de DiffBoard
+    # The action folder is outside the workspace: hashFiles() and the setup-node cache do not see it,
+    # hence the fingerprint computed here.
+    - name: Fingerprint of DiffBoard dependencies
       id: lock
       shell: bash
       run: |
@@ -107,15 +106,15 @@ runs:
         node -e 'const c = require("crypto"), fs = require("fs"); console.log("hash=" + c.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"))' \
           "$GITHUB_ACTION_PATH/package-lock.json" >> "$GITHUB_OUTPUT"
 
-    - name: Cache npm de DiffBoard
+    - name: DiffBoard npm cache
       uses: actions/cache@v4
       with:
         path: ~/.npm
         key: diffboard-npm-${{ runner.os }}-${{ inputs.node-version }}-${{ steps.lock.outputs.hash }}
         restore-keys: diffboard-npm-${{ runner.os }}-${{ inputs.node-version }}-
 
-    # `npm ci` lancerait aussi le script `prepare` (= build) : on l'ignore pour ne compiler qu'une fois.
-    - name: Installer et compiler DiffBoard
+    # `npm ci` would also run the `prepare` script (= build): skip it to build only once.
+    - name: Install and build DiffBoard
       shell: bash
       run: |
         set -euo pipefail
@@ -123,7 +122,7 @@ runs:
         npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
         npm run build --silent
 
-    - name: Préparer la publication
+    - name: Prepare the publication
       id: plan
       shell: bash
       working-directory: ${{ inputs.working-directory }}
@@ -139,29 +138,29 @@ runs:
         set -euo pipefail
         case "$DEPLOY" in
           auto|gh-pages|artifact|none) ;;
-          *) echo "::error::deploy « $DEPLOY » inconnu : auto, gh-pages, artifact ou none."; exit 1 ;;
+          *) echo "::error::unknown deploy “$DEPLOY”: auto, gh-pages, artifact or none."; exit 1 ;;
         esac
-        # Le rapport embarque le diff : sur un dépôt privé, ne jamais le publier par défaut sur des Pages potentiellement publiques.
+        # The report embeds the diff: on a private repository, never publish it by default to potentially public Pages.
         if [ "$DEPLOY" = "auto" ]; then
           if [ "$REPO_PRIVATE" = "false" ]; then DEPLOY=gh-pages
           else
             DEPLOY=artifact
-            echo "::notice::Dépôt privé : rapport joint en artefact. Si vos GitHub Pages sont privées (Enterprise), utilisez « deploy: gh-pages »."
+            echo "::notice::Private repository: report attached as an artifact. If your GitHub Pages are private (Enterprise), use “deploy: gh-pages”."
           fi
         fi
 
         if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
-          echo "::warning::Historique git incomplet : ajoutez « fetch-depth: 0 » à actions/checkout. Récupération de l'historique…"
-          git fetch --quiet --unshallow || { echo "::error::Impossible de récupérer l'historique git (fetch-depth: 0 requis)."; exit 1; }
+          echo "::warning::Incomplete git history: add “fetch-depth: 0” to actions/checkout. Fetching the history…"
+          git fetch --quiet --unshallow || { echo "::error::Unable to fetch the git history (fetch-depth: 0 required)."; exit 1; }
         fi
 
-        # PR venant d'un fork (événement pull_request) : le jeton est en lecture seule.
+        # PR coming from a fork (pull_request event): the token is read-only.
         readonly_token=false
         if [ "$EVENT_NAME" = "pull_request" ] && [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then readonly_token=true; fi
 
         mode="$DEPLOY"
         if [ "$readonly_token" = "true" ] && [ "$mode" = "gh-pages" ]; then
-          echo "::warning::PR issue d'un fork : jeton en lecture seule, publication gh-pages impossible. Le rapport est joint en artefact de l'exécution."
+          echo "::warning::PR from a fork: read-only token, gh-pages publication impossible. The report is attached as a run artifact."
           mode=artifact
         fi
 
@@ -193,7 +192,7 @@ runs:
           echo "json=$tmp/report.json"
         } >> "$GITHUB_OUTPUT"
 
-    - name: Générer le rapport
+    - name: Generate the report
       id: report
       shell: bash
       working-directory: ${{ inputs.working-directory }}
@@ -223,7 +222,7 @@ runs:
         if [ -n "$SHOTS_BASE" ]; then args+=(--shots-base "$SHOTS_BASE"); fi
         if [ -n "$SHOTS_HEAD" ]; then args+=(--shots-head "$SHOTS_HEAD"); fi
 
-        # Code 2 = seuil --fail-on atteint : on publie d'abord, l'échec est appliqué à la fin.
+        # Code 2 = --fail-on threshold reached: publish first, the failure is applied at the end.
         status=0
         node "$GITHUB_ACTION_PATH/dist/cli.js" "${args[@]}" || status=$?
         if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi
@@ -238,27 +237,27 @@ runs:
           echo "report-path=$(cd "$OUT" && pwd)"
         } >> "$GITHUB_OUTPUT"
 
-        # Première publication gh-pages : tant que Pages n'est pas activé, le lien du commentaire mène à une 404.
+        # First gh-pages publication: until Pages is enabled, the comment link leads to a 404.
         if [ "$MODE" = "gh-pages" ] && [ "$HAS_PAGES" = "false" ] && [ -z "$PAGES_URL" ]; then
           settings="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/settings/pages"
-          echo "::warning::GitHub Pages n'est pas activé / is not enabled : $settings (Deploy from a branch → gh-pages / (root))."
+          echo "::warning::GitHub Pages is not enabled: $settings (Deploy from a branch → gh-pages / (root))."
           node -e '
             const fs = require("fs"), [f, settings, json] = process.argv.slice(1);
-            const en = JSON.parse(fs.readFileSync(json, "utf8")).lang === "en";
+            const fr = JSON.parse(fs.readFileSync(json, "utf8")).lang === "fr";
             const [first, ...rest] = fs.readFileSync(f, "utf8").split("\n");
-            const note = en
-              ? `> [!WARNING]\n> **GitHub Pages is not enabled yet**: the report link will return a 404 until it is enabled, once: [Settings → Pages](${settings}) → **Deploy from a branch** → \`gh-pages\` / \`(root)\`. Already published reports then appear within one or two minutes.\n`
-              : `> [!WARNING]\n> **GitHub Pages n’est pas encore activé** : le lien du rapport restera introuvable (404) jusqu’à son activation, une seule fois : [Settings → Pages](${settings}) → **Deploy from a branch** → \`gh-pages\` / \`(root)\`. Les rapports déjà publiés apparaîtront alors en une à deux minutes.\n`;
+            const note = fr
+              ? `> [!WARNING]\n> **GitHub Pages n’est pas encore activé** : le lien du rapport restera introuvable (404) jusqu’à son activation, une seule fois : [Settings → Pages](${settings}) → **Deploy from a branch** → \`gh-pages\` / \`(root)\`. Les rapports déjà publiés apparaîtront alors en une à deux minutes.\n`
+              : `> [!WARNING]\n> **GitHub Pages is not enabled yet**: the report link will return a 404 until it is enabled, once: [Settings → Pages](${settings}) → **Deploy from a branch** → \`gh-pages\` / \`(root)\`. Already published reports then appear within one or two minutes.\n`;
             fs.writeFileSync(f, [first, note, ...rest].join("\n"));
           ' "$MARKDOWN" "$settings" "$JSON"
         fi
 
         cat "$MARKDOWN" >> "$GITHUB_STEP_SUMMARY"
         if [ "$MODE" = "artifact" ]; then
-          printf '\n> Rapport interactif / interactive report : artefact « diffboard-%s » (index.html).\n' "$SLUG" >> "$GITHUB_STEP_SUMMARY"
+          printf '\n> Interactive report: artifact “diffboard-%s” (index.html).\n' "$SLUG" >> "$GITHUB_STEP_SUMMARY"
         fi
 
-    - name: Publier sur ${{ inputs.pages-branch }}
+    - name: Publish to ${{ inputs.pages-branch }}
       id: pages
       if: steps.plan.outputs.mode == 'gh-pages'
       continue-on-error: true
@@ -269,19 +268,19 @@ runs:
         publish_dir: ${{ steps.report.outputs.report-path }}
         destination_dir: ${{ inputs.pages-path }}/${{ steps.plan.outputs.slug }}
         keep_files: true
-        commit_message: 'DiffBoard : rapport ${{ steps.plan.outputs.slug }}'
+        commit_message: 'DiffBoard: report ${{ steps.plan.outputs.slug }}'
 
-    # Deux PR qui publient en même temps se disputent la branche : une seconde tentative suffit en général.
-    - name: Attendre avant une nouvelle tentative
+    # Two PRs publishing at the same time compete for the branch: a second attempt is usually enough.
+    - name: Wait before a new attempt
       if: steps.pages.outcome == 'failure'
       shell: bash
       env:
         PAGES_BRANCH: ${{ inputs.pages-branch }}
       run: |
-        echo "::warning::Échec de la publication sur $PAGES_BRANCH (publication concurrente, ou permission « contents: write » manquante). Nouvelle tentative…"
+        echo "::warning::Publication to $PAGES_BRANCH failed (concurrent publication, or missing “contents: write” permission). Retrying…"
         sleep $(( RANDOM % 15 + 5 ))
 
-    - name: Publier sur ${{ inputs.pages-branch }} (nouvelle tentative)
+    - name: Publish to ${{ inputs.pages-branch }} (retry)
       if: steps.pages.outcome == 'failure'
       uses: peaceiris/actions-gh-pages@v4
       with:
@@ -290,9 +289,9 @@ runs:
         publish_dir: ${{ steps.report.outputs.report-path }}
         destination_dir: ${{ inputs.pages-path }}/${{ steps.plan.outputs.slug }}
         keep_files: true
-        commit_message: 'DiffBoard : rapport ${{ steps.plan.outputs.slug }}'
+        commit_message: 'DiffBoard: report ${{ steps.plan.outputs.slug }}'
 
-    - name: Joindre le rapport en artefact
+    - name: Attach the report as an artifact
       if: steps.plan.outputs.mode == 'artifact'
       uses: actions/upload-artifact@v4
       with:
@@ -300,7 +299,7 @@ runs:
         path: ${{ steps.report.outputs.report-path }}
         if-no-files-found: error
 
-    - name: Commenter la PR
+    - name: Comment on the PR
       if: inputs.comment == 'true' && github.event.pull_request.number
       shell: bash
       working-directory: ${{ inputs.working-directory }}
@@ -311,13 +310,13 @@ runs:
       run: |
         set -euo pipefail
         if [ "$READONLY" = "true" ]; then
-          echo "::warning::PR issue d'un fork : jeton en lecture seule, commentaire non publié (synthèse disponible dans le résumé de l'exécution)."
+          echo "::warning::PR from a fork: read-only token, comment not posted (summary available in the run summary)."
           exit 0
         fi
         node "$GITHUB_ACTION_PATH/dist/cli.js" comment --body "$MARKDOWN" \
-          || echo "::warning::Commentaire non publié : vérifiez la permission « pull-requests: write » du workflow."
+          || echo "::warning::Comment not posted: check the “pull-requests: write” permission of the workflow."
 
-    - name: Appliquer le seuil de risque
+    - name: Apply the risk threshold
       if: steps.report.outputs.exit-code == '2'
       shell: bash
       env:
@@ -325,5 +324,5 @@ runs:
         SCORE: ${{ steps.report.outputs.risk-score }}
         FAIL_ON: ${{ inputs.fail-on }}
       run: |
-        echo "::error::Risque « $LEVEL » ($SCORE/100) ≥ seuil « $FAIL_ON » (fail-on)."
+        echo "::error::Risk “$LEVEL” ($SCORE/100) ≥ threshold “$FAIL_ON” (fail-on)."
         exit 1

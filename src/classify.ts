@@ -47,22 +47,22 @@ const GENERATED_PATH = [
 ];
 
 /**
- * Sorties de build : générées seulement à la racine du dépôt ou d'un paquet (`dist/`, `packages/ui/dist/`),
- * pas un dossier de code qui porte ce nom (`src/commands/build/`, `packages/next/src/build/`).
+  * Build outputs: generated only at the root of the repository or of a package (`dist/`, `packages/ui/dist/`),
+  * not a code folder bearing that name (`src/commands/build/`, `packages/next/src/build/`).
  */
 const BUILD_DIRS = new Set(['dist', 'build', 'out', 'coverage']);
 
-/** Manifestes qui marquent la racine d'un paquet (workspace npm, crate, module Go, projet Python, PHP, JVM). */
+/** Manifests marking the root of a package (npm workspace, crate, Go module, Python, PHP, JVM project). */
 export const PACKAGE_MANIFEST = /(^|\/)(package\.json|Cargo\.toml|go\.mod|pyproject\.toml|setup\.py|composer\.json|pom\.xml|build\.gradle(\.kts)?)$/;
 
-/** Dossiers contenant un manifeste de paquet (`''` pour la racine), triés. */
+/** Folders containing a package manifest (`''` for the root), sorted. */
 export function packageRoots(paths: Iterable<string>): string[] {
   const roots = new Set<string>();
   for (const p of paths) if (PACKAGE_MANIFEST.test(p)) roots.add(p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
   return [...roots].sort();
 }
 
-/** Le fichier est-il sous un dossier de build placé à la racine du dépôt ou d'un paquet ? */
+/** Is the file under a build folder located at the root of the repository or of a package? */
 export function isBuildOutput(path: string, roots: ReadonlySet<string>): boolean {
   const segs = path.split('/');
   for (let i = 0; i < segs.length - 1; i++) {
@@ -71,7 +71,7 @@ export function isBuildOutput(path: string, roots: ReadonlySet<string>): boolean
   return false;
 }
 
-/** En-tête explicite (`@generated`, `DO NOT EDIT`, `Code generated … DO NOT EDIT`), dans un commentaire du début du fichier. */
+/** Explicit header (`@generated`, `DO NOT EDIT`, `Code generated … DO NOT EDIT`), in a comment at the top of the file. */
 const COMMENT_LINE = /^[ \t]*(?:\/\/|\/?\*|#|<!--|--|;)/;
 function hasGeneratedHeader(head: string): boolean {
   return head
@@ -81,9 +81,9 @@ function hasGeneratedHeader(head: string): boolean {
 }
 
 /**
- * Langages où l'indentation porte le sens : un changement d'espaces n'y est jamais du « formatage pur ».
- * ponytail: un fichier Python dont seuls les espaces de fin de ligne changent n'est donc plus survolable,
- * `--ignore-space-at-eol` permettrait de le repérer.
+  * Languages where indentation carries meaning: a whitespace change is never “pure formatting” there.
+  * ponytail: a Python file where only trailing whitespace changes is therefore no longer skimmable,
+  * `--ignore-space-at-eol` would allow spotting it.
  */
 const INDENT_SENSITIVE = /(^|\/)(gnu)?makefile$|\.(py|pyi|pyx|ya?ml|sass|styl|pug|jade|haml|slim|coffee|mk|nim|hs|elm|fs|fsx|fsi)$/i;
 export const isIndentSensitive = (path: string): boolean => INDENT_SENSITIVE.test(path);
@@ -132,10 +132,10 @@ const CONFIG_PATH = [
 const any = (res: RegExp[], p: string) => res.some((re) => re.test(p));
 
 export interface ClassifyOptions {
-  /** Globs fournis par la config (`generated:`) et par `.gitattributes` (linguist-generated). */
+  /** Globs provided by the config (`generated:`) and by `.gitattributes` (linguist-generated). */
   generatedGlobs?: string[];
   vendoredGlobs?: string[];
-  /** Racines des paquets du dépôt (voir `packageRoots`) ; la racine du dépôt est toujours incluse. */
+  /** Package roots of the repository (see `packageRoots`); the repository root is always included. */
   packageRoots?: Iterable<string>;
 }
 
@@ -164,7 +164,7 @@ export function createClassifier(options: ClassifyOptions = {}) {
   };
 }
 
-/** Extrait les globs `linguist-generated` / `linguist-vendored` d'un `.gitattributes`. */
+/** Extracts the `linguist-generated` / `linguist-vendored` globs of a `.gitattributes`. */
 export function parseGitattributes(content: string | undefined): { generated: string[]; vendored: string[] } {
   const generated: string[] = [];
   const vendored: string[] = [];
@@ -178,7 +178,7 @@ export function parseGitattributes(content: string | undefined): { generated: st
   return { generated, vendored };
 }
 
-// Accesseurs : la langue est fixée après le chargement du module.
+// Accessors: the language is set after the module is loaded.
 export const SKIP_REASONS = {
   get lockfile() { return tr('Lockfile régénéré automatiquement', 'Lockfile regenerated automatically'); },
   get generated() { return tr('Fichier généré', 'Generated file'); },

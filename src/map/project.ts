@@ -3,9 +3,9 @@ import YAML from 'yaml';
 import { detectMap, escapeGlob } from './detect.js';
 import { tr } from '../i18n.js';
 
-// Cartographie (`.diffboard/map.yml`) et configuration (`.diffboard/config.yml`) du projet.
-// La cartographie est initialisée une fois (`diffboard init`), enrichie par un humain ou un agent,
-// puis versionnée : chaque rapport de PR la lit sans jamais appeler de LLM.
+// Project map (`.diffboard/map.yml`) and configuration (`.diffboard/config.yml`).
+// The map is initialized once (`diffboard init`), enriched by a human or an agent,
+// then versioned: every PR report reads it without ever calling an LLM.
 
 export const MAP_FILE = '.diffboard/map.yml';
 export const CONFIG_FILE = '.diffboard/config.yml';
@@ -29,10 +29,10 @@ export interface MapModule {
 }
 
 export interface MapRule {
-  /** Id de couche ou de module. */
+  /** Layer or module id. */
   from: string;
   to: string;
-  /** false (défaut) : dépendance interdite. */
+  /** false (default): forbidden dependency. */
   allow?: boolean;
   reason?: string;
 }
@@ -43,7 +43,7 @@ export interface ProjectMap {
   layers: MapLayer[];
   modules: MapModule[];
   rules: MapRule[];
-  /** Globs de zones critiques (auth, paiement…) : augmentent le risque. */
+  /** Globs of critical areas (auth, payment…): raise the risk. */
   critical: string[];
 }
 
@@ -54,19 +54,19 @@ export interface Viewport {
 }
 
 export interface UiCaptureConfig {
-  /** URL de l'application démarrée (ex. http://localhost:3000). */
+  /** URL of the running application (e.g. http://localhost:3000). */
   baseUrl?: string;
-  /** Routes à capturer. Par défaut : routes détectées impactées par la PR. */
+  /** Routes to capture. Default: detected routes impacted by the PR. */
   routes?: string[];
-  /** Valeurs d'exemple pour les segments dynamiques : { id: '1', slug: 'demo' }. */
+  /** Sample values for dynamic segments: { id: '1', slug: 'demo' }. */
   params?: Record<string, string>;
   viewports: Viewport[];
-  /** Seuil pixelmatch (0..1) : sensibilité par pixel. */
+  /** pixelmatch threshold (0..1): per-pixel sensitivity. */
   threshold: number;
   waitUntil: 'load' | 'domcontentloaded' | 'networkidle';
-  /** Délai additionnel avant capture (ms). */
+  /** Additional delay before capture (ms). */
   delay: number;
-  /** Sélecteurs CSS masqués avant capture (contenu dynamique : horloges, avatars…). */
+  /** CSS selectors masked before capture (dynamic content: clocks, avatars…). */
   mask: string[];
   fullPage: boolean;
   maxRoutes: number;
@@ -74,13 +74,13 @@ export interface UiCaptureConfig {
 
 export interface Config {
   base?: string;
-  /** Langue du rapport et du commentaire. */
+  /** Language of the report and the comment. */
   lang?: 'fr' | 'en';
-  /** Fichiers exclus du rapport. */
+  /** Files excluded from the report. */
   ignore: string[];
-  /** Fichiers à traiter comme générés (survolables). */
+  /** Files to treat as generated (skimmable). */
   generated: string[];
-  /** Globs sensibles supplémentaires pour le spectre sécurité. */
+  /** Additional sensitive globs for the security spectrum. */
   sensitive: string[];
   ui: UiCaptureConfig;
   risk: { thresholds: { medium: number; high: number; critical: number } };
@@ -122,16 +122,16 @@ export function parseConfig(text: string | undefined): Config {
 }
 
 export function validateMap(raw: any): ProjectMap {
-  if (!raw || typeof raw !== 'object') throw new Error(`${MAP_FILE} : contenu invalide`);
+  if (!raw || typeof raw !== 'object') throw new Error(tr(`${MAP_FILE} : contenu invalide`, `${MAP_FILE}: invalid content`));
   const modules: MapModule[] = (raw.modules ?? []).map((m: any, i: number) => {
-    if (!m?.id) throw new Error(`${MAP_FILE} : le module n°${i + 1} n'a pas d'id`);
+    if (!m?.id) throw new Error(tr(`${MAP_FILE} : le module n°${i + 1} n'a pas d'id`, `${MAP_FILE}: module #${i + 1} has no id`));
     const paths = [m.paths ?? m.path ?? []].flat().map(String);
-    if (!paths.length) throw new Error(`${MAP_FILE} : le module « ${m.id} » n'a aucun chemin (paths)`);
+    if (!paths.length) throw new Error(tr(`${MAP_FILE} : le module « ${m.id} » n'a aucun chemin (paths)`, `${MAP_FILE}: module “${m.id}” has no path (paths)`));
     return { ...m, id: String(m.id), name: String(m.name ?? m.id), paths };
   });
   const ids = new Set<string>();
   for (const m of modules) {
-    if (ids.has(m.id)) throw new Error(`${MAP_FILE} : id de module en double « ${m.id} »`);
+    if (ids.has(m.id)) throw new Error(tr(`${MAP_FILE} : id de module en double « ${m.id} »`, `${MAP_FILE}: duplicate module id “${m.id}”`));
     ids.add(m.id);
   }
   return {
@@ -147,7 +147,7 @@ export function validateMap(raw: any): ProjectMap {
 export interface LoadedProject {
   map: ProjectMap;
   config: Config;
-  /** `file` : cartographie versionnée ; `auto` : détectée à la volée (aucun `diffboard init`). */
+  /** `file`: versioned map; `auto`: detected on the fly (no `diffboard init`). */
   mapSource: 'file' | 'auto';
 }
 
@@ -158,7 +158,7 @@ export function loadProject(paths: string[], read: (p: string) => string | undef
   return { map: detectMap(paths, read), config, mapSource: 'auto' };
 }
 
-/** Préfixe statique d'un glob : plus il est long, plus le module est spécifique. */
+/** Static prefix of a glob: the longer it is, the more specific the module. */
 function specificity(glob: string): number {
   const { base } = picomatch.scan(glob);
   return base.length * 10 + (glob.includes('*') ? 0 : 5);
@@ -171,8 +171,8 @@ export function createModuleResolver(map: ProjectMap) {
     id: m.id,
     index,
     tests: m.paths.map((g) => {
-      // `src/api` (sans joker) couvre tout le répertoire ; ce chemin littéral est échappé pour que `app/(groupe)`
-      // ou `app/[param]` ne soient pas lus comme un groupe ou une classe (sauf s'il est déjà échappé).
+      // `src/api` (without wildcard) covers the whole directory; this literal path is escaped so that `app/(group)`
+      // or `app/[param]` are not read as a group or a class (unless already escaped).
       if (/(^|[^\\])[*?{]/.test(g)) return { match: picomatch(g, { dot: true }), weight: specificity(g) };
       const dir = g.includes('\\') ? g.replace(/\/$/, '') : escapeGlob(g.replace(/\/$/, ''));
       return { match: picomatch([dir, `${dir}/**`], { dot: true }), weight: specificity(dir) };
@@ -196,8 +196,8 @@ export function createModuleResolver(map: ProjectMap) {
 }
 
 /**
- * Fusionne `.claude/skills` dans `.agents/skills.json` pour qu'Antigravity partage la skill `diffboard-map`
- * installée pour Claude Code sans dupliquer `SKILL.md` ni écraser les entrées existantes.
+  * Merges `.claude/skills` into `.agents/skills.json` so Antigravity shares the `diffboard-map` skill
+  * installed for Claude Code without duplicating `SKILL.md` nor overwriting existing entries.
  */
 export function mergeAgentsSkillsConfig(raw: string | undefined, force?: boolean): { text: string; changed: boolean } {
   const fresh = () => ({ text: `${JSON.stringify({ entries: [{ path: '.claude/skills' }] }, null, 2)}\n`, changed: true });

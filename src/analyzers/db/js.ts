@@ -3,9 +3,9 @@ import { makeOp, type ColumnDef, type FkDef, type IndexDef, type SchemaOp } from
 import { parseSql } from './sql.js';
 
 // Migrations JavaScript / TypeScript : Knex (`knex.schema.createTable`), TypeORM (`queryRunner.query`)
-// et Sequelize (`queryInterface.addColumn`).
-// ponytail: analyse lexicale des appels ; les noms construits dynamiquement (variables, boucles)
-// sont ignorés.
+// and Sequelize (`queryInterface.addColumn`).
+// ponytail: lexical analysis of calls; dynamically built names (variables, loops)
+// are ignored.
 
 export type JsEngine = 'knex' | 'typeorm' | 'sequelize';
 
@@ -16,11 +16,11 @@ export function jsEngine(text: string): JsEngine | undefined {
   return undefined;
 }
 
-// `exports.up = …`, `export (async) function up`, méthode `up(…)`, clé `up: …`, `export const up = async (knex) => …`.
+// `exports.up = …`, `export (async) function up`, method `up(…)`, key `up: …`, `export const up = async (knex) => …`.
 const UP = /\bexports\.up\b|\bexport\s+(?:async\s+)?function\s+up\b|\b(?:async\s+)?up\s*\(|\bup\s*:\s*(?:async\s*)?(?:function|\()|\b(?:const|let|var)\s+up\s*[:=]/;
 const DOWN = /\bexports\.down\b|\bexport\s+(?:async\s+)?function\s+down\b|\b(?:public\s+)?(?:async\s+)?down\s*\(|\bdown\s*:\s*(?:async\s*)?(?:function|\()|\b(?:const|let|var)\s+down\s*[:=]/;
 
-/** Moteur d'un fichier JS/TS qui est bien une migration (il définit `up`), sinon undefined. */
+/** Engine of a JS/TS file that is indeed a migration (it defines `up`), else undefined. */
 export const jsMigrationEngine = (text: string): JsEngine | undefined => (UP.test(text) ? jsEngine(text) : undefined);
 
 const clip = (s: string) => {
@@ -29,7 +29,7 @@ const clip = (s: string) => {
 };
 const str = (raw: string | undefined) => (raw === undefined ? undefined : literal(raw, 'js'));
 
-/** Littéral JS → valeur par défaut lisible (`'x'` garde ses guillemets, `0`, `true`, `knex.fn.now()` → now()). */
+/** JS literal → readable default value (`'x'` keeps its quotes, `0`, `true`, `knex.fn.now()` → now()). */
 function jsDefault(raw: string | undefined): string | undefined {
   if (isNullish(raw)) return undefined;
   const s = raw!.trim();
@@ -38,7 +38,7 @@ function jsDefault(raw: string | undefined): string | undefined {
   return lit !== undefined ? `'${lit}'` : s;
 }
 
-/** Chaîne d'appels après un appel : `.notNullable().defaultTo(0)` → [{ name, args }]. */
+/** Call chain after a call: `.notNullable().defaultTo(0)` → [{ name, args }]. */
 function chain(text: string, from: number): { calls: { name: string; args: string }[]; end: number } {
   const calls: { name: string; args: string }[] = [];
   let i = from;
@@ -53,7 +53,7 @@ function chain(text: string, from: number): { calls: { name: string; args: strin
   return { calls, end: i };
 }
 
-/** Corps et paramètre d'un callback `(table) => { … }` / `function (t) { … }`. */
+/** Body and parameter of a `(table) => { … }` / `function (t) { … }` callback. */
 function callback(raw: string | undefined): { param: string; body: string } | undefined {
   if (!raw) return undefined;
   const m = /^\s*(?:async\s*)?(?:function\s*\w*\s*)?\(?\s*(\w+)[^)=]*\)?\s*(?:=>)?\s*/.exec(raw);
@@ -108,7 +108,7 @@ function knexColumn(method: string, args: string, mods: { name: string; args: st
       fks.push(ref);
     } else if (m.name === 'inTable' && ref) ref.refTable = str(first) ?? ref.refTable;
   }
-  // `.references('id')` sans `.inTable()` : cible inconnue, on l'abandonne.
+  // `.references('id')` without `.inTable()`: unknown target, dropped.
   return { column, fks: fks.filter((f) => f.refTable), indexes, alter };
 }
 
@@ -200,7 +200,7 @@ function parseKnex(text: string): SchemaOp[] {
     else if (c.name === 'dropTable' || c.name === 'dropTableIfExists') ops.push(mk('drop_table', { destructive: true }));
     else if (c.name === 'renameTable') ops.push(mk('rename_table', { def: { newName: str(args[1]) } }));
   }
-  // Données : knex('users').update(…) / .del() / .insert(…)
+  // Data: knex('users').update(…) / .del() / .insert(…)
   for (const c of findCalls(text, /\bknex|\btrx|\bdb/, 'js', lineOf)) {
     const table = str(parseArgs(c.args, 'js').pos[0]);
     if (!table) continue;
@@ -440,7 +440,7 @@ function parseSequelize(text: string): SchemaOp[] {
   return ops;
 }
 
-/** Opérations d'une migration JS/TS (partie `up` uniquement). */
+/** Operations of a JS/TS migration (`up` part only). */
 export function parseJsMigration(source: string, engine: JsEngine): SchemaOp[] {
   const text = upSection(stripComments(source, 'js'), UP, DOWN);
   try {

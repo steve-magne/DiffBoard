@@ -1,4 +1,4 @@
-/* Onglet « Base de données » — classes préfixées `db-` / `erd-`. */
+/* “Database” tab — classes prefixed `db-` / `erd-`. */
 
 .db-pad { padding: 12px 16px; }
 .db-danger { color: var(--c-critical); }

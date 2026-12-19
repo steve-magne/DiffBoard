@@ -2,7 +2,7 @@ import { useMemo } from 'preact/hooks';
 import type { Report } from '../../../../src/types/index.js';
 import { usePersistentState } from '../../router';
 
-/** Fichiers marqués « relus », partagés entre le Guide et l'onglet Fichiers (clé liée au commit head). */
+/** Files marked “reviewed”, shared between the Guide and the Files tab (key tied to the head commit). */
 export function useReviewed(report: Report) {
   const [list, setList] = usePersistentState<string[]>(`diffboard:reviewed:${report.head.sha}`, []);
   const reviewed = useMemo(() => new Set(Array.isArray(list) ? list : []), [list]);

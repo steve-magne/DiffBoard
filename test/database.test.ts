@@ -10,12 +10,12 @@ afterAll(cleanup);
 const ids = (r: Awaited<ReturnType<typeof analyzeDatabase>>) => r.findings.map((f) => `${f.severity}:${f.id}`);
 
 describe('SQL', () => {
-  it('découpe les instructions en respectant chaînes, dollar-quoting et commentaires', () => {
+  it('splits statements respecting strings, dollar-quoting and comments', () => {
     const sql = "INSERT INTO t VALUES ('a;b'); -- x;\nCREATE FUNCTION f() RETURNS void AS $$ BEGIN; END; $$ LANGUAGE plpgsql;\n/* ; */ DROP TABLE x;";
     expect(splitSql(sql).map((s) => s.code.trim().split(/\s+/)[0])).toEqual(['INSERT', 'CREATE', 'DROP']);
   });
 
-  it('reconnaît les opérations DDL et DML', () => {
+  it('recognizes DDL and DML operations', () => {
     const ops = parseSql(
       [
         'CREATE TABLE "public"."users" (id SERIAL PRIMARY KEY, email TEXT NOT NULL);',
@@ -37,23 +37,23 @@ describe('SQL', () => {
     expect(ops.find((o) => o.kind === 'create_index')?.def?.concurrent).toBe(true);
   });
 
-  it('ne compte pas BEGIN / CASE des corps $$…$$ ni END CASE / END IF pour couper les instructions', () => {
+  it('does not count BEGIN / CASE of $$…$$ bodies nor END CASE / END IF to split statements', () => {
     const kinds = (sql: string) => parseSql(sql).map((o) => o.kind);
-    // Commentaire « in case » dans un corps dollar-quoté.
+    // “in case” comment inside a dollar-quoted body.
     expect(kinds("CREATE OR REPLACE FUNCTION touch() RETURNS trigger AS $$ BEGIN -- in case the row has no timestamp yet\n NEW.updated_at = now(); RETURN NEW; END; $$ LANGUAGE plpgsql; ALTER TABLE users ADD COLUMN age int NOT NULL;")).toEqual(['raw', 'add_column']);
     expect(kinds("CREATE FUNCTION f(x int) RETURNS int AS $$ BEGIN CASE x WHEN 1 THEN RETURN 1; ELSE RETURN 0; END CASE; END; $$ LANGUAGE plpgsql;\nALTER TABLE users DROP COLUMN email; DROP TABLE sessions;")).toEqual(['raw', 'drop_column', 'drop_table']);
-    // Déclencheur MySQL sans dollar-quoting : END IF / END CASE ne ferment pas le BEGIN.
+    // MySQL trigger without dollar-quoting: END IF / END CASE do not close the BEGIN.
     const trigger = 'CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW\nBEGIN\n  IF NEW.a IS NULL THEN SET NEW.a = 1; END IF;\n  CASE NEW.b WHEN 1 THEN SET NEW.c = 2; ELSE SET NEW.c = 3; END CASE;\nEND;\nDROP TABLE y;';
     expect(splitSql(trigger).map((s) => s.code.trim().split(/\s+/)[0])).toEqual(['CREATE', 'DROP']);
   });
 
-  it('ignore la partie descendante des migrations dbmate / goose', () => {
+  it('ignores the down part of dbmate / goose migrations', () => {
     const kinds = (sql: string) => parseSql(sql).map((o) => `${o.kind}:${o.line}`);
     expect(kinds('-- migrate:up\nALTER TABLE users ADD COLUMN phone text;\n\n-- migrate:down\nALTER TABLE users DROP COLUMN phone;\n')).toEqual(['add_column:2']);
     expect(kinds('-- +goose Up\nCREATE TABLE t (id int);\n-- +goose Down\nDROP TABLE t;\n')).toEqual(['create_table:2']);
   });
 
-  it('juge les changements de type avec perte', () => {
+  it('judges lossy type changes', () => {
     expect(isLossy('integer', 'numeric(10,2)')).toBe(false);
     expect(isLossy('bigint', 'integer')).toBe(true);
     expect(isLossy('varchar(255)', 'varchar(50)')).toBe(true);
@@ -72,30 +72,30 @@ describe('dbKind', () => {
     ['db/schema.rb', 'schema'],
     ['src/queries/report.sql', undefined],
     ['tests/fixtures/migrations/001.sql', undefined],
-    // Retours arrière : jamais rejoués vers l'avant.
+    // Rollbacks: never replayed forward.
     ['db/migrations/000002_add_phone.down.sql', undefined],
     ['db/migrations/000002_add_phone.up.sql', 'migration'],
     ['migrations/2024-01-01-000000_create_users/down.sql', undefined],
     ['db/migration/U2__drop_phone.sql', undefined],
-    // `sql/` générique : requêtes sqlc, sauf migrations numérotées (goose).
+    // Generic `sql/`: sqlc queries, except numbered migrations (goose).
     ['sql/queries/users.sql', undefined],
     ['sql/schema/001_users.sql', 'migration'],
     ['resources/V3__add_index.sql', 'migration'],
   ])('%s → %s', (p, role) => expect(dbKind(p, undefined)?.role).toBe(role));
 
-  it('exige une migration JS/TS (fonction up) dans un dossier de migrations', () => {
+  it('requires a JS/TS migration (up function) inside a migrations folder', () => {
     expect(dbKind('src/sql/users.ts', "export const byId = (id: string) => knex('users').where({ id });\n")).toBeUndefined();
     expect(dbKind('db/migrations/helpers.ts', "import knex from 'knex';\nexport const db = knex({});\n")).toBeUndefined();
     expect(dbKind('db/migrations/001_users.ts', "export async function up(knex) { await knex.schema.createTable('users', (t) => t.increments()); }\n")?.engine).toBe('knex');
   });
 
-  it('reconnaît `export const up = …` et ne rejoue pas son `down`', () => {
+  it('recognizes `export const up = …` and does not replay its `down`', () => {
     const src = "export const up = async (knex) => {\n  await knex.schema.alterTable('users', (t) => { t.string('phone'); });\n};\nexport const down = async (knex) => {\n  await knex.schema.alterTable('users', (t) => { t.dropColumn('phone'); });\n};\n";
     expect(dbKind('db/migrations/20240101_phone.ts', src)?.engine).toBe('knex');
     expect(parseJsMigration(src, 'knex').map((o) => `${o.kind}:${o.column}`)).toEqual(['add_column:phone']);
   });
 
-  it('groupe les migrations par racine (sous-dossiers Flyway, Diesel)', () => {
+  it('groups migrations by root (Flyway, Diesel subfolders)', () => {
     expect(dbKind('db/migration/v2/V2__phone.sql', undefined)?.group).toBe('db/migration');
     expect(dbKind('migrations/2024-01-01-000000_create_users/up.sql', undefined)?.group).toBe('migrations');
     expect(dbKind('prisma/migrations/20240101_init/migration.sql', undefined)?.group).toBe('prisma/migrations');
@@ -105,7 +105,7 @@ describe('dbKind', () => {
 describe('analyzeDatabase', () => {
   const init = 'CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL, phone TEXT);\nCREATE TABLE orders (id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id));\n';
 
-  it('rejoue les migrations : colonnes, clés étrangères, voisines et constats', async () => {
+  it('replays migrations: columns, foreign keys, neighbors and findings', async () => {
     const ctx = makeContext(
       { 'db/migrations/001_init.sql': init, 'src/users.ts': 'export const q = "select phone from users";\n' },
       {
@@ -117,7 +117,7 @@ describe('analyzeDatabase', () => {
     const users = r.tables.find((t) => t.name === 'users')!;
     expect(users.status).toBe('modified');
     expect(users.columns.map((c) => `${c.name}:${c.status}`)).toEqual(['id:unchanged', 'email:unchanged', 'age:added', 'phone:removed']);
-    // Table voisine par clé étrangère, conservée pour le contexte du diagramme.
+    // Foreign key neighbor table, kept for the diagram context.
     expect(r.tables.find((t) => t.name === 'orders')?.status).toBe('unchanged');
     expect(r.usages).toContainEqual({ table: 'users', column: 'phone', reason: 'removed', files: ['src/users.ts'], total: 1 });
     expect(ids(r)).toEqual(
@@ -126,7 +126,7 @@ describe('analyzeDatabase', () => {
     expect(r.findings.find((f) => f.id === 'database.drop-column:user.phone')?.line).toBe(1);
   });
 
-  it('signale une migration existante modifiée et une migration supprimée', async () => {
+  it('reports an existing migration modified and a migration deleted', async () => {
     const r = await analyzeDatabase(
       makeContext(
         { 'db/migrations/001_init.sql': init, 'db/migrations/002_x.sql': 'ALTER TABLE users ADD COLUMN x TEXT;\n' },
@@ -136,7 +136,7 @@ describe('analyzeDatabase', () => {
     expect(ids(r)).toEqual(expect.arrayContaining(['critical:database.migration-modified:db/migrations/001_init.sql', 'warning:database.migration-deleted:db/migrations/002_x.sql']));
   });
 
-  it("ne signale pas comme critique une migration seulement réindentée ou commentée", async () => {
+  it("does not report as critical a migration only reindented or commented", async () => {
     const path = 'db/migrations/001_users.sql';
     const sql = '-- create users tabel\nCREATE TABLE users (id TEXT PRIMARY KEY, email text);\n';
     const reformatted = await analyzeDatabase(makeContext({ [path]: sql }, { [path]: sql.replace('CREATE TABLE', 'CREATE  TABLE').replace(', email', ',  email') }));
@@ -147,24 +147,24 @@ describe('analyzeDatabase', () => {
     expect(ids(real)).toContain('critical:database.migration-modified:db/migrations/001_users.sql');
   });
 
-  it('avertit quand une migration existante change de contenu sans changer de schéma (fonction, données)', async () => {
+  it('warns when an existing migration changes content without changing schema (function, data)', async () => {
     const severity = async (p: string, before: string, after: string) =>
       (await analyzeDatabase(makeContext({ [p]: before }, { [p]: after }))).findings.filter((f) => f.id.includes('migration-modified')).map((f) => f.severity);
     const fn = 'CREATE FUNCTION touch() RETURNS trigger AS $$ BEGIN NEW.updated_at = now(); RETURN NEW; END; $$ LANGUAGE plpgsql;\n';
     expect(await severity('db/migrations/001_f.sql', fn, fn.replace('now()', "now() - interval '1 day'"))).toEqual(['warning']);
     const seed = "INSERT INTO roles (name) VALUES ('admin');\n";
     expect(await severity('db/migrations/002_seed.sql', seed, seed.replace("'admin'", "'superadmin'"))).toEqual(['warning']);
-    // Partie descendante (dbmate) seule retouchée : rien n'est rejoué vers l'avant.
+    // Only the down part (dbmate) edited: nothing is replayed forward.
     const dbmate = '-- migrate:up\nALTER TABLE users ADD COLUMN phone text;\n\n-- migrate:down\nALTER TABLE users DROP COLUMN phone;\n';
     expect(await severity('db/migrations/003_phone.sql', dbmate, dbmate.replace('DROP COLUMN phone', 'DROP COLUMN IF EXISTS phone'))).toEqual(['info']);
-    // Commentaire d'une migration Rails : info ; vrai changement : critique.
+    // Comment in a Rails migration: info; real change: critical.
     const rb = 'class AddPhone < ActiveRecord::Migration[7.0]\n  # add phone\n  def change\n    add_column :users, :phone, :string\n  end\nend\n';
     const rbPath = 'db/migrate/20240101000000_add_phone.rb';
     expect(await severity(rbPath, rb, rb.replace('# add phone', '# add the phone'))).toEqual(['info']);
     expect(await severity(rbPath, rb, rb.replace(':string', ':string, null: false'))).toEqual(['critical']);
   });
 
-  it('ne rejoue pas les migrations descendantes (golang-migrate, dbmate)', async () => {
+  it('does not replay down migrations (golang-migrate, dbmate)', async () => {
     const golang = await analyzeDatabase(
       makeContext(
         { 'db/migrations/000001_init.up.sql': init, 'db/migrations/000001_init.down.sql': 'DROP TABLE orders;\nDROP TABLE users;\n' },
@@ -187,7 +187,7 @@ describe('analyzeDatabase', () => {
     expect(users.columns.map((c) => `${c.name}:${c.status}`)).toEqual(['id:unchanged', 'email:unchanged', 'phone:unchanged', 'age:added']);
   });
 
-  it('rejoue les versions Flyway dans l’ordre naturel (V1 < V2 < V10)', async () => {
+  it('replays Flyway versions in natural order (V1 < V2 < V10)', async () => {
     const r = await analyzeDatabase(
       makeContext(
         {
@@ -203,7 +203,7 @@ describe('analyzeDatabase', () => {
     expect(r.tables.find((t) => t.name === 'users')?.status).toBe('modified');
   });
 
-  it('rejoue les migrations en sous-dossiers et ne déclare pas « ajoutée » une table seulement modifiée', async () => {
+  it('replays migrations in subfolders and does not declare “added” a table merely modified', async () => {
     const flyway = await analyzeDatabase(
       makeContext(
         { 'db/migration/v1/V1__init.sql': 'CREATE TABLE users (id TEXT PRIMARY KEY, email text);\n' },
@@ -223,12 +223,12 @@ describe('analyzeDatabase', () => {
     expect(diesel.tables.find((t) => t.name === 'users')?.status).toBe('modified');
     expect(ids(diesel).filter((i) => i.includes('drop'))).toEqual([]);
 
-    // Table créée hors du dépôt, connue seulement par un ALTER.
+    // Table created outside the repository, only known through an ALTER.
     const stub = await analyzeDatabase(makeContext({ 'a.txt': 'x' }, { 'db/migrations/002_legacy.sql': 'ALTER TABLE legacy ADD COLUMN note text;\n' }));
     expect(stub.tables.find((t) => t.name === 'legacy')?.status).toBe('modified');
   });
 
-  it('ne prend pas un mot courant du code pour une référence à une table supprimée', async () => {
+  it('does not take a common code word for a reference to a dropped table', async () => {
     const r = await analyzeDatabase(
       makeContext(
         {
@@ -244,7 +244,7 @@ describe('analyzeDatabase', () => {
     expect(r.usages).toEqual([{ table: 'sessions', reason: 'removed', files: ['src/auth.ts'], total: 1 }]);
   });
 
-  it('reconnaît les références ORM à une table (Prisma, Django, requêtes SQL)', async () => {
+  it('recognizes ORM references to a table (Prisma, Django, SQL queries)', async () => {
     const r = await analyzeDatabase(
       makeContext(
         {
@@ -263,7 +263,7 @@ describe('analyzeDatabase', () => {
     ]);
   });
 
-  it('ne prend ni un import ni Array.from pour une référence à une table supprimée', async () => {
+  it('takes neither an import nor Array.from for a reference to a dropped table', async () => {
     const r = await analyzeDatabase(
       makeContext(
         {
@@ -281,7 +281,7 @@ describe('analyzeDatabase', () => {
     expect(r.usages).toEqual([{ table: 'files', reason: 'removed', files: ['src/supa.ts'], total: 1 }]);
   });
 
-  it('reconnaît les définitions de modèle et les requêtes usuelles, pas les migrations Alembic', async () => {
+  it('recognizes model definitions and usual queries, not Alembic migrations', async () => {
     const r = await analyzeDatabase(
       makeContext(
         {
@@ -298,7 +298,7 @@ describe('analyzeDatabase', () => {
     expect(r.usages.find((u) => u.column === 'phone')?.files).toEqual(['app/models.py', 'app/models/user.rb', 'src/Account.java', 'src/repo.ts']);
   });
 
-  it('fusionne schéma Prisma et migrations SQL de la même table, sans doublon de constat', async () => {
+  it('merges Prisma schema and SQL migrations of the same table, without duplicate finding', async () => {
     const prisma = (phone: boolean) =>
       `datasource db {\n  provider = "postgresql"\n  url = env("DATABASE_URL")\n}\n\nmodel User {\n  id    String @id\n  email String\n${phone ? '  phone String?\n' : ''}}\n`;
     const r = await analyzeDatabase(
@@ -317,7 +317,7 @@ describe('analyzeDatabase', () => {
     expect(r.schemas[0].operations.map((o) => o.kind)).toEqual(['drop_column']);
   });
 
-  it('avertit quand le schéma ORM change sans nouvelle migration', async () => {
+  it('warns when the ORM schema changes without a new migration', async () => {
     const prisma = (extra: string) => `model Post {\n  id Int @id\n${extra}}\n`;
     const r = await analyzeDatabase(
       makeContext(
@@ -328,7 +328,7 @@ describe('analyzeDatabase', () => {
     expect(ids(r)).toContain('warning:database.schema-without-migration:prisma/schema.prisma');
   });
 
-  it('comprend les migrations Rails et Django', async () => {
+  it('understands Rails and Django migrations', async () => {
     const rails = await analyzeDatabase(
       makeContext(
         { 'db/migrate/20240101_create_users.rb': 'class CreateUsers < ActiveRecord::Migration[7.1]\n  def change\n    create_table :users do |t|\n      t.string :email, null: false\n      t.string :nickname\n    end\n  end\nend\n' },
@@ -349,13 +349,13 @@ describe('analyzeDatabase', () => {
     expect(django.migrations[0].operations[0]).toMatchObject({ kind: 'drop_column', table: 'shop_order', column: 'note', destructive: true });
   });
 
-  it('ignore une PR sans base de données et ne plante pas sur un SQL invalide', async () => {
+  it('ignores a PR without database and does not crash on invalid SQL', async () => {
     expect((await analyzeDatabase(makeContext({ 'a.ts': '1' }, { 'a.ts': '2' }))).tables).toEqual([]);
     const r = await analyzeDatabase(makeContext({}, { 'db/migrations/001.sql': 'CREATE TABLE (((;\nnot sql at all $$ unterminated' }));
     expect(r.migrations).toHaveLength(1);
   });
 
-  it('est déterministe', async () => {
+  it('is deterministic', async () => {
     const base = { 'db/migrations/001_init.sql': init };
     const head = { 'db/migrations/002.sql': 'ALTER TABLE orders ADD COLUMN total INT DEFAULT 0;\nDROP TABLE users;\n' };
     const a = await analyzeDatabase(makeContext(base, head));

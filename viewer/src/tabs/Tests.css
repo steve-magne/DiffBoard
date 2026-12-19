@@ -1,12 +1,12 @@
-/* Onglet « Tests » — classes préfixées `tst-`.
-   Ce fichier est chargé AVANT styles.css : toute surcharge d'une classe de base renforce le sélecteur. */
+/* “Tests” tab — classes prefixed `tst-`.
+   This file is loaded BEFORE styles.css: any override of a base class strengthens the selector. */
 
 .tst-plus { color: var(--c-added); }
 .tst-minus { color: var(--c-deleted); }
 .tst-warn { color: var(--c-warning); }
 .tst-crit { color: var(--c-critical); }
 
-/* ── En-tête : jauge + chiffres ── */
+/* ── Header: gauge + figures ── */
 .tst-top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr); gap: 16px; align-items: stretch; }
 .tst-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .tst-stats .stat { justify-content: center; }
@@ -35,7 +35,7 @@
 .tst-verdict.good { color: var(--c-ok); }
 .tst-verdict.none { color: var(--muted); }
 
-/* ── Tests modifiés ── */
+/* ── Changed tests ── */
 .tst-section { display: flex; flex-direction: column; gap: 10px; }
 .tst-h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .tst-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; align-items: start; }
@@ -62,7 +62,7 @@
 .tst-cover:not(.changed):not(.mocked) .filelink { color: var(--muted); }
 .tst-cover .tag { font-size: 10.5px; padding: 0 5px; }
 
-/* ── Code sans test ── */
+/* ── Code without tests ── */
 .tst-untested td { vertical-align: middle; }
 .tst-untested tr.critical td { background: color-mix(in oklab, var(--c-critical) 7%, transparent); }
 .tst-file { gap: 8px; }
@@ -71,7 +71,7 @@
 .tst-minibar { width: 72px; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; display: inline-flex; justify-content: flex-end; }
 .tst-minibar i { display: block; height: 100%; background: color-mix(in srgb, var(--c-added) 70%, transparent); border-radius: 3px; }
 
-/* ── Tests désactivés ── */
+/* ── Disabled tests ── */
 .tst-disabled { list-style: none; margin: 0; padding: 0; }
 .tst-disabled li { display: grid; grid-template-columns: 88px max-content minmax(0, 1fr); align-items: center; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--border); }
 .tst-disabled li:last-child { border-bottom: 0; }

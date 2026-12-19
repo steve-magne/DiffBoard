@@ -2,12 +2,12 @@ import { parseJsonc } from '../../graph/imports.js';
 import type { Ecosystem } from '../../types/index.js';
 import { parseToml, tableEntries, type TomlDoc, type TomlValue } from './toml.js';
 
-// Lecture des manifestes de dépendances, un parseur lexical par format. Chaque parseur est tolérant :
-// un contenu invalide donne une liste vide, jamais une exception.
+// Reading of dependency manifests, one lexical parser per format. Each parser is tolerant:
+// invalid content gives an empty list, never an exception.
 
 export interface DeclaredDep {
   name: string;
-  /** Contrainte telle qu'écrite (`^1.2.3`, `==2.0`, `v1.9.0`…) ; `''` si absente. */
+  /** Constraint as written (`^1.2.3`, `==2.0`, `v1.9.0`…); `''` if absent. */
   version: string;
   dev: boolean;
   section: string;
@@ -17,13 +17,13 @@ export interface DeclaredDep {
 export interface ManifestKind {
   ecosystem: Ecosystem;
   parse: (text: string) => DeclaredDep[];
-  /** Lockfiles qui figent ce manifeste (cherchés dans son dossier puis ses parents). */
+  /** Lockfiles pinning this manifest (searched in its folder then its parents). */
   locks: string[];
 }
 
 const base = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
-/** index → numéro de ligne (1-based). */
+/** index → line number (1-based). */
 export function lineFinder(text: string): (index: number) => number {
   const starts = [0];
   for (let i = 0; i < text.length; i++) if (text[i] === '\n') starts.push(i + 1);
@@ -48,7 +48,7 @@ function jsonSections(sections: [string, boolean][]) {
     const json = parseJsonc(text);
     if (!json || typeof json !== 'object') return [];
     const lineOf = lineFinder(text);
-    // ponytail: ligne de la première occurrence de la clé, sans tenir compte de la section.
+    // ponytail: line of the first occurrence of the key, regardless of the section.
     const keyLine = (name: string) => {
       const i = text.search(new RegExp(`${escapeRe(JSON.stringify(name))}\\s*:`));
       return i >= 0 ? lineOf(i) : undefined;
@@ -119,7 +119,7 @@ function parseRequirements(file: string) {
 
 const DEV_GROUP = /dev|test|lint|doc|type|check|qa|ci|bench/i;
 
-/** Valeur poetry/Pipfile/Cargo (`"^1.2"` ou `{ version = "^1.2" }`, `{ git = "…" }`, `{ path = "…" }`). */
+/** poetry/Pipfile/Cargo value (`"^1.2"` or `{ version = "^1.2" }`, `{ git = "…" }`, `{ path = "…" }`). */
 function tableVersion(value: TomlValue): string {
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) return value.join(', ');
@@ -320,7 +320,7 @@ function parseWorkflow(text: string): DeclaredDep[] {
   return out;
 }
 
-// ───────────────────────────── Détection ─────────────────────────────
+// ───────────────────────────── Detection ─────────────────────────────
 
 const NPM_LOCKS = ['package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock', 'bun.lockb'];
 
@@ -347,12 +347,12 @@ export function manifestKind(path: string, text?: string): ManifestKind | undefi
 }
 
 /**
- * Clé d'une déclaration : nom, plus un marqueur pour le dev. Un paquet peut être déclaré à la fois en
- * production et en dev (`peerDependencies` + `devDependencies` d'une bibliothèque) : les deux sont suivis.
+  * Key of a declaration: name, plus a marker for dev. A package may be declared both in production and in
+  * dev (`peerDependencies` + `devDependencies` of a library): both are tracked.
  */
 export const depKey = (d: Pick<DeclaredDep, 'name' | 'dev'>) => (d.dev ? `${d.name}\0dev` : d.name);
 
-/** Dépendances déclarées par clé `depKey` (une de production, une de dev au plus ; la première section l'emporte). */
+/** Declared dependencies by `depKey` (one production, one dev at most; the first section wins). */
 export function declaredDeps(kind: ManifestKind, text: string | undefined): Map<string, DeclaredDep> {
   const out = new Map<string, DeclaredDep>();
   if (!text) return out;
@@ -360,13 +360,13 @@ export function declaredDeps(kind: ManifestKind, text: string | undefined): Map<
   try {
     list = kind.parse(text);
   } catch {
-    return out; // manifeste illisible : on l'ignore plutôt que de faire échouer le rapport
+    return out; // unreadable manifest: ignored rather than making the report fail
   }
   for (const d of list) {
     const prev = out.get(depKey(d));
     if (!prev) out.set(depKey(d), d);
     else if (kind.ecosystem === 'actions' && prev.version !== d.version) {
-      // Même action utilisée à plusieurs versions dans le workflow.
+      // Same action used at several versions in the workflow.
       prev.version = [...new Set([...prev.version.split(', '), d.version])].sort().join(', ');
     }
   }

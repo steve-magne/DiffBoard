@@ -13,16 +13,16 @@ export interface BuildOptions {
   root: string;
   base: string;
   head: string;
-  /** Comparer à la merge-base (sémantique « trois points » des PR GitHub). Défaut : true. */
+  /** Compare to the merge-base (“three dots” semantics of GitHub PRs). Default: true. */
   mergeBase?: boolean;
   pr?: PullRequestInfo;
-  /** Noms affichés des branches (ex. fournis par l'événement de PR quand base/head sont des SHA). */
+  /** Displayed branch names (e.g. provided by the PR event when base/head are SHAs). */
   baseRef?: string;
   headRef?: string;
-  /** Dossiers de captures d'écran (produits par `diffboard capture`). */
+  /** Screenshot folders (produced by `diffboard capture`). */
   shotsBase?: string;
   shotsHead?: string;
-  /** Dossier de sortie du rapport (les images de diff visuel y sont écrites). */
+  /** Output folder of the report (visual diff images are written there). */
   outDir?: string;
 }
 
@@ -32,21 +32,21 @@ export interface AnalysisContext {
   head: CommitInfo;
   commits: CommitInfo[];
   /**
-   * Fichiers modifiés par la PR (hors `ignore`), avec leurs hunks COMPLETS : la troncature (`limits.*`) et le
-   * masquage des secrets ne s'appliquent qu'à la copie sérialisée dans `report.files` (voir report.ts).
+    * Files changed by the PR (excluding `ignore`), with their COMPLETE hunks: truncation (`limits.*`) and secret
+    * masking only apply to the copy serialized into `report.files` (see report.ts).
    */
   files: FileChange[];
   fileByPath: Map<string, FileChange>;
-  /** Tous les fichiers suivis, triés. */
+  /** All tracked files, sorted. */
   headPaths: string[];
   basePaths: string[];
   map: ProjectMap;
   mapSource: 'file' | 'auto';
   config: Config;
   moduleOf: (path: string) => string;
-  /** Nature d'un fichier du head (globs `generated`, `.gitattributes` et racines de paquets compris). */
+  /** Nature of a head file (`generated` globs, `.gitattributes` and package roots included). */
   classify: (path: string, head?: string) => FileKind;
-  /** Contenu texte d'un fichier au head / à la base (undefined si absent ou binaire). */
+  /** Text content of a file at the head / at the base (undefined if absent or binary). */
   readHead: (path: string) => string | undefined;
   readBase: (path: string) => string | undefined;
   graph: { head: ImportGraph; base: ImportGraph };
@@ -91,7 +91,7 @@ export function buildContext(options: BuildOptions): AnalysisContext {
   const baseTree = listTree(root, base.sha);
   const headPaths = [...headTree.keys()].sort();
   const basePaths = [...baseTree.keys()].sort();
-  // Racines des paquets : leurs dossiers dist/, build/… sont générés, un `src/commands/build/` ne l'est pas.
+  // Package roots: their dist/, build/… folders are generated, a `src/commands/build/` is not.
   const headRoots = new Set(packageRoots(headPaths));
   const baseRoots = new Set(packageRoots(basePaths));
 
@@ -108,14 +108,14 @@ export function buildContext(options: BuildOptions): AnalysisContext {
   const classify = createClassifier({ generatedGlobs: [...config.generated, ...attrs.generated], vendoredGlobs: attrs.vendored, packageRoots: headRoots });
   const ignored = config.ignore.length ? picomatch(config.ignore, { dot: true }) : () => false;
 
-  // ── Fichiers modifiés ──
+  // ── Changed files ──
   const chunks = parsePatch(diffPatch(root, base.sha, head.sha));
   const ws = diffNumstatIgnoringWhitespace(root, base.sha, head.sha);
   const files: FileChange[] = [];
   let next = 0;
   for (const ns of nameStatus) {
-    // Un bloc de patch par entrée, dans le même ordre ; un changement de type (T : fichier ↔ lien) en produit
-    // deux (suppression puis création, même en-tête) qu'on fusionne pour ne pas décaler les fichiers suivants.
+    // One patch block per entry, in the same order; a type change (T: file ↔ link) produces
+    // two (deletion then creation, same header) which are merged so the following files do not shift.
     let chunk: PatchChunk | undefined = chunks[next++];
     if (ns.status === 'T' && chunk && chunks[next]?.header === chunk.header) {
       const second = chunks[next++];
@@ -129,7 +129,7 @@ export function buildContext(options: BuildOptions): AnalysisContext {
     const deletions = chunk?.deletions ?? 0;
     const kind = classify(ns.path, headText ?? readBase(ns.oldPath ?? ns.path));
     const wsCount = ws.get(ns.path);
-    // `git diff -w` ignore aussi l'indentation : jamais « formatage pur » là où elle porte le sens (Python, YAML…).
+    // `git diff -w` also ignores indentation: never “pure formatting” where it carries meaning (Python, YAML…).
     const whitespaceOnly = !binary && status !== 'deleted' && status !== 'added' && additions + deletions > 0 && (wsCount === undefined || wsCount === 0) && !isIndentSensitive(ns.path);
     const file: FileChange = {
       path: ns.path,
@@ -156,7 +156,7 @@ export function buildContext(options: BuildOptions): AnalysisContext {
     files.push(file);
   }
 
-  // ── Graphes d'imports (head complet, base incrémentale) ──
+  // ── Import graphs (full head, incremental base) ──
   const envHead = createResolverEnv(headPaths, readHead);
   const envBase = createResolverEnv(basePaths, readBase);
   const headDeps = new Map<string, Set<string>>();
@@ -166,10 +166,10 @@ export function buildContext(options: BuildOptions): AnalysisContext {
     if (text !== undefined && text.length <= MAX_GRAPH_FILE) headDeps.set(p, fileDeps(envHead, p, text));
   }
   const baseSet = new Set(basePaths);
-  // Pour un fichier inchangé, les dépendances du head valent pour la base si la résolution ne peut pas différer :
-  // toutes leurs cibles existent dans la base, aucun fichier résolvable n'a disparu (une cible prioritaire de la
-  // base, ex. db.js renommé en db.ts) et aucun manifeste (alias, paquets) n'a changé. Sinon on résout à nouveau
-  // avec l'environnement de la base ; le contenu est celui du head (même blob), déjà en cache.
+  // For an unchanged file, the head dependencies hold for the base if resolution cannot differ: all their targets
+  // exist in the base, no resolvable file disappeared (a higher-priority target of the base, e.g. db.js renamed
+  // to db.ts) and no manifest (aliases, packages) changed. Otherwise resolve again
+  // with the base environment; the content is the head one (same blob), already cached.
   const resolvable = (p: string) => isGraphFile(p) || p.endsWith('.json');
   const sameResolution = !nameStatus.some(
     (n) => ((n.status === 'D' || n.status === 'R') && resolvable(n.oldPath ?? n.path)) || MANIFEST.test(n.path) || MANIFEST.test(n.oldPath ?? ''),

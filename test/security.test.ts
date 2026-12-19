@@ -6,7 +6,7 @@ import { cleanup, makeContext } from './helpers.js';
 afterAll(cleanup);
 
 const lines = (...l: string[]) => l.join('\n') + '\n';
-// Jetons factices assemblés à l'exécution : rien qui ressemble à un vrai secret dans le dépôt.
+// Dummy tokens assembled at run time: nothing resembling a real secret in the repository.
 const STRIPE = ['sk', 'live', '51Hd8kQ2eZvKYlo2C0testKey9xYz'].join('_');
 const AWS = ['AKIA', 'IOSFODNN7EXAMPLQ'].join('');
 const GH = ['ghp', 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'].join('_');
@@ -17,7 +17,7 @@ const ids = (r: Result) => r.findings.map((f) => `${f.severity} ${f.id}`).sort()
 const signal = (r: Result, id: string) => r.signals.find((s) => s.findingId === id);
 
 describe('masquage', () => {
-  it('ne recopie jamais un secret', () => {
+  it('never copies a secret', () => {
     expect(mask(STRIPE)).toBe('sk_l****');
     expect(redact(`const k = '${STRIPE}';`)).toBe("const k = 'sk_l****';");
     expect(redact(`password: "Sup3rS3cretValue!"`)).toBe('password: "Sup3****"');
@@ -25,7 +25,7 @@ describe('masquage', () => {
     expect(snippet(`  x = '${'a'.repeat(200)}'`)).toHaveLength(120);
   });
 
-  it('mot de passe non entre guillemets : chaîne de connexion, option, affectation shell / .env', () => {
+  it('unquoted password: connection string, option, shell / .env assignment', () => {
     expect(redact('"Default": "Server=db;User Id=sa;Password=SqlServerPw4455;"')).toBe('"Default": "Server=db;User Id=sa;Password=SqlS****;"');
     expect(redact('Driver={ODBC};Server=db;PWD=OdbcPw998877')).toBe('Driver={ODBC};Server=db;PWD=Odbc****');
     expect(redact('mysql -u root --password=CliPw123456 app')).toBe('mysql -u root --password=CliP**** app');
@@ -34,7 +34,7 @@ describe('masquage', () => {
     expect(redact('      - run: NPM_TOKEN=npmV4lue12345 npm publish')).toBe('      - run: NPM_TOKEN=npmV**** npm publish');
   });
 
-  it('ne masque pas le code ordinaire (redact est appliqué à chaque ligne du diff)', () => {
+  it('does not mask ordinary code (redact is applied to every diff line)', () => {
     const ordinary = [
       'const token = await getToken(req);',
       'if (user.password === hash(input)) return next();',
@@ -60,8 +60,8 @@ describe('masquage', () => {
   });
 });
 
-describe('tris indépendants de la locale', () => {
-  it('ordre par unités de code (majuscules avant minuscules), comme sous LANG=C', async () => {
+describe('locale-independent sorts', () => {
+  it('order by code units (uppercase before lowercase), as under LANG=C', async () => {
     expect(sortFindings([finding('security', 'info', 'x', 't', { file: 'src/a.ts' }), finding('security', 'info', 'y', 't', { file: 'src/B.ts' })]).map((f) => f.file)).toEqual(['src/B.ts', 'src/a.ts']);
     const r = await run({ 'README.md': 'x\n' }, { 'src/auth/a.ts': 'export {};\n', 'src/auth/B.ts': 'export {};\n' });
     expect(r.sensitiveFiles.map((s) => s.file)).toEqual(['src/auth/B.ts', 'src/auth/a.ts']);
@@ -69,10 +69,10 @@ describe('tris indépendants de la locale', () => {
 });
 
 describe('analyzeSecurity — secrets', () => {
-  it('jetons connus (critical), masqués dans le détail et l’extrait', async () => {
+  it('known tokens (critical), masked in the detail and the excerpt', async () => {
     const r = await run(
       { 'src/config.ts': 'export {};\n' },
-      { 'src/config.ts': lines(`export const stripe = '${STRIPE}';`, `export const aws = "${AWS}";`, `// ancien jeton : ${GH}`, `export const again = '${STRIPE}';`) },
+      { 'src/config.ts': lines(`export const stripe = '${STRIPE}';`, `export const aws = "${AWS}";`, `// old token: ${GH}`, `export const again = '${STRIPE}';`) },
     );
     expect(ids(r)).toEqual(['critical security.aws-key:src/config.ts', 'critical security.github-token:src/config.ts', 'critical security.stripe-key:src/config.ts']);
     const stripe = r.findings.find((f) => f.id === 'security.stripe-key:src/config.ts')!;
@@ -83,7 +83,7 @@ describe('analyzeSecurity — secrets', () => {
     expect(signal(r, stripe.id)).toMatchObject({ category: 'secrets', occurrences: 2, snippet: "export const stripe = 'sk_l****';" });
   });
 
-  it('affectations génériques : littéral long oui, placeholders / env / tests non', async () => {
+  it('generic assignments: long literal yes, placeholders / env / tests no', async () => {
     const r = await run(
       { 'src/db.ts': 'export {};\n', 'src/db.test.ts': 'export {};\n' },
       {
@@ -100,22 +100,22 @@ describe('analyzeSecurity — secrets', () => {
       },
     );
     expect(ids(r)).toEqual(['critical security.hardcoded-secret:src/db.ts']);
-    expect(r.findings[0]).toMatchObject({ line: 1, title: 'Secret codé en dur (dbPassword)' });
+    expect(r.findings[0]).toMatchObject({ line: 1, title: 'Hard-coded secret (dbPassword)' });
     expect(r.findings[0].detail).not.toContain('Zx9!kLm2');
   });
 
-  it('jetons d’exemple de documentation ignorés', async () => {
+  it('documentation example tokens ignored', async () => {
     const r = await run({ 'README.md': 'x\n' }, { 'README.md': lines('x', 'aws_access_key_id = AKIAIOSFODNN7EXAMPLE', 'STRIPE_KEY=sk_live_xxxxxxxxxxxxxxxxxxxx') });
     expect(r.findings).toEqual([]);
   });
 
-  it('fichier .env réel ajouté (critical), modèle .env.example ignoré', async () => {
+  it('added real .env file (critical), .env.example template ignored', async () => {
     const r = await run({ 'README.md': 'x\n' }, { '.env': 'DATABASE_URL=postgres://u:p@prod/db\n', '.env.example': 'DATABASE_URL=\n' });
     expect(ids(r)).toEqual(['critical security.env-file:.env']);
     expect(r.findings[0].detail).not.toContain('postgres');
-    expect(r.sensitiveFiles).toEqual([{ file: '.env', reason: 'Fichier d’environnement' }]);
+    expect(r.sensitiveFiles).toEqual([{ file: '.env', reason: 'Environment file' }]);
 
-    // .env.development déjà versionné et seulement modifié : signalé sans alarme.
+    // .env.development already versioned and merely changed: flagged without alarm.
     const dev = await run({ '.env.development': 'API_URL=http://localhost\n' }, { '.env.development': 'API_URL=http://localhost\nFLAG=1\n' });
     expect(ids(dev)).toEqual(['info security.env-file:.env.development']);
   });
@@ -165,16 +165,16 @@ describe('analyzeSecurity — code dangereux', () => {
     expect(signal(r, 'security.weak-random:src/app.ts')).toMatchObject({ occurrences: 1, category: 'code' });
   });
 
-  it('seules les lignes ajoutées comptent', async () => {
+  it('only added lines count', async () => {
     const r = await run({ 'src/a.ts': lines('eval(x);', 'export {};') }, { 'src/a.ts': lines('eval(x);', 'export const y = 1;') });
     expect(r.findings).toEqual([]);
   });
 });
 
-describe('analyzeSecurity — CI et conteneurs', () => {
+describe('analyzeSecurity — CI and containers', () => {
   const wf = (...extra: string[]) => lines('name: CI', 'on: [pull_request_target]', 'permissions: write-all', 'jobs:', '  build:', '    runs-on: ubuntu-latest', '    steps:', '      - uses: actions/checkout@v4', ...extra);
 
-  it('pull_request_target seul : warning ; avec checkout du code de la PR : critical', async () => {
+  it('pull_request_target alone: warning; with checkout of the PR code: critical', async () => {
     const base = { '.github/workflows/ci.yml': lines('on: [push]', 'jobs: {}') };
     const plain = await run(base, { '.github/workflows/ci.yml': wf('      - run: npm test') });
     expect(ids(plain)).toEqual(['warning security.gha-pull-request-target:.github/workflows/ci.yml', 'warning security.gha-write-all:.github/workflows/ci.yml']);
@@ -189,10 +189,10 @@ describe('analyzeSecurity — CI et conteneurs', () => {
       'warning security.gha-secret-echo:.github/workflows/ci.yml',
       'warning security.gha-write-all:.github/workflows/ci.yml',
     ]);
-    expect(pwn.sensitiveFiles).toEqual([{ file: '.github/workflows/ci.yml', reason: 'Pipeline CI/CD (secrets et permissions)' }]);
+    expect(pwn.sensitiveFiles).toEqual([{ file: '.github/workflows/ci.yml', reason: 'CI/CD pipeline (secrets and permissions)' }]);
   });
 
-  it('secret envoyé dans un pipe qui le consomme ou dans un fichier : pas affiché dans les logs', async () => {
+  it('secret sent into a consuming pipe or a file: not printed in the logs', async () => {
     const steps = (...run: string[]) => lines('on: push', 'jobs:', '  deploy:', '    runs-on: ubuntu-latest', '    steps:', ...run.map((r) => `      - run: ${r}`));
     const base = { '.github/workflows/deploy.yml': steps('true') };
     const consumed = await run(base, {
@@ -205,19 +205,19 @@ describe('analyzeSecurity — CI et conteneurs', () => {
     });
     expect(consumed.findings.filter((f) => f.id.includes('secret-echo'))).toEqual([]);
 
-    // Transformé (base64, tee) ou renvoyé vers stderr : toujours visible dans les logs.
+    // Transformed (base64, tee) or sent to stderr: still visible in the logs.
     const shown = await run(base, {
       '.github/workflows/deploy.yml': steps('echo "${{ secrets.KUBECONFIG_B64 }}" | base64', 'echo "${{ secrets.A }}" | tee out.txt', 'echo "${{ secrets.B }}" >&2'),
     });
     expect(shown.findings.find((f) => f.id.includes('secret-echo'))).toMatchObject({ line: 6, detail: expect.stringContaining('(3 occurrences') });
   });
 
-  it('USER root le temps d’une installation puis utilisateur non root : pas de constat', async () => {
+  it('USER root for an install then non-root user: no finding', async () => {
     const base = { Dockerfile: lines('FROM node:22', 'USER node', 'CMD ["node", "server.js"]') };
     const restored = await run(base, { Dockerfile: lines('FROM node:22', 'USER root', 'RUN apt-get update && apt-get install -y curl', 'USER node', 'CMD ["node", "server.js"]') });
     expect(restored.findings).toEqual([]);
 
-    // Étape de build en root, image finale sans USER : elle tourne bien en root.
+    // Build stage as root, final image without USER: it does run as root.
     const multi = await run(base, { Dockerfile: lines('FROM node:22 AS build', 'USER root', 'RUN npm ci', 'FROM node:22-slim', 'COPY --from=build /app /app', 'CMD ["node", "/app/server.js"]') });
     expect(ids(multi)).toEqual(['warning security.container-root:Dockerfile']);
   });
@@ -242,23 +242,23 @@ describe('analyzeSecurity — CI et conteneurs', () => {
   });
 });
 
-describe('analyzeSecurity — contrôle d’accès et fichiers sensibles', () => {
-  it('vérification retirée sans équivalent : warning ; déplacée dans le fichier : rien', async () => {
+describe('analyzeSecurity — access control and sensitive files', () => {
+  it('check removed without equivalent: warning; moved within the file: nothing', async () => {
     const before = lines('export async function GET(req) {', '  await requireAuth(req);', '  if (!isAdmin(user)) throw new Error();', '  return list();', '}');
     const r = await run({ 'src/routes/users.ts': before }, { 'src/routes/users.ts': lines('export async function GET(req) {', '  if (!isAdmin(user)) throw new Error("non");', '  return list();', '}') });
     expect(ids(r)).toEqual(['warning security.access-check-removed:src/routes/users.ts:requireAuth']);
-    expect(r.findings[0]).toMatchObject({ title: "Contrôle d'accès potentiellement retiré : requireAuth", line: 2 });
+    expect(r.findings[0]).toMatchObject({ title: "Access check possibly removed: requireAuth", line: 2 });
     expect(r.findings[0].detail).toBe('− await requireAuth(req);');
 
-    // Route supprimée : sa vérification part avec elle, rien à signaler.
+    // Removed route: its check leaves with it, nothing to report.
     const deleted = await run({ 'src/routes/users.ts': before, 'src/a.ts': 'export {};\n' }, { 'src/routes/users.ts': null });
     expect(deleted.findings).toEqual([]);
   });
 
-  it('fichiers sensibles : chemins, middleware, CODEOWNERS, config.sensitive et zones critiques', async () => {
+  it('sensitive files: paths, middleware, CODEOWNERS, config.sensitive and critical areas', async () => {
     const r = await run(
       {
-        '.diffboard/map.yml': lines('version: 1', 'modules:', '  - { id: billing, name: Facturation, paths: ["src/billing/**"], critical: true }'),
+        '.diffboard/map.yml': lines('version: 1', 'modules:', '  - { id: billing, name: Billing, paths: ["src/billing/**"], critical: true }'),
         '.diffboard/config.yml': lines('sensitive: ["src/legal/**"]'),
         'README.md': 'x\n',
       },
@@ -274,17 +274,17 @@ describe('analyzeSecurity — contrôle d’accès et fichiers sensibles', () =>
       },
     );
     expect(r.sensitiveFiles).toEqual([
-      { file: '.github/CODEOWNERS', reason: 'Propriétaires du code (CODEOWNERS)' },
-      { file: 'middleware.ts', reason: 'Middleware (contrôle d’accès des requêtes)' },
-      { file: 'src/auth/session.ts', reason: 'Authentification · Session / jetons' },
-      { file: 'src/billing/invoice.ts', reason: 'Paiement · Zone critique (Facturation)' },
-      { file: 'src/legal/terms.ts', reason: 'Déclaré sensible (configuration DiffBoard)' },
-      { file: 'src/utils/passwordReset.ts', reason: 'Mots de passe / identifiants' },
+      { file: '.github/CODEOWNERS', reason: 'Code owners (CODEOWNERS)' },
+      { file: 'middleware.ts', reason: 'Middleware (request access control)' },
+      { file: 'src/auth/session.ts', reason: 'Authentication · Session / tokens' },
+      { file: 'src/billing/invoice.ts', reason: 'Payments · Critical area (Billing)' },
+      { file: 'src/legal/terms.ts', reason: 'Declared sensitive (DiffBoard configuration)' },
+      { file: 'src/utils/passwordReset.ts', reason: 'Passwords / credentials' },
     ]);
     expect(r.findings).toEqual([]);
   });
 
-  it('entrée inattendue (binaire, fichier énorme) : aucun plantage', async () => {
+  it('unexpected input (binary, huge file): no crash', async () => {
     const r = await run({ 'a.bin': Buffer.from([0, 1, 2]).toString() }, { 'a.bin': Buffer.from([0, 3, 4, 0]).toString(), 'src/big.ts': `export const x = '${'a'.repeat(50_000)}';\n` });
     expect(r.findings).toEqual([]);
     expect(r.signals).toEqual([]);

@@ -1,66 +1,66 @@
-# Contribuer à DiffBoard
+# Contributing to DiffBoard
 
-Merci de votre intérêt ! Les issues et pull requests sont les bienvenues.
+Thanks for your interest! Issues and pull requests are welcome.
 
-## Installation
+## Setup
 
 ```bash
 git clone https://github.com/steve-magne/DiffBoard.git
 cd DiffBoard
-npm ci            # installe et compile (script prepare)
+npm ci            # installs and builds (prepare script)
 ```
 
-Node.js ≥ 20.12 et git sont requis. Playwright est optionnel (captures d'écran) :
-`npx playwright install chromium`. Les tests qui ouvrent un navigateur (captures, `test/viewer.e2e.test.ts`)
-utilisent Chromium de Playwright ou, à défaut, Google Chrome ; sans navigateur, ils sont ignorés.
+Node.js ≥ 20.12 and git are required. Playwright is optional (screenshots): `npx playwright install chromium`. Tests
+that open a browser (screenshots, `test/viewer.e2e.test.ts`) use Playwright's Chromium or, failing that, Google Chrome;
+without a browser, they are skipped.
 
 ## Scripts
 
-| Commande | Rôle |
+| Command | Role |
 |---|---|
-| `npm run demo` | Génère le dépôt de démonstration, ses captures et le rapport → `.diffboard-out/demo-report/index.html` (`-- --no-shots` sans captures, `-- --work <dir>` pour isoler une exécution) |
-| `npm run dev` | Viewer en mode développement (http://localhost:5173) sur les données de la démo |
-| `npm test` | Tests vitest (sur de vrais dépôts git temporaires), bench de véracité et budgets UX compris |
-| `npm run bench` | Bench de véracité seul : rappel, faux positifs, bruit et calibration sur `bench/fixtures/` → `.diffboard-out/bench.md` |
-| `npm run typecheck` | TypeScript strict, CLI et viewer |
-| `npm run build` | CLI (`dist/`) et viewer autonome (`dist/viewer/index.html`) |
-| `node scripts/screenshots.mjs` | Régénère les captures du README (`docs/assets/`) à partir de la démo |
+| `npm run demo` | Generates the demo repository, its screenshots and the report → `.diffboard-out/demo-report/index.html` (`-- --no-shots` without screenshots, `-- --work <dir>` to isolate a run) |
+| `npm run dev` | Viewer in development mode (http://localhost:5173) on the demo data |
+| `npm test` | Vitest tests (on real temporary git repositories), truthfulness bench and UX budgets included |
+| `npm run bench` | Truthfulness bench only: recall, false positives, noise and calibration on `bench/fixtures/` → `.diffboard-out/bench.md` |
+| `npm run typecheck` | Strict TypeScript, CLI and viewer |
+| `npm run build` | CLI (`dist/`) and standalone viewer (`dist/viewer/index.html`) |
+| `node scripts/screenshots.mjs` | Regenerates the README screenshots (`docs/assets/`) from the demo |
 
-Pour essayer la CLI sur un autre dépôt sans compiler : `npx tsx /chemin/vers/DiffBoard/src/cli.ts report --open`.
+To try the CLI on another repository without building: `npx tsx /path/to/DiffBoard/src/cli.ts report --open`.
 
 ## Conventions
 
-- **Déterminisme d'abord** : pas de `Date.now()`, d'aléa ni de réseau dans l'analyse ; toutes les listes produites
-  sont triées ; les identifiants de constats sont stables. La CI compare deux rapports de démo octet par octet.
-- **Robustesse** : un analyseur ne doit jamais faire échouer le rapport ; une entrée invalide est ignorée proprement.
-- **Simplicité** : la solution la plus simple qui marche, sans dépendance superflue. Une simplification volontaire est
-  marquée `// ponytail: <limite>, <piste d'amélioration>`.
-- **Constats utiles** : `critical` = risque réel de casse, de perte de données ou de faille ; `warning` = mérite une
-  attention particulière ; `info` = contexte. Pas de bruit.
-- **Langue** : interface, commentaires et documentation en français (accents compris) ; identifiants en anglais.
-- **Imports** : suffixe `.js` dans `src/` (ESM Node), sans extension dans `viewer/`.
+- **Determinism first**: no `Date.now()`, randomness or network in the analysis; every produced list is sorted; finding
+  identifiers are stable. CI compares two demo reports byte for byte.
+- **Robustness**: an analyzer must never make the report fail; invalid input is cleanly ignored.
+- **Simplicity**: the simplest solution that works, without superfluous dependencies. A deliberate simplification is
+  marked `// ponytail: <limit>, <upgrade path>`.
+- **Useful findings**: `critical` = real risk of breakage, data loss or vulnerability; `warning` = deserves special
+  attention; `info` = context. No noise.
+- **Language**: comments and documentation in English; user-facing texts go through `tr(fr, en)` (`src/i18n.ts`), English
+  being the default and French an option.
+- **Imports**: `.js` suffix in `src/` (Node ESM), no extension in `viewer/`.
 
-## Ajouter un analyseur ou un onglet
+## Adding an analyzer or a tab
 
-Voir [docs/architecture.md](docs/architecture.md#ajouter-un-analyseur). Chaque analyseur vient avec des tests
-ciblés utilisant `makeContext(baseFiles, headFiles)` de `test/helpers.ts`, et avec un cas dans la démo
-(`scripts/demo-fixture.mjs`) si le spectre n'y est pas encore représenté.
+See [docs/architecture.md](docs/architecture.md#adding-an-analyzer). Each analyzer comes with targeted tests using
+`makeContext(baseFiles, headFiles)` from `test/helpers.ts`, and with a case in the demo (`scripts/demo-fixture.mjs`) if
+the spectrum is not represented there yet.
 
-## Proposer une pull request
+## Submitting a pull request
 
-1. Une branche par sujet, des commits explicites.
-2. `npm run typecheck && npm test && npm run build && npm run demo -- --no-shots` doivent passer.
-   Un faux positif ou un constat manqué corrigé vient avec son cas dans `bench/fixtures/` (voir
-   [docs/architecture.md](docs/architecture.md#juges-et-boucle-damélioration)).
-3. Décrivez le comportement attendu et, pour une modification visible, joignez une capture du rapport de démo.
+1. One branch per topic, explicit commits.
+2. `npm run typecheck && npm test && npm run build && npm run demo -- --no-shots` must pass.
+   A fixed false positive or missed finding comes with its case in `bench/fixtures/` (see
+   [docs/architecture.md](docs/architecture.md#judges-and-improvement-loop)).
+3. Describe the expected behavior and, for a visible change, attach a screenshot of the demo report.
 
-DiffBoard s'applique à ses propres PR : le commentaire de synthèse vous indiquera ce qui mérite l'attention des
-relecteurs.
+DiffBoard applies to its own PRs: the summary comment will tell you what deserves the reviewers' attention.
 
-## Publier une version
+## Releasing a version
 
-Les utilisateurs référencent le tag majeur (`uses: steve-magne/DiffBoard@v1`). Pour publier :
+Users reference the major tag (`uses: steve-magne/DiffBoard@v1`). To release:
 
-1. Mettez à jour `version` dans `package.json` et la section du `CHANGELOG.md`, puis fusionnez sur `main`.
-2. `git tag v1.2.3 && git push origin v1.2.3` : le workflow `release.yml` vérifie la version, déplace `v1` sur ce
-   commit et crée la release GitHub.
+1. Update `version` in `package.json` and the `CHANGELOG.md` section, then merge into `main`.
+2. `git tag v1.2.3 && git push origin v1.2.3`: the `release.yml` workflow checks the version, moves `v1` to that commit
+   and creates the GitHub release.

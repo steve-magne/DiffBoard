@@ -1,4 +1,4 @@
-// Méthode Go retirée au nom générique (Update) : attention, pas critique (impossible de savoir qui l'appelle).
+// Removed Go method with a generic name (Update): warning, not critical (impossible to know who calls it).
 const lines = (...l) => l.join('\n') + '\n';
 const caller = lines('package articles', 'import "example.com/app/users"', 'func Save() { users.FindOne(1); db.Model(x).Update(y) }');
 

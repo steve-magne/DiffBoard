@@ -2,8 +2,8 @@ import type { Hunk } from './types/index.js';
 
 export interface PatchChunk {
   /**
-   * Ligne d'en-tête `diff --git a/… b/…`. Un changement de type (fichier ↔ lien, statut T) produit deux blocs
-   * consécutifs de même en-tête : buildContext les fusionne pour garder l'association avec name-status.
+    * `diff --git a/… b/…` header line. A type change (file ↔ link, status T) produces two consecutive blocks
+    * with the same header: buildContext merges them to keep the association with name-status.
    */
   header: string;
   binary: boolean;
@@ -14,7 +14,7 @@ export interface PatchChunk {
 
 const HUNK_RE = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$/;
 
-/** Découpe un patch unifié (`git diff`) en un bloc par fichier, dans l'ordre de git. */
+/** Splits a unified patch (`git diff`) into one block per file, in git order. */
 export function parsePatch(patch: string): PatchChunk[] {
   const chunks: PatchChunk[] = [];
   let current: PatchChunk | undefined;
@@ -62,12 +62,12 @@ export function parsePatch(patch: string): PatchChunk[] {
     } else if (tag === ' ') {
       hunk.lines.push({ type: 'ctx', text: raw.slice(1), oldLine: oldLine++, newLine: newLine++ });
     }
-    // `\ No newline at end of file` et lignes vides finales : ignorées.
+    // `\ No newline at end of file` and trailing empty lines: ignored.
   }
   return chunks;
 }
 
-/** Lignes ajoutées d'un ensemble de hunks, avec leur numéro dans la version head. */
+/** Added lines of a set of hunks, with their number in the head version. */
 export function addedLines(hunks: Hunk[]): { line: number; text: string }[] {
   const out: { line: number; text: string }[] = [];
   for (const h of hunks) for (const l of h.lines) if (l.type === 'add') out.push({ line: l.newLine!, text: l.text });
@@ -80,7 +80,7 @@ export function removedLines(hunks: Hunk[]): { line: number; text: string }[] {
   return out;
 }
 
-/** Tronque les hunks à `maxLines` lignes au total (modifie le tableau reçu). Retourne true si tronqué. */
+/** Truncates hunks to `maxLines` lines in total (mutates the received array). Returns true if truncated. */
 export function truncateHunks(hunks: Hunk[], maxLines: number): boolean {
   let budget = maxLines;
   for (let i = 0; i < hunks.length; i++) {

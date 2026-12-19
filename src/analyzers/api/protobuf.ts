@@ -1,8 +1,8 @@
 import type { ApiSpecChange } from '../../types/index.js';
 import { tr } from '../../i18n.js';
 
-// Diff de fichiers Protobuf : messages (par numéro de champ, ce qui compte sur le fil), enums et
-// services gRPC. ponytail: `extend`, options et imports entre fichiers ne sont pas interprétés.
+// Protobuf file diff: messages (by field number, what matters on the wire), enums and gRPC
+// services. ponytail: `extend`, options and cross-file imports are not interpreted.
 
 interface ProtoField {
   name: string;
@@ -53,7 +53,7 @@ function parseMessage(body: string) {
   return { fields, reserved };
 }
 
-/** Retire les blocs imbriqués (message/enum/service, enregistrés à part) ; garde le contenu des `oneof`. */
+/** Removes nested blocks (message/enum/service, recorded separately); keeps the content of `oneof`. */
 function own(body: string, prefix: string, out: ProtoFile): string {
   const re = /\b(message|enum|service|oneof|extend)\s+([\w.]+)\s*\{/g;
   let result = '';

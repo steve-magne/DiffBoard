@@ -1,8 +1,8 @@
-// Disposition « en couloirs » du graphe de modules : une bande horizontale par couche de la
-// cartographie (de haut en bas dans l'ordre déclaré), modules ordonnés dans chaque bande par une
-// heuristique barycentrique déterministe pour limiter les croisements. Les arêtes qui sautent des
-// couloirs passent par des nœuds virtuels (méthode de Sugiyama) : elles contournent les modules au
-// lieu de les traverser. Fonction pure (testée).
+// “Lane” layout of the module graph: one horizontal band per layer of the map (top to bottom in declared
+// order), modules ordered within each band by a deterministic barycentric heuristic to limit crossings.
+// Edges skipping lanes go through virtual nodes (Sugiyama method): they go around modules instead of
+// crossing them.
+// Pure function (tested).
 
 export interface LaneNode {
   id: string;
@@ -24,9 +24,9 @@ export interface Point {
 export interface LaneLayoutResult {
   positions: Map<string, Point>;
   lanes: LaneBand[];
-  /** Demi-largeur de la rangée la plus large (le contenu est centré sur x = 0). */
+  /** Half width of the widest row (content is centered on x = 0). */
   halfWidth: number;
-  /** Points de passage des arêtes qui sautent au moins un couloir, clé `routeKey(from, to)`, dans le sens from → to. */
+  /** Waypoints of edges skipping at least one lane, key `routeKey(from, to)`, in the from → to direction. */
   routes: Map<string, Point[]>;
 }
 
@@ -47,7 +47,7 @@ export function laneLayout(nodes: LaneNode[], edges: [string, string][], laneOrd
   const { maxPerRow = 8, gapX = 36, rowHeight = 76, padY = 10, laneGap = 0, passes = 8 } = opts;
   const width = new Map(nodes.map((n) => [n.id, n.width]));
 
-  // Couloirs non vides, dans l'ordre demandé puis les couloirs inconnus (triés).
+  // Non-empty lanes, in the requested order then unknown lanes (sorted).
   const byLane = new Map<string, string[]>();
   for (const n of nodes) {
     const list = byLane.get(n.lane);
@@ -59,17 +59,17 @@ export function laneLayout(nodes: LaneNode[], edges: [string, string][], laneOrd
   const order = lanes.map((l) => [...byLane.get(l)!]);
   const laneOf = new Map(nodes.map((n) => [n.id, lanes.indexOf(n.lane)]));
 
-  // Arêtes entre couloirs distincts, dédoublonnées et triées (déterminisme).
+  // Edges between distinct lanes, deduplicated and sorted (determinism).
   const crossLane = [...new Map(edges.filter(([a, b]) => a !== b && laneOf.has(a) && laneOf.has(b) && laneOf.get(a) !== laneOf.get(b)).map((e) => [routeKey(...e), e])).values()]
     .sort(([a1, b1], [a2, b2]) => (a1 + '\u0000' + b1 < a2 + '\u0000' + b2 ? -1 : 1));
 
-  // Nœuds virtuels dans les couloirs intermédiaires des arêtes longues.
-  // ponytail: au-delà d'un certain volume, les couloirs deviendraient illisiblement larges : on
-  // renonce au routage (arêtes droites). Piste : regrouper les arêtes parallèles dans un même canal.
+  // Virtual nodes in the intermediate lanes of long edges.
+  // ponytail: beyond a certain volume, lanes would become unreadably wide: routing is
+  // abandoned (straight edges). Upgrade path: group parallel edges into a single channel.
   const longCount = crossLane.reduce((n, [a, b]) => n + Math.max(0, Math.abs(laneOf.get(a)! - laneOf.get(b)!) - 1), 0);
   const routed = longCount <= Math.max(60, nodes.length * 2);
   const dummy = new Set<string>();
-  const chains = new Map<string, string[]>(); // arête → nœuds virtuels du couloir haut vers le bas
+  const chains = new Map<string, string[]>(); // edge → virtual nodes of the lane, top to bottom
   const segments: [string, string][] = [];
   for (const [a, b] of crossLane) {
     const [u, v] = laneOf.get(a)! < laneOf.get(b)! ? [a, b] : [b, a];
@@ -92,7 +92,7 @@ export function laneLayout(nodes: LaneNode[], edges: [string, string][], laneOrd
     for (let i = 0; i < path.length - 1; i++) segments.push([path[i], path[i + 1]]);
   }
 
-  // Voisins (graphe non orienté) et segments regroupés par paire de couloirs.
+  // Neighbors (undirected graph) and segments grouped by pair of lanes.
   const nb = new Map<string, string[]>([...laneOf.keys()].map((id) => [id, []]));
   const buckets = new Map<string, [string, string][]>();
   for (const [u, v] of segments) {
@@ -104,13 +104,13 @@ export function laneLayout(nodes: LaneNode[], edges: [string, string][], laneOrd
     else buckets.set(k, [[u, v]]);
   }
 
-  // Position normalisée 0..1 dans le couloir : comparable entre couloirs de tailles différentes.
+  // Normalized 0..1 position in the lane: comparable between lanes of different sizes.
   const pos = new Map<string, number>();
   const place = (list: string[]) => list.forEach((id, i) => pos.set(id, list.length > 1 ? i / (list.length - 1) : 0.5));
   order.forEach(place);
 
-  // ponytail: croisements comptés entre segments d'une même paire de couloirs, sans tenir compte du
-  // repli en rangées ; suffisant pour départager les passes.
+  // ponytail: crossings counted between segments of the same pair of lanes, ignoring the folding
+  // into rows; enough to tell the passes apart.
   const crossings = () => {
     let n = 0;
     for (const list of buckets.values()) {
@@ -135,7 +135,7 @@ export function laneLayout(nodes: LaneNode[], edges: [string, string][], laneOrd
         const ns = nb.get(id)!;
         return [id, ns.length ? ns.reduce((s, x) => s + pos.get(x)!, 0) / ns.length : pos.get(id)!];
       }));
-      // Tri stable : à barycentre égal, l'ordre courant est conservé.
+      // Stable sort: with an equal barycenter, the current order is kept.
       const sorted = list.map((id, i) => ({ id, i })).sort((a, b) => bary.get(a.id)! - bary.get(b.id)! || a.i - b.i).map((x) => x.id);
       order[li] = sorted;
       place(sorted);
@@ -148,7 +148,7 @@ export function laneLayout(nodes: LaneNode[], edges: [string, string][], laneOrd
   }
   best.forEach(place);
 
-  // Rangées équilibrées (en nombre de vrais nœuds) dans chaque couloir, centrées sur x = 0.
+  // Balanced rows (in number of real nodes) in each lane, centered on x = 0.
   const at = new Map<string, Point>();
   const bands: LaneBand[] = [];
   let top = 0;
@@ -189,15 +189,15 @@ export function laneLayout(nodes: LaneNode[], edges: [string, string][], laneOrd
   for (const [k, chain] of chains) {
     const [a] = k.split('\u0000');
     const pts = chain.map((id) => at.get(id)!);
-    // Les nœuds virtuels sont rangés du haut vers le bas : on remet le chemin dans le sens de l'arête.
+    // Virtual nodes are ordered top to bottom: put the path back in the edge direction.
     routes.set(k, laneOf.get(a)! < laneOf.get(chain[0])! ? pts : pts.reverse());
   }
   return { positions, lanes: bands, halfWidth, routes };
 }
 
 /**
- * Convertit des points de passage absolus en `segment-weights` / `segment-distances` Cytoscape
- * (`edge-distances: node-position`) : poids le long de source → cible, distance sur la normale (−uy, ux).
+  * Converts absolute waypoints into Cytoscape `segment-weights` / `segment-distances`
+  * (`edge-distances: node-position`): weight along source → target, distance on the normal (−uy, ux).
  */
 export function segmentStyle(source: Point, target: Point, points: Point[]): { weights: number[]; distances: number[] } {
   const dx = target.x - source.x;

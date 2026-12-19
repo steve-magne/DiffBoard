@@ -22,16 +22,16 @@ export function navigate(tab: string, params?: Record<string, string | undefined
   location.hash = href(tab, params);
 }
 
-// Le rapport est une page unique : chaque onglet est une section `#s-<id>` que le menu et les liens `#/<id>` atteignent.
+// The report is a single page: each tab is a `#s-<id>` section reached by the menu and the `#/<id>` links.
 export const sectionId = (tab: string) => `s-${tab}`;
 
 export function scrollToSection(tab: string) {
   const el = document.getElementById(sectionId(tab));
-  if (el && !el.previousElementSibling) scrollTo(0, 0); // première section : le haut de la page
+  if (el && !el.previousElementSibling) scrollTo(0, 0); // first section: the top of the page
   else el?.scrollIntoView({ block: 'start' });
 }
 
-/** La section occupe le milieu de la fenêtre : ses raccourcis clavier s'appliquent. */
+/** The section occupies the middle of the window: its keyboard shortcuts apply. */
 export function sectionInView(tab: string): boolean {
   const r = document.getElementById(sectionId(tab))?.getBoundingClientRect();
   return !!r && r.top < innerHeight / 2 && r.bottom > innerHeight / 3;
@@ -47,7 +47,7 @@ export function useRoute(): Route {
   return route;
 }
 
-/** État persistant par rapport (localStorage), ex. fichiers marqués comme relus. */
+/** Persistent state per report (localStorage), e.g. files marked as reviewed. */
 export function usePersistentState<T>(key: string, initial: T): [T, (v: T) => void] {
   const [value, setValue] = useState<T>(() => {
     try {

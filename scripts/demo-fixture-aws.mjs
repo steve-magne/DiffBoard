@@ -1,55 +1,55 @@
-// Dépôt de démonstration « support-agent » : monorepo Terraform AWS (Bedrock AgentCore, Lambda, DynamoDB, API Gateway)
-// et une PR typique d'agent IA. Utilisé par `npm run demo -- --scenario aws` et par les captures du viewer en CI.
-// La description affirme ajouter `tests/test_sessions.py`, absent du diff : le rapport doit le signaler.
+// “support-agent” demo repository: Terraform AWS monorepo (Bedrock AgentCore, Lambda, DynamoDB, API Gateway)
+// and a typical AI-agent PR. Used by `npm run demo -- --scenario aws` and by the viewer captures in CI.
+// The description claims to add `tests/test_sessions.py`, which is absent from the diff: the report must flag it.
 
 const lines = (...l) => l.join('\n') + '\n';
 
-export const title = 'Agent de support : gateway d’outils AgentCore et sessions dans DynamoDB';
+export const title = 'Support agent: AgentCore tools gateway and sessions in DynamoDB';
 export const remote = 'https://github.com/acme/support-agent.git';
 export const branch = 'feature/agentcore-gateway-sessions';
 export const prNumber = 87;
 
 export const body = lines(
-  '## Quoi',
+  '## What',
   '',
-  '- Remplace la mémoire AgentCore (`aws_bedrockagentcore_memory`) par une table DynamoDB `sessions` avec TTL.',
-  '- Ajoute une gateway d’outils `aws_bedrockagentcore_gateway` partagée par le runtime.',
-  '- Nouvelle Lambda `sessions` exposée par l’API HTTP (`GET /sessions/{id}`), code dans `lambda/sessions/handler.py`.',
-  '- Passe la Lambda `tickets` en `python3.12` et 512 Mo.',
-  '- Renomme la file SQS des tâches sans recréation (bloc `moved`).',
-  '- Tests unitaires du handler dans `tests/test_sessions.py`.',
+  '- Replaces the AgentCore memory (`aws_bedrockagentcore_memory`) with a DynamoDB `sessions` table with TTL.',
+  '- Adds a tools gateway `aws_bedrockagentcore_gateway` shared by the runtime.',
+  '- New `sessions` Lambda exposed by the HTTP API (`GET /sessions/{id}`), code in `lambda/sessions/handler.py`.',
+  '- Moves the `tickets` Lambda to `python3.12` and 512 MB.',
+  '- Renames the task SQS queue without recreation (`moved` block).',
+  '- Unit tests of the handler in `tests/test_sessions.py`.',
   '',
-  '## Déploiement',
+  '## Deployment',
   '',
-  '`terraform apply` sur staging, puis sur prod après validation.',
+  '`terraform apply` on staging, then on prod after validation.',
 );
 
 export const steps = [
-  ['feat(data): table DynamoDB des sessions', (p) => p.startsWith('modules/data/')],
-  ['feat(agent): gateway d’outils et mémoire externalisée', (p) => p.startsWith('modules/agent/') || p.startsWith('envs/')],
-  ['feat(api): Lambda sessions et passage à Python 3.12', () => true],
+  ['feat(data): sessions DynamoDB table', (p) => p.startsWith('modules/data/')],
+  ['feat(agent): tools gateway and externalized memory', (p) => p.startsWith('modules/agent/') || p.startsWith('envs/')],
+  ['feat(api): sessions Lambda and move to Python 3.12', () => true],
 ];
 
 const MAP = lines(
   'version: 1',
   'project:',
   '  name: support-agent',
-  '  description: Agent de support client sur AWS (Bedrock AgentCore, Lambda, DynamoDB), décrit en Terraform.',
+  '  description: Customer support agent on AWS (Bedrock AgentCore, Lambda, DynamoDB), described in Terraform.',
   'layers:',
-  '  - { id: stacks, name: Stacks (environnements) }',
-  '  - { id: ai, name: Agents IA }',
-  '  - { id: edge, name: API & calcul }',
-  '  - { id: data, name: Données }',
-  '  - { id: platform, name: Socle réseau }',
-  '  - { id: code, name: Code applicatif }',
+  '  - { id: stacks, name: Stacks (environments) }',
+  '  - { id: ai, name: AI agents }',
+  '  - { id: edge, name: API & compute }',
+  '  - { id: data, name: Data }',
+  '  - { id: platform, name: Network platform }',
+  '  - { id: code, name: Application code }',
   '  - { id: tests, name: Tests }',
   'modules:',
-  '  - { id: stacks, name: Stacks, layer: stacks, paths: ["envs/**"], description: "Une stack racine par environnement (prod, staging, dev) : appelle les modules partagés." }',
-  '  - { id: agent, name: Agent AgentCore, layer: ai, paths: ["modules/agent/**"], description: "Runtime Bedrock AgentCore, gateway d’outils, rôle IAM, file des tâches." }',
-  '  - { id: api, name: API HTTP, layer: edge, paths: ["modules/api/**"], description: "API Gateway HTTP et Lambdas exposées aux clients." }',
-  '  - { id: data, name: Données, layer: data, paths: ["modules/data/**"], critical: true, owners: ["@acme/data"], description: "Tables DynamoDB et clés KMS. Toute destruction perd des données client." }',
-  '  - { id: network, name: Réseau, layer: platform, paths: ["modules/network/**"], description: "VPC, sous-réseaux privés, groupes de sécurité." }',
-  '  - { id: lambdas, name: Handlers Lambda, layer: code, paths: ["lambda/**"], description: "Code Python des Lambdas." }',
+  '  - { id: stacks, name: Stacks, layer: stacks, paths: ["envs/**"], description: "One root stack per environment (prod, staging, dev): calls the shared modules." }',
+  '  - { id: agent, name: Agent AgentCore, layer: ai, paths: ["modules/agent/**"], description: "Bedrock AgentCore runtime, tools gateway, IAM role, task queue." }',
+  '  - { id: api, name: API HTTP, layer: edge, paths: ["modules/api/**"], description: "HTTP API Gateway and Lambdas exposed to clients." }',
+  '  - { id: data, name: Data, layer: data, paths: ["modules/data/**"], critical: true, owners: ["@acme/data"], description: "DynamoDB tables and KMS keys. Any destruction loses customer data." }',
+  '  - { id: network, name: Network, layer: platform, paths: ["modules/network/**"], description: "VPC, private subnets, security groups." }',
+  '  - { id: lambdas, name: Handlers Lambda, layer: code, paths: ["lambda/**"], description: "Python code of the Lambdas." }',
   '  - { id: tests, name: Tests, layer: tests, paths: ["tests/**"] }',
   'critical:',
   '  - "modules/data/**"',
@@ -119,12 +119,12 @@ const handlerTickets = (runtime) =>
 
 export const base = {
   '.diffboard/map.yml': MAP,
-  'README.md': lines('# support-agent', '', 'Agent de support client sur AWS, décrit en Terraform.'),
+  'README.md': lines('# support-agent', '', 'Customer support agent on AWS, described in Terraform.'),
   'modules/network/main.tf': network,
   'modules/data/main.tf': lines(
     'variable "env" {}',
     'resource "aws_kms_key" "data" {',
-    '  description         = "Chiffrement des données support ${var.env}"',
+    '  description         = "Support data encryption ${var.env}"',
     '  enable_key_rotation = true',
     '}',
     'resource "aws_dynamodb_table" "tickets" {',
@@ -208,7 +208,7 @@ export const head = {
   'modules/data/main.tf': lines(
     'variable "env" {}',
     'resource "aws_kms_key" "data" {',
-    '  description         = "Chiffrement des données support ${var.env}"',
+    '  description         = "Support data encryption ${var.env}"',
     '  enable_key_rotation = true',
     '}',
     'resource "aws_dynamodb_table" "tickets" {',
@@ -248,7 +248,7 @@ export const head = {
     'variable "env" {}',
     'variable "image_tag" {}',
     'variable "sessions_table" {}',
-    '# Rôle d’exécution partagé par le runtime et la gateway',
+    '# Execution role shared by the runtime and the gateway',
     'resource "aws_iam_role" "agent" {',
     '  name = "agent-${var.env}"',
     '}',
@@ -338,7 +338,7 @@ export const head = {
     '    session_id = event["pathParameters"]["id"]',
     '    item = TABLE.get_item(Key={"session_id": session_id}).get("Item")',
     '    if item is None or item["expires_at"] < time.time():',
-    '        return {"statusCode": 404, "body": json.dumps({"error": "session expirée"})}',
+    '        return {"statusCode": 404, "body": json.dumps({"error": "session expired"})}',
     '    return {"statusCode": 200, "body": json.dumps(item, default=str)}',
   ),
 };

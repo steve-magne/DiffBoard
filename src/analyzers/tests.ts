@@ -1,8 +1,8 @@
-// Spectre « Tests » : fichiers de test modifiés et cas ajoutés / retirés, code source modifié sans
-// test qui l'accompagne, tests désactivés ou focalisés ajoutés, snapshots régénérés.
-// ponytail: « couvert » = importé directement par un test modifié (hors mocks) ou apparié par
-// convention de nommage. Ce n'est pas une mesure de couverture : brancher un rapport lcov
-// (base vs head) si l'on veut des lignes réellement exécutées.
+// “Tests” spectrum: changed test files and added / removed cases, source code changed without an
+// accompanying test, added disabled or focused tests, regenerated snapshots.
+// ponytail: “covered” = imported directly by a changed test (excluding mocks) or matched by naming
+// convention. This is not a coverage measure: plug in an lcov report (base vs head) if actually
+// executed lines are wanted.
 
 import picomatch from 'picomatch';
 import { isCode, languageOf } from '../classify.js';
@@ -18,14 +18,14 @@ const MAX_TEXT = 120;
 
 const basename = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const dirname = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
-/** Extrait affiché d'une ligne de test, secrets masqués (une fixture peut contenir un vrai jeton). */
+/** Displayed excerpt of a test line, secrets masked (a fixture may contain a real token). */
 const clip = (s: string) => {
   const t = redact(s.trim());
   return t.length > MAX_TEXT ? `${t.slice(0, MAX_TEXT - 1)}…` : t;
 };
 const quoteList = (names: string[], max = 3) => list(names.map((n) => tr(`« ${n} »`, `“${n}”`)), max);
 
-// ───────────────────────────── familles de fichiers ─────────────────────────────
+// ───────────────────────────── file families ─────────────────────────────
 
 const JS_FAMILY = new Set(['typescript', 'javascript', 'vue', 'svelte', 'astro']);
 const family = (p: string) => {
@@ -35,7 +35,7 @@ const family = (p: string) => {
 
 const STORIES = /\.stories\.[cm]?[jt]sx?$|\.stories\.(mdx|svelte|vue)$/;
 const SNAPSHOT = /\.snap$|(^|\/)__snapshots__\//;
-/** Sources sans test unitaire attendu : déclarations de types, fichiers de configuration, HTML. */
+/** Sources without an expected unit test: type declarations, configuration files, HTML. */
 const UNTESTABLE = /\.d\.[cm]?ts$|(^|\/)[^/]*\.config\.[cm]?[jt]s$|\.html?$/;
 
 // ───────────────────────────── conventions de nommage ─────────────────────────────
@@ -54,7 +54,7 @@ export function testStem(p: string): string | undefined {
 /** `foo.ts` → `foo`, `foo.module.ts` → `foo.module`. */
 const sourceStem = (p: string) => basename(p).replace(/\.[^.]+$/, '');
 
-/** Proximité de deux chemins : segments de dossier en commun, gros bonus pour le même dossier. */
+/** Proximity of two paths: shared folder segments, big bonus for the same folder. */
 function proximity(a: string, b: string): number {
   if (dirname(a) === dirname(b)) return 1000;
   const segs = dirname(b).split('/');
@@ -63,7 +63,7 @@ function proximity(a: string, b: string): number {
     .filter((s) => s && segs.includes(s)).length;
 }
 
-/** Meilleur candidat unique (undefined si plusieurs candidats sont aussi proches : ambigu). */
+/** Single best candidate (undefined if several candidates are as close: ambiguous). */
 function closest(from: string, candidates: string[]): string | undefined {
   let best: string[] = [];
   let score = -1;
@@ -83,12 +83,12 @@ const DEF_TEST = /^\s*(?:async\s+)?def\s+(test\w*)/gm;
 const GO_TEST = /^func\s+((?:Test|Benchmark|Fuzz)\w+)\s*\(/gm;
 const FUNC_TEST = /\bfunc(?:tion)?\s+(test\w*)\s*\(/g;
 const JUNIT3 = /\bvoid\s+(test\w+)\s*\(/g;
-/** Annotations / attributs qui marquent la méthode suivante comme test (JUnit, Kotlin, Rust, xUnit, NUnit, MSTest). */
+/** Annotations / attributes marking the following method as a test (JUnit, Kotlin, Rust, xUnit, NUnit, MSTest). */
 const ANNOTATION = /@(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\b|#\[(?:\w+::)?test\]|\[(?:Fact|Theory|Test|TestMethod|TestCase)\b/;
 const METHOD = /\bfun\s+(`[^`]+`|\w+)\s*\(|\b(?:fn|void|Task)\s+(\w+)\s*\(/;
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*|#(?!\[)|<!--)/;
 
-/** Noms des cas de test d'un fichier, dans l'ordre d'apparition (doublons conservés). */
+/** Test case names of a file, in order of appearance (duplicates kept). */
 export function extractTestCases(p: string, text: string | undefined): string[] {
   if (!text) return [];
   const lang = languageOf(p);
@@ -120,7 +120,7 @@ export function extractTestCases(p: string, text: string | undefined): string[] 
     case 'rust': {
       let pending = 0;
       for (const l of lines) {
-        if (ANNOTATION.test(l)) pending = 6; // la signature suit l'annotation de quelques lignes au plus
+        if (ANNOTATION.test(l)) pending = 6; // the signature follows the annotation by a few lines at most
         const m = pending > 0 ? METHOD.exec(l.replace(ANNOTATION, '')) : null;
         if (m) {
           out.push((m[1] ?? m[2]).replace(/`/g, ''));
@@ -137,7 +137,7 @@ export function extractTestCases(p: string, text: string | undefined): string[] 
   return out.map((n) => n.trim()).filter(Boolean);
 }
 
-/** Différence de multiensembles, ordre d'apparition conservé. */
+/** Multiset difference, order of appearance kept. */
 function bagDiff(before: string[], after: string[]): { added: string[]; removed: string[] } {
   const left = new Map<string, number>();
   for (const x of before) left.set(x, (left.get(x) ?? 0) + 1);
@@ -158,7 +158,7 @@ function bagDiff(before: string[], after: string[]): { added: string[]; removed:
   return { added, removed };
 }
 
-// ───────────────────────────── tests désactivés ─────────────────────────────
+// ───────────────────────────── disabled tests ─────────────────────────────
 
 const PREFIX = '(?:^|[^\\w.$])';
 const CHAIN = '(?:it|test|describe|context|suite|specify)(?:\\.(?:describe|serial|parallel|concurrent|each))*';
@@ -179,7 +179,7 @@ export function disabledKind(line: string, lang: string | undefined): DisabledKi
   return DISABLED.find((d) => {
     if (d.langs && !d.langs.includes(lang ?? '')) return false;
     const m = d.re.exec(line);
-    // `it.only(` écrit dans une chaîne (fixture d'un test de test) n'est pas un test focalisé.
+    // `it.only(` written inside a string (fixture of a test about tests) is not a focused test.
     return !!m && !insideLiteral(line, m.index + Math.max(0, m[0].search(/[\w@$]/)), lang !== 'python');
   })?.kind;
 }
@@ -195,7 +195,7 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
   const modules = new Map(ctx.map.modules.map((m) => [m.id, m]));
   const isCritical = (f: FileChange) => !!modules.get(f.module)?.critical || criticalGlob(f.path);
 
-  // Index « nom de base → fichiers » pour les conventions de nommage, par côté (head / base).
+  // “base name → files” index for naming conventions, per side (head / base).
   const indexes = new Map<string, { sources: Map<string, string[]>; tests: Map<string, string[]> }>();
   const indexOf = (side: 'head' | 'base') => {
     let idx = indexes.get(side);
@@ -213,7 +213,7 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
   };
   const sameFamily = (a: string, b: string) => family(a) === family(b) && (family(a) !== 'go' || dirname(a) === dirname(b));
 
-  /** Modules remplacés par un mock dans un test JS (vi.mock / jest.mock). ponytail: pas de @patch Python. */
+  /** Modules replaced by a mock in a JS test (vi.mock / jest.mock). ponytail: no Python @patch. */
   const mockedOf = (test: string, side: 'head' | 'base'): Set<string> => {
     const out = new Set<string>();
     if (family(test) !== 'js') return out;
@@ -242,7 +242,7 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
     return res;
   };
 
-  // ── Fichiers de test modifiés ──
+  // ── Changed test files ──
   const changedTests: TestFileChange[] = [];
   const disabled: DisabledTest[] = [];
   const findings: Finding[] = [];
@@ -253,7 +253,7 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
     if (f.binary || !isTestFile(f.path) || (f.skippable && f.status !== 'renamed')) continue;
     try {
       const side = f.status === 'deleted' ? 'base' : 'head';
-      // Noms de cas affichés tels quels (liste, constats) : secrets masqués comme le reste du rapport.
+      // Case names displayed as is (list, findings): secrets masked like the rest of the report.
       const before = f.status === 'added' ? [] : extractTestCases(f.oldPath ?? f.path, ctx.readBase(f.oldPath ?? f.path)).map(redact);
       const after = f.status === 'deleted' ? [] : extractTestCases(f.path, ctx.readHead(f.path)).map(redact);
       const { added, removed } = bagDiff(before, after);
@@ -271,7 +271,7 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
       if (mocked.length) entry.mocked = mocked;
       changedTests.push(entry);
       testAdditions += f.additions;
-      // Seul un test enrichi (lignes ajoutées) « accompagne » le code qu'il importe.
+      // Only an enriched test (added lines) “accompanies” the code it imports.
       if (f.status !== 'deleted' && f.additions > 0 && !f.whitespaceOnly) for (const c of covers) covered.add(c);
 
       if (f.status === 'deleted') {
@@ -297,7 +297,7 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
         );
       }
 
-      // Tests désactivés / focalisés / à écrire, sur les lignes ajoutées uniquement.
+      // Disabled / focused / to-be-written tests, on added lines only.
       const lang = languageOf(f.path);
       const found: DisabledTest[] = [];
       for (const { line, text } of addedLines(f.hunks)) {
@@ -338,11 +338,11 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
         );
       }
     } catch {
-      // Un fichier de test inattendu ne doit jamais faire échouer le rapport.
+      // An unexpected test file must never make the report fail.
     }
   }
 
-  // ── Code source modifié sans test qui l'accompagne ──
+  // ── Source code changed without an accompanying test ──
   const untested: UntestedChange[] = [];
   let sourceAdditions = 0;
   for (const f of ctx.files) {
@@ -352,14 +352,14 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
     if (covered.has(f.path)) continue;
     const entry: UntestedChange = { file: f.path, additions: f.additions };
     try {
-      // Test existant (non mis à jour) : il importe ce fichier ou suit la convention de nommage.
+      // Existing test (not updated): it imports this file or follows the naming convention.
       const byImport = [...(ctx.graph.head.rdeps.get(f.path) ?? [])].filter((t) => isTestFile(t) && coversOf(t, 'head').covers.includes(f.path));
       const byName = (indexOf('head').tests.get(sourceStem(f.path)) ?? []).filter((t) => sameFamily(t, f.path) && coversOf(t, 'head').covers.includes(f.path));
       const conventional = closest(f.path, byName);
       const testFile = conventional ?? [...byImport].sort((a, b) => proximity(f.path, b) - proximity(f.path, a) || cmp(a, b))[0];
       if (testFile) entry.testFile = testFile;
     } catch {
-      /* recherche du test associé : best effort */
+      /* lookup of the associated test: best effort */
     }
     if (isCritical(f)) entry.critical = true;
     untested.push(entry);
@@ -390,7 +390,7 @@ export async function analyzeTests(ctx: AnalysisContext): Promise<TestsResult> {
     }
   }
 
-  // ── Snapshots régénérés ──
+  // ── Regenerated snapshots ──
   const snapshots = ctx.files.filter((f) => SNAPSHOT.test(f.path)).map((f) => f.path).sort();
   if (snapshots.length) {
     findings.push(

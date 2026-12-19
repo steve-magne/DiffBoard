@@ -4,7 +4,7 @@ import { fmt, plural, STATUS_LABEL } from '../../format';
 import { laneLayout, routeKey, segmentStyle, type Point } from './layout';
 import { tr } from '../../../../src/i18n.js';
 
-// Construction des éléments Cytoscape des deux vues (Modules, Fichiers) à partir du rapport.
+// Construction of the Cytoscape elements of both views (Modules, Files) from the report.
 
 export type Selection =
   | { kind: 'module'; id: string }
@@ -27,7 +27,7 @@ export function selectionCyId(sel: Selection): string | undefined {
   return edgeCyId(sel.from, sel.to);
 }
 
-/** Traduit un id Cytoscape (clic dans le graphe) en sélection. */
+/** Translates a Cytoscape id (click in the graph) into a selection. */
 export function parseCyId(id: string): Selection {
   if (id.startsWith('m:')) return { kind: 'module', id: id.slice(2) };
   if (id.startsWith('f:')) return { kind: 'file', path: id.slice(2) };
@@ -53,12 +53,12 @@ export function laneName(arch: ArchitectureResult, lane: string): string {
   return arch.layers.find((l) => l.id === lane)?.name ?? lane;
 }
 
-/** Modules affichables : on masque les modules vides et inchangés de la cartographie. */
+/** Displayable modules: empty and unchanged modules of the map are hidden. */
 export function displayableModules(arch: ArchitectureResult): ArchModule[] {
   return arch.modules.filter((m) => m.fileCount > 0 || m.status !== 'unchanged');
 }
 
-/** « Seulement l'impact » : modules modifiés et impactés, plus leurs voisins directs. */
+/** “Impact only”: changed and impacted modules, plus their direct neighbors. */
 export function visibleModules(arch: ArchitectureResult, impactOnly: boolean): Set<string> {
   const shown = new Set(displayableModules(arch).map((m) => m.id));
   if (!impactOnly) return shown;
@@ -71,7 +71,7 @@ export function visibleModules(arch: ArchitectureResult, impactOnly: boolean): S
   return out;
 }
 
-/** Arêtes appartenant à un cycle introduit par la PR. */
+/** Edges belonging to a cycle introduced by the PR. */
 export function cycleEdges(arch: ArchitectureResult): Set<string> {
   const out = new Set<string>();
   for (const cycle of arch.newCycles) {
@@ -84,18 +84,18 @@ export function cycleEdges(arch: ArchitectureResult): Set<string> {
 export const edgeLabel = (e: ArchEdge) => `${plural(e.weight, 'import', 'import')}${e.newImports && e.status !== 'added' ? ` · +${fmt(e.newImports)}` : ''}`;
 
 const edgeWidth = (weight: number) => 1.3 + Math.min(2.7, Math.log2(Math.max(1, weight)));
-// ponytail: largeur de texte estimée (≈ 7 px par caractère à 12,5 px) ; mesurer via canvas si besoin.
+// ponytail: estimated text width (≈ 7 px per character at 12.5 px); measure through canvas if needed.
 const textWidth = (s: string, perChar: number) => s.length * perChar;
 const LABEL_COLUMN = 150;
-/** Demi-hauteur d'un module (hauteur 50 dans la feuille de style) + marge. */
+/** Half height of a module (height 50 in the stylesheet) + margin. */
 const CLEARANCE = 33;
-/** Demi-longueur du « canal » vertical d'une arête dans un couloir intermédiaire. */
+/** Half length of the vertical “channel” of an edge inside an intermediate lane. */
 const CHANNEL = 20;
 
 /**
- * Distance de contrôle de l'arc entre deux modules d'une même rangée : il passe au-dessus des modules
- * intermédiaires au lieu de les traverser. L'arc est une courbe de Bézier quadratique symétrique :
- * x varie linéairement avec t et l'écart à la corde vaut 2t(1−t)·d.
+  * Control distance of the arc between two modules of the same row: it passes above the intermediate modules
+  * instead of crossing them. The arc is a symmetric quadratic Bézier curve:
+  * x varies linearly with t and the deviation from the chord is 2t(1−t)·d.
  */
 export function arcDistance(src: Point, tgt: Point, row: { x: number; half: number }[]): number {
   const span = tgt.x - src.x;
@@ -105,39 +105,39 @@ export function arcDistance(src: Point, tgt: Point, row: { x: number; half: numb
   };
   let d = 34;
   for (const n of span ? row : []) {
-    if ((n.x - src.x) / span <= 0 || (n.x - src.x) / span >= 1) continue; // pas entre les deux modules
-    // La courbe est concave : son point le plus bas au-dessus du module est à l'un de ses bords.
+    if ((n.x - src.x) / span <= 0 || (n.x - src.x) / span >= 1) continue; // not between the two modules
+    // The curve is concave: its lowest point above the module is at one of its edges.
     d = Math.max(d, CLEARANCE / Math.min(bump((n.x - n.half - src.x) / span), bump((n.x + n.half - src.x) / span)));
   }
-  // Au-delà, l'arc empiéterait sur le couloir voisin : on accepte de passer derrière un module.
+  // Beyond this, the arc would encroach on the neighboring lane: passing behind a module is accepted.
   return Math.round(Math.min(d, 120));
 }
 
-/** Chaque point de passage devient un court canal vertical, parcouru dans le sens de l'arête. */
+/** Each waypoint becomes a short vertical channel, walked in the edge direction. */
 export function channelPoints(route: Point[], down: boolean): Point[] {
   const dy = down ? CHANNEL : -CHANNEL;
   return route.flatMap((p) => [{ x: p.x, y: p.y - dy }, { x: p.x, y: p.y + dy }]);
 }
 
 function subLabel(m: ArchModule): string {
-  const files = m.fileCount > 0 ? `${fmt(m.fileCount)} fich.` : '0 fich.';
+  const files = `${m.fileCount > 0 ? fmt(m.fileCount) : 0} ${tr('fich.', m.fileCount === 1 ? 'file' : 'files')}`;
   if (!CHANGED_STATUSES.has(m.status) && !m.additions && !m.deletions) return files;
   return `+${fmt(m.additions)} −${fmt(m.deletions)} · ${files}`;
 }
 
 export interface ModuleGraph {
   elements: ElementDefinition[];
-  /** Hauteur du contenu à l'échelle 1 (pour dimensionner le canevas). */
+  /** Content height at scale 1 (to size the canvas). */
   height: number;
 }
 
 /**
- * Éléments Cytoscape de la carte des modules. `layoutFrom` : architecture dont on reprend la disposition (le head pour
- * afficher la base aux mêmes places) ; ses modules et dépendances doivent contenir ceux de `arch`.
+  * Cytoscape elements of the module map. `layoutFrom`: architecture whose layout is reused (the head, to display
+  * the base at the same places); its modules and dependencies must contain those of `arch`.
  */
 export function moduleElements(arch: ArchitectureResult, visible: Set<string>, layoutFrom: ArchitectureResult = arch): ModuleGraph {
   const layerIds = new Set(arch.layers.map((l) => l.id));
-  const sorted = (a: ArchitectureResult) => a.modules.filter((m) => visible.has(m.id)).sort((x, y) => x.name.localeCompare(y.name, 'fr') || (x.id < y.id ? -1 : 1));
+  const sorted = (a: ArchitectureResult) => a.modules.filter((m) => visible.has(m.id)).sort((x, y) => x.name.localeCompare(y.name, 'en') || (x.id < y.id ? -1 : 1));
   const mods = sorted(arch);
   const width = (m: ArchModule) => Math.round(Math.min(230, Math.max(124, textWidth(m.name, 7.4) + 36, textWidth(subLabel(m), 6.6) + 28)));
   const nodes = sorted(layoutFrom).map((m) => ({ id: m.id, lane: laneOf(m, layerIds), width: width(m) }));
@@ -146,7 +146,7 @@ export function moduleElements(arch: ArchitectureResult, visible: Set<string>, l
   const edges = visibleEdges(arch);
   const order = [...new Set([...arch.layers].sort((a, b) => a.order - b.order).map((l) => l.id).concat([NONE_LANE, UNMAPPED_LANE]))];
   const { positions, lanes, halfWidth, routes } = laneLayout(nodes, visibleEdges(layoutFrom).map((e) => [e.from, e.to]), order);
-  // Modules par rangée (même ordonnée) : obstacles des arcs entre modules d'une même rangée.
+  // Modules per row (same ordinate): obstacles for the arcs between modules of a row.
   const rows = new Map<number, { id: string; x: number; half: number }[]>();
   for (const n of nodes) {
     const { x, y } = positions.get(n.id)!;
@@ -199,7 +199,7 @@ export function moduleElements(arch: ArchitectureResult, visible: Set<string>, l
 
 const GENERIC = /^(index|page|route|layout|mod|__init__|main|types|utils)\.[^.]+$/;
 
-/** Plus court suffixe de chemin unique parmi `paths` (« page.tsx » ambigu → « checkout/page.tsx »). */
+/** Shortest unique path suffix among `paths` (“page.tsx” ambiguous → “checkout/page.tsx”). */
 export function shortLabels(paths: string[]): Map<string, string> {
   const parts = paths.map((p) => p.split('/'));
   const suffix = (i: number, k: number) => parts[i].slice(-k).join('/');
@@ -227,7 +227,7 @@ export function fileElements(arch: ArchitectureResult, moduleName: (id: string) 
       classes: `file st-${n.status}${n.change ? ` ch-${n.change}` : ''}`,
     });
   }
-  // Import ajouté entre deux modules dont la dépendance enfreint une règle : même marquage que la vue Modules.
+  // Import added between two modules whose dependency breaks a rule: same marking as the Modules view.
   const moduleOfFile = new Map(nodes.map((n) => [n.id, n.module]));
   const forbidden = new Set(arch.edges.filter((e) => e.violation && e.status !== 'removed').map((e) => edgeCyId(e.from, e.to)));
   for (const e of edges) {

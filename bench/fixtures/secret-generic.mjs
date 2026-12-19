@@ -1,4 +1,4 @@
-// Secret codé en dur : un littéral long oui ; placeholders, variables d'environnement, commentaires et tests non.
+// Hard-coded secret: a long literal yes; placeholders, environment variables, comments and tests no.
 const lines = (...l) => l.join('\n') + '\n';
 
 export const base = { 'src/db.ts': 'export {};\n', 'src/db.test.ts': 'export {};\n' };

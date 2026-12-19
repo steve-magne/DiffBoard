@@ -5,7 +5,7 @@ export interface ExportedSymbol {
   name: string;
   kind: string;
   line: number;
-  /** Ligne de déclaration normalisée : sert à détecter un changement de signature. */
+  /** Normalized declaration line: used to detect a signature change. */
   signature: string;
 }
 
@@ -13,22 +13,22 @@ const FUNCTION_KINDS = new Set(['function', 'def', 'func', 'fn', 'method', 'fun'
 const norm = (s: string) => s.trim().replace(/\s+/g, ' ').replace(/\s*\{$/, '').replace(/[;,]$/, '');
 
 /**
- * Forme canonique d'une signature pour la comparaison : un reformatage (Prettier, gofmt, black) qui change
- * les guillemets, les espaces autour de la ponctuation ou les virgules finales n'est pas une modification.
- * ponytail: `'a'` et `"a"` sont confondus dans tous les langages ; un littéral char dans une signature est rare.
+  * Canonical form of a signature for comparison: a reformatting (Prettier, gofmt, black) that changes quotes,
+  * spaces around punctuation or trailing commas is not a modification.
+  * ponytail: `'a'` and `"a"` are conflated in every language; a char literal in a signature is rare.
  */
 export const sameSignature = (a: string | undefined, b: string | undefined) => {
   const canon = (s: string) => s.replace(/['`]/g, '"').replace(/\s*([^\w\s$])\s*/g, '$1').replace(/,([)\]}>])/g, '$1');
   return a === b || (a !== undefined && b !== undefined && canon(a) === canon(b));
 };
 
-/** Symboles publics d'un fichier, par analyse lexicale ligne à ligne. */
+/** Public symbols of a file, by line-by-line lexical analysis. */
 export function extractExports(file: string, content: string): ExportedSymbol[] {
   const lang = languageOf(file);
   const lines = content.split('\n');
   const out: ExportedSymbol[] = [];
-  // Déclaration repliée sur plusieurs lignes (Prettier, black) : lue jusqu'à la parenthèse fermante.
-  // ponytail: parenthèses dans une chaîne non gérées, plafond de 30 lignes.
+  // Declaration wrapped over several lines (Prettier, black): read up to the closing parenthesis.
+  // ponytail: parentheses inside a string are not handled, 30-line cap.
   const declaration = (i: number) => {
     let text = lines[i];
     const depth = (s: string) => (s.match(/\(/g)?.length ?? 0) - (s.match(/\)/g)?.length ?? 0);
@@ -38,7 +38,7 @@ export function extractExports(file: string, content: string): ExportedSymbol[] 
     }
     return norm(text);
   };
-  // Seules les fonctions ont une liste de paramètres à lire : `export const h = wrap((req) => {` engloberait le corps.
+  // Only functions have a parameter list to read: `export const h = wrap((req) => {` would swallow the body.
   const params = (kind: string, i: number) => FUNCTION_KINDS.has(kind) || /=\s*(?:async\s*)?\(\s*$/.test(lines[i]);
   const add = (name: string, kind: string, i: number) => {
     if (!out.some((s) => s.name === name)) out.push({ name, kind, line: i + 1, signature: params(kind, i) ? declaration(i) : norm(lines[i]) });

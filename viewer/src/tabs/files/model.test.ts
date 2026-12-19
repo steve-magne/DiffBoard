@@ -14,7 +14,7 @@ function file(path: string, extra: Partial<FileChange> = {}): FileChange {
 const f = (id: string, severity: Finding['severity'], extra: Partial<Finding> = {}): Finding => ({ id, spectrum: 'architecture', severity, title: id, ...extra });
 
 describe('collectFindings', () => {
-  it('agrège tous les spectres, dédoublonne et trie par sévérité puis spectre', () => {
+  it('aggregates all spectra, deduplicates and sorts by severity then spectrum', () => {
     const list = collectFindings({
       tests: { findings: [f('tests.a', 'warning', { spectrum: 'tests' })] },
       security: { findings: [f('security.b', 'critical', { spectrum: 'security' }), f('security.b', 'critical', { spectrum: 'security' })] },
@@ -23,12 +23,12 @@ describe('collectFindings', () => {
     expect(list.map((x) => x.id)).toEqual(['security.b', 'arch.c', 'tests.a', 'arch.d']);
   });
 
-  it('tolère un spectre absent ou mal formé', () => {
+  it('tolerates an absent or malformed spectrum', () => {
     const broken = { ui: undefined, api: { findings: 'oops' }, database: {} } as unknown as Parameters<typeof collectFindings>[0];
     expect(collectFindings(broken)).toEqual([]);
   });
 
-  it('maxSeverity et findingsByFile', () => {
+  it('maxSeverity and findingsByFile', () => {
     const list = [f('a', 'info', { file: 'x.ts' }), f('b', 'critical', { file: 'x.ts' }), f('c', 'warning')];
     expect(maxSeverity(list)).toBe('critical');
     expect(maxSeverity([])).toBe('none');
@@ -42,17 +42,17 @@ describe('filterFiles / groupFiles', () => {
   const files = [
     file('README.md', { kind: 'docs', module: '~(racine)' }),
     file('src/api/users.ts', { module: 'api', status: 'added' }),
-    file('src/api/orders.ts', { module: 'api', oldPath: 'src/api/commandes.ts', status: 'renamed' }),
+    file('src/api/orders.ts', { module: 'api', oldPath: 'src/api/legacy-orders.ts', status: 'renamed' }),
     file('src/ui/Button.tsx', { module: 'ui' }),
-    file('package-lock.json', { kind: 'lockfile', module: '~(racine)', skippable: 'Lockfile régénéré' }),
+    file('package-lock.json', { kind: 'lockfile', module: '~(racine)', skippable: 'Regenerated lockfile' }),
   ];
   const byFile = findingsByFile([f('x', 'warning', { file: 'src/ui/Button.tsx' })]);
-  const name = moduleNamer([{ id: 'api', name: 'API publique' }, { id: 'ui', name: 'Composants' }]);
+  const name = moduleNamer([{ id: 'api', name: 'Public API' }, { id: 'ui', name: 'Components' }]);
   const paths = (list: FileChange[]) => list.map((x) => x.path);
 
-  it('combine recherche multi-termes (chemin et ancien chemin), type, statut, survol, constats et module', () => {
+  it('combines multi-term search (path and former path), kind, status, skim, findings and module', () => {
     expect(paths(filterFiles(files, { ...EMPTY_FILTER, query: 'API  ts' }, byFile))).toEqual(['src/api/users.ts', 'src/api/orders.ts']);
-    expect(paths(filterFiles(files, { ...EMPTY_FILTER, query: 'commandes' }, byFile))).toEqual(['src/api/orders.ts']);
+    expect(paths(filterFiles(files, { ...EMPTY_FILTER, query: 'legacy' }, byFile))).toEqual(['src/api/orders.ts']);
     expect(paths(filterFiles(files, { ...EMPTY_FILTER, kind: 'docs' }, byFile))).toEqual(['README.md']);
     expect(paths(filterFiles(files, { ...EMPTY_FILTER, status: 'added' }, byFile))).toEqual(['src/api/users.ts']);
     expect(paths(filterFiles(files, { ...EMPTY_FILTER, hideSkim: true }, byFile))).not.toContain('package-lock.json');
@@ -60,25 +60,25 @@ describe('filterFiles / groupFiles', () => {
     expect(paths(filterFiles(files, { ...EMPTY_FILTER, module: 'api' }, byFile))).toEqual(['src/api/users.ts', 'src/api/orders.ts']);
   });
 
-  it('regroupe par dossier (racine en premier, fichiers triés)', () => {
+  it('groups by folder (root first, files sorted)', () => {
     const groups = groupFiles(files, 'dir', name);
     expect(groups.map((g) => [g.label, paths(g.files)])).toEqual([
-      ['Racine du dépôt', ['package-lock.json', 'README.md']],
+      ['Repository root', ['package-lock.json', 'README.md']],
       ['src/api/', ['src/api/orders.ts', 'src/api/users.ts']],
       ['src/ui/', ['src/ui/Button.tsx']],
     ]);
   });
 
-  it('regroupe par module avec les noms de la cartographie', () => {
+  it('groups by module with the map names', () => {
     expect(groupFiles(files, 'module', name).map((g) => [g.id, g.label, g.files.length])).toEqual([
-      ['api', 'API publique', 2],
-      ['ui', 'Composants', 1],
-      ['~(racine)', 'Racine du dépôt', 2],
+      ['ui', 'Components', 1],
+      ['api', 'Public API', 2],
+      ['~(racine)', 'Repository root', 2],
     ]);
   });
 });
 
-describe('guide et progression', () => {
+describe('guide and progress', () => {
   const guide: GuideItem[] = [
     { path: 'lock', group: 'skim', order: 3, reasons: [], findings: 0, severity: 'none' },
     { path: 'b.ts', group: 'core', order: 1, reasons: [], findings: 0, severity: 'none' },
@@ -89,7 +89,7 @@ describe('guide et progression', () => {
     [file('schema.sql', { additions: 30 }), file('b.ts', { additions: 60 }), file('b.test.ts', { additions: 10 }), file('lock', { additions: 500 })].map((x) => [x.path, x]),
   );
 
-  it('sections dans l’ordre de lecture', () => {
+  it('sections in reading order', () => {
     expect(guideSections(guide).map((s) => [s.group, s.items.map((i) => i.path)])).toEqual([
       ['contracts', ['schema.sql']],
       ['core', ['b.ts']],
@@ -98,16 +98,16 @@ describe('guide et progression', () => {
     ]);
   });
 
-  it('progression hors « À survoler » et temps restant proportionnel aux lignes', () => {
+  it('progress excluding “To skim” and remaining time proportional to lines', () => {
     expect(reviewProgress(guide, files, new Set(), 20)).toEqual({ total: 3, done: 0, remainingMinutes: 20 });
-    // 60 lignes relues sur 100 → reste 40 % de 20 min.
+    // 60 lines reviewed out of 100 → 40% of 20 min remain.
     expect(reviewProgress(guide, files, new Set(['b.ts', 'lock']), 20)).toEqual({ total: 3, done: 1, remainingMinutes: 8 });
     expect(reviewProgress(guide, files, new Set(['b.ts', 'schema.sql', 'b.test.ts']), 20)).toEqual({ total: 3, done: 3, remainingMinutes: 0 });
-    // Reste un fichier minuscule : jamais « 0 min » tant qu'il reste du travail.
+    // A tiny file remains: never “0 min” while work remains.
     expect(reviewProgress(guide, files, new Set(['b.ts', 'schema.sql']), 5).remainingMinutes).toBe(1);
   });
 
-  it('stepThrough borne la navigation et part du premier élément', () => {
+  it('stepThrough bounds navigation and starts from the first element', () => {
     const list = ['a', 'b', 'c'];
     expect(stepThrough(list, undefined, 1)).toBe('a');
     expect(stepThrough(list, 'zz', -1)).toBe('a');
@@ -118,48 +118,48 @@ describe('guide et progression', () => {
   });
 });
 
-describe('textes et liens', () => {
-  it('cleanBody retire les commentaires de gabarit et normalise les sauts de ligne', () => {
-    expect(cleanBody('<!-- gabarit -->\r\nRésumé  \r\n\r\n\r\n\r\nDétail')).toBe('Résumé\n\nDétail');
+describe('texts and links', () => {
+  it('cleanBody removes template comments and normalizes line breaks', () => {
+    expect(cleanBody('<!-- template -->\r\nSummary  \r\n\r\n\r\n\r\nDetail')).toBe('Summary\n\nDetail');
     expect(cleanBody(undefined)).toBe('');
   });
 
-  it('bodyLines réduit le Markdown à du texte brut lisible, sans HTML', () => {
+  it('bodyLines reduces Markdown to readable plain text, without HTML', () => {
     const md = [
-      '<!-- gabarit -->',
-      '## Contexte ##',
-      'Voir [le ticket](https://jira/ABC-1) et **surtout** `price()`.',
-      '![capture](https://img/x.png)',
+      '<!-- template -->',
+      '## Context ##',
+      'See [the ticket](https://jira/ABC-1) and **above all** `price()`.',
+      '![screenshot](https://img/x.png)',
       '',
       '',
-      '- Remises',
-      '* Paiement <b>fractionné</b>',
+      '- Discounts',
+      '* Split <b>payment</b>',
       '---',
-      '> Citation',
+      '> Quote',
       '```ts',
-      '**pas du markdown** [x](y)',
+      '**not markdown** [x](y)',
       '```',
       '',
     ].join('\n');
     expect(bodyLines(md)).toEqual([
-      { text: 'Contexte', heading: true },
-      { text: 'Voir le ticket et surtout price().' },
+      { text: 'Context', heading: true },
+      { text: 'See the ticket and above all price().' },
       { text: '' },
-      { text: 'Remises', item: true },
-      { text: 'Paiement fractionné', item: true },
-      { text: 'Citation' },
-      { text: '**pas du markdown** [x](y)' },
+      { text: 'Discounts', item: true },
+      { text: 'Split payment', item: true },
+      { text: 'Quote' },
+      { text: '**not markdown** [x](y)' },
     ]);
     expect(bodyLines(undefined)).toEqual([]);
-    expect(bodyLines('<script>alert(1)</script>Texte')).toEqual([{ text: 'alert(1)Texte' }]);
+    expect(bodyLines('<script>alert(1)</script>Text')).toEqual([{ text: 'alert(1)Text' }]);
   });
 
-  it('previewLines borne le nombre de lignes et de caractères', () => {
-    const lines = bodyLines('Un\n\nDeux\nTrois\nQuatre');
+  it('previewLines bounds the number of lines and characters', () => {
+    const lines = bodyLines('One\n\nTwo\nThree\nFour');
     expect(previewLines(lines, 10, 1000)).toEqual({ lines, truncated: false });
-    expect(previewLines(lines, 2, 1000)).toEqual({ lines: [{ text: 'Un' }, { text: '' }, { text: 'Deux' }], truncated: true });
-    const long = previewLines(bodyLines('Une phrase assez longue pour être coupée proprement'), 6, 20);
-    expect(long).toEqual({ lines: [{ text: 'Une phrase assez…' }], truncated: true });
+    expect(previewLines(lines, 2, 1000)).toEqual({ lines: [{ text: 'One' }, { text: '' }, { text: 'Two' }], truncated: true });
+    const long = previewLines(bodyLines('A rather long sentence meant to be cut cleanly'), 6, 20);
+    expect(long).toEqual({ lines: [{ text: 'A rather long…' }], truncated: true });
   });
 
   it('safeUrl refuse tout sauf http(s)', () => {
@@ -169,12 +169,12 @@ describe('textes et liens', () => {
   });
 });
 
-// Contrat réel : un rapport produit par la CLI sur un vrai dépôt git temporaire.
-describe('sur un rapport réel', () => {
+// Real contract: a report produced by the CLI on a real temporary git repository.
+describe('on a real report', () => {
   let report: Report;
   let cleanup = () => {};
   beforeAll(async () => {
-    // ponytail: import dynamique non typé pour que `tsc -p viewer` ne vérifie pas le code Node de test/helpers.ts.
+    // ponytail: untyped dynamic import so `tsc -p viewer` does not check the Node code of test/helpers.ts.
     const helpers = '../../../../test/helpers.js';
     const mod = (await import(/* @vite-ignore */ helpers)) as {
       makeReport: (base: Record<string, string | null>, head: Record<string, string | null>) => Promise<{ report: Report }>;
@@ -197,7 +197,7 @@ describe('sur un rapport réel', () => {
   });
   afterAll(() => cleanup());
 
-  it('chaque fichier du rapport apparaît une seule fois dans le guide et dans les groupes', () => {
+  it('each file of the report appears exactly once in the guide and in groups', () => {
     const paths = report.files.map((x) => x.path).sort();
     expect(paths.length).toBeGreaterThan(0);
     const fromGuide = guideSections(report.guide).flatMap((s) => s.items.map((i) => i.path));
@@ -209,7 +209,7 @@ describe('sur un rapport réel', () => {
     }
   });
 
-  it('la progression couvre exactement les fichiers à relire', () => {
+  it('progress covers exactly the files to review', () => {
     const byPath = new Map(report.files.map((x) => [x.path, x]));
     const all = new Set(report.files.map((x) => x.path));
     const p = reviewProgress(report.guide, byPath, all, report.summary.reviewMinutes);
@@ -220,7 +220,7 @@ describe('sur un rapport réel', () => {
     expect(none.remainingMinutes).toBe(p.total ? Math.max(1, report.summary.reviewMinutes) : 0);
   });
 
-  it('les constats agrégés correspondent à ceux des spectres', () => {
+  it('aggregated findings match those of the spectra', () => {
     const ids = new Set(SPECTRUM_ORDER.flatMap((s) => report[s].findings.map((x) => x.id)));
     expect(collectFindings(report)).toHaveLength(ids.size);
   });

@@ -3,12 +3,12 @@ import type { FileChange } from '../../../src/types/index.js';
 import { Empty } from './ui';
 import { tr } from '../../../src/i18n.js';
 
-/** Vue unifiée des hunks d'un fichier. `highlight` : numéros de ligne (head) à marquer. */
+/** Unified view of the hunks of a file. `highlight`: line numbers (head) to mark. */
 export function DiffView({ file, highlight, focusLine }: { file: FileChange; highlight?: number[]; focusLine?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!focusLine) return;
-    // Les lignes des constats sont celles du head : une ligne supprimée de même numéro (data-old) n'est qu'un repli.
+    // Finding lines are head ones: a removed line with the same number (data-old) is only a fallback.
     const root = ref.current;
     (root?.querySelector(`[data-new="${focusLine}"]`) ?? root?.querySelector(`[data-old="${focusLine}"]`))?.scrollIntoView({ block: 'center' });
   }, [focusLine, file.path]);

@@ -1,4 +1,4 @@
-// Types partagés entre la CLI (Node) et le viewer (navigateur). Aucune dépendance runtime ici.
+// Types shared between the CLI (Node) and the viewer (browser). No runtime dependency here.
 
 export type Severity = 'info' | 'warning' | 'critical';
 
@@ -16,7 +16,7 @@ export const SPECTRA: Spectrum[] = ['architecture', 'ui', 'database', 'api', 'de
 
 export type ChangeStatus = 'added' | 'modified' | 'deleted' | 'renamed';
 
-/** Nature d'un fichier, déduite de son chemin et de son contenu (voir src/classify.ts). */
+/** Nature of a file, inferred from its path and content (see src/classify.ts). */
 export type FileKind =
   | 'source'
   | 'test'
@@ -32,9 +32,9 @@ export type FileKind =
   | 'generated'
   | 'asset';
 
-/** Un constat déterministe produit par un analyseur. */
+/** A deterministic finding produced by an analyzer. */
 export interface Finding {
-  /** Identifiant stable (même entrée → même id), ex. `db.drop-column:users.email`. */
+  /** Stable identifier (same input → same id), e.g. `db.drop-column:users.email`. */
   id: string;
   spectrum: Spectrum;
   severity: Severity;
@@ -56,12 +56,12 @@ export interface Hunk {
   oldLines: number;
   newStart: number;
   newLines: number;
-  /** Texte après le second `@@` (souvent la fonction englobante). */
+  /** Text after the second `@@` (often the enclosing function). */
   header: string;
   lines: DiffLine[];
 }
 
-/** Symbole exporté dont la présence change entre base et head (JS/TS, Python, Go…). */
+/** Exported symbol whose presence changes between base and head (JS/TS, Python, Go…). */
 export interface SymbolChange {
   name: string;
   kind: string; // function, class, const, type, interface, enum, def…
@@ -78,14 +78,14 @@ export interface FileChange {
   additions: number;
   deletions: number;
   binary: boolean;
-  /** Le changement disparaît en ignorant les espaces (`git diff -w`). */
+  /** The change disappears when ignoring whitespace (`git diff -w`). */
   whitespaceOnly: boolean;
-  /** Id du module de la cartographie auquel appartient le fichier. */
+  /** Id of the project map module the file belongs to. */
   module: string;
-  /** Raison pour laquelle le relecteur peut survoler ce fichier (lockfile, généré, formatage…). */
+  /** Why the reviewer may skim this file (lockfile, generated, formatting…). */
   skippable?: string;
   hunks: Hunk[];
-  /** Les hunks ont été tronqués (fichier trop gros). */
+  /** Hunks were truncated (file too big). */
   truncated?: boolean;
   symbols?: SymbolChange[];
 }
@@ -106,11 +106,11 @@ export interface Risk {
 }
 
 export interface SpectrumStatus {
-  /** Le spectre est-il concerné par la PR ? */
+  /** Is the spectrum concerned by the PR? */
   touched: boolean;
   severity: Severity | 'none';
   count: number;
-  /** Phrase courte, ex. « 2 tables modifiées, 1 suppression de colonne ». */
+  /** Short sentence, e.g. “2 tables changed, 1 dropped column”. */
   headline: string;
 }
 
@@ -125,10 +125,10 @@ export interface Summary {
   additions: number;
   deletions: number;
   modulesTouched: number;
-  /** Lignes modifiées que le relecteur peut survoler (lockfiles, générés, formatage, renommages purs). */
+  /** Changed lines the reviewer may skim (lockfiles, generated, formatting, pure renames). */
   skippableLines: number;
   skippableFiles: number;
-  /** Estimation déterministe du temps de revue attentive, en minutes. */
+  /** Deterministic estimate of the careful review time, in minutes. */
   reviewMinutes: number;
   byKind: Partial<Record<FileKind, KindStats>>;
   risk: Risk;
@@ -140,7 +140,7 @@ export type GuideGroup = 'contracts' | 'core' | 'interface' | 'config' | 'tests'
 export interface GuideItem {
   path: string;
   group: GuideGroup;
-  /** Plus petit = à lire en premier. */
+  /** Smaller = read first. */
   order: number;
   reasons: string[];
   findings: number;
@@ -151,7 +151,7 @@ export interface CommitInfo {
   sha: string;
   shortSha: string;
   ref?: string;
-  date: string; // ISO 8601 (date du commit, pas de l'exécution → déterminisme)
+  date: string; // ISO 8601 (commit date, not execution date → determinism)
   subject?: string;
   author?: string;
 }
