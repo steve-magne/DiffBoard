@@ -7,6 +7,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- **PR intent** at the top of the overview: the PR description and its deterministic check against the diff. Files and
+  symbols quoted between `…` found or missing, changed code the description does not mention, commits of the PR.
+- **"Terraform AWS monorepo" demo** (`npm run demo -- --scenario aws`, published at `/demo/aws/`): Bedrock AgentCore,
+  Lambda, DynamoDB, API Gateway, with an agent description that promises a test that is missing.
+- **Viewer mockups in CI**: on DiffBoard's own PRs, every touched sheet is captured alone (`?section=<id>`) before and
+  after, on the web demo or the AWS demo depending on the sheet (`scripts/viewer-routes.mjs`), with the same datasets on
+  both sides. Replaces the full-page capture of the shop demo, "identical" as soon as the modified sheet did not appear
+  in it.
 - **"Cloud architecture" sheet** (Terraform, AWS first): shown as soon as a `.tf` or `.tfvars` file changes. Resources
   created, modified, renamed (`moved`) or destroyed, grouped by AWS service (Bedrock AgentCore, Lambda, S3, IAM, VPC…,
   `awscc` provider included) and other providers; top-level attributes before → after (sensitive values masked);
@@ -37,6 +45,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Fixed
 
+- **Click on a map module**: the Architecture section shows the selected module in the Modules view, with its detail
+  panel, instead of the file graph. That graph is no longer the default view beyond 30 nodes.
 - UI section without screenshots: the command block no longer overflows the page at 390 px.
 - No more "High blast radius" warning on a file where the PR only adds, removes or rewrites comments (TypeScript,
   JavaScript, Go, Java, Kotlin, Scala, Rust, C#, Swift, C, C++, Dart, PHP, Python, Ruby, shell).

@@ -117,13 +117,17 @@ function useSectionInView(initial: string): string {
 
 const emptyRoute = (tab: string): Route => ({ tab, params: new URLSearchParams() });
 
+/** Mockup of a single sheet (`?section=cloud`), without the band: before / after captures of the viewer PRs. */
+const ONLY = new URLSearchParams(location.search).get('section');
+
 /** Readable branch name, or short SHA when the ref is a SHA or HEAD. */
 const refLabel = (c: Report['head']) => (c.ref && c.ref !== 'HEAD' && !/^[0-9a-f]{40}$/i.test(c.ref) ? c.ref : c.shortSha);
 
 export function App({ report }: { report: Report }) {
   const route = useRoute();
-  const tabs = useMemo(() => ALL_TABS.filter((t) => !t.when || t.when(report)), [report]);
-  const tab = tabs.find((t) => t.id === route.tab) ?? tabs[0];
+  const shown = useMemo(() => ALL_TABS.filter((t) => !t.when || t.when(report)), [report]);
+  const tabs = ONLY ? shown.filter((t) => t.id === ONLY) : shown;
+  const tab = tabs.find((t) => t.id === route.tab) ?? tabs[0] ?? shown[0];
   const inView = useSectionInView(tab.id);
   // Each section keeps the last URL that targeted it (open file, chosen module) when navigating elsewhere;
   // except UI: its full-screen comparator follows the current URL and closes as soon as it is left.
@@ -153,7 +157,8 @@ export function App({ report }: { report: Report }) {
 
   return (
     <div class="app">
-      <header class="topbar">
+      {ONLY && !tabs.length && <p class="empty">{tr(`Planche « ${ONLY} » absente de ce rapport.`, `Sheet “${ONLY}” is not in this report.`)}</p>}
+      {!ONLY && <header class="topbar">
         <a class="brand" href={href('overview')}>
           <BrandMark />
           DiffBoard
@@ -165,7 +170,7 @@ export function App({ report }: { report: Report }) {
           <LensSelect value={lens} languages={languages} onChange={setLens} />
           <ThemeToggle />
         </div>
-      </header>
+      </header>}
       <main class="main">
         <PrFiles.Provider value={prFiles}>
           <LensContext.Provider value={lens}>

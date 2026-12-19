@@ -46,6 +46,9 @@ jobs:
       - name: Demo report
         run: npm run demo -- --out site/demo
 
+      - name: Demo report (Terraform AWS monorepo)
+        run: npm run demo -- --scenario aws --out site/demo/aws
+
       - name: Home page
         run: |
           cat > site/index.html <<'HTML'
@@ -85,6 +88,7 @@ jobs:
                 100% deterministic analysis, without any LLM, in your CI.</p>
               <div class="actions">
                 <a class="btn primary" href="./demo/">See the demo</a>
+                <a class="btn" href="./demo/aws/">Terraform AWS demo</a>
                 <a class="btn" href="https://github.com/steve-magne/DiffBoard#quick-start">Install in 2 minutes</a>
                 <a class="btn" href="https://github.com/steve-magne/DiffBoard">Source code</a>
               </div>

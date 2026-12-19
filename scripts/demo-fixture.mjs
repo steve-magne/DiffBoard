@@ -4,6 +4,21 @@
 
 const lines = (...l) => l.join('\n') + '\n';
 
+// PR description as the agent wrote it. It quotes a `validateDiscount` that is absent from the diff and mentions
+// neither the payments nor the rendering of the routes: the report must show it.
+export const body = lines(
+  '## What',
+  '',
+  '- Discount codes: `discounts` table (migration `002_discounts.sql`), `findDiscount` and `applyDiscount` in `services/discounts.ts`.',
+  '- Code validation before payment by `validateDiscount`.',
+  '- Payment in installments: `charge` accepts `installments`, `InstallmentPicker` component on the payment page.',
+  '- `PriceTag` shows the discounted price.',
+  '',
+  '## Tests',
+  '',
+  '- `tests/orders.test.ts` covers `createOrder` with a discount.',
+);
+
 const MAP = lines(
   'version: 1',
   'project:',

@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'preact/hooks';
 import type { ArchitectureResult, DatabaseResult, DbTable, FileChange, Finding, Report, Risk, Screenshot, UiResult } from '../../../src/types/index.js';
 import { Icon } from '../components/icons';
 import { Empty, FileLink, PageHead, StatusBadge } from '../components/ui';
+import { IntentPanel } from '../components/Intent';
 import { fmt, pct, plural, RISK_LABEL, SEVERITY_LABEL, splitPath } from '../format';
 import { findingInLens, useLens } from '../lens';
 import { href } from '../router';
@@ -518,6 +519,7 @@ export function OverviewTab({ report }: TabProps) {
       />
       <div class="ov-sheet">
         <div class="ov-sheet-main">
+          <IntentPanel report={report} />
           {hasUi && showUi && <ScreensLayer ui={ui} headline={summary.spectra.ui?.headline || tr('Pages impactées', 'Impacted pages')} moment={moment} />}
           <ModulesLayer report={report} moment={moment} tags={tags} api={mapApi} />
         </div>
